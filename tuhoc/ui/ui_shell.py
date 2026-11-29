@@ -5,9 +5,63 @@ import tkinter as tk
 from tuhoc.ui.theme_config import UI_COLORS, UI_FONTS
 from tuhoc.ui.ui_components import Tooltip
 from tuhoc.ui.ui_keys import keyboard_button
-from tuhoc.ui.ui_components import bind_hover
+from tkinter import font as tkfont
 
 NAV = [('⌂',t('home'),'home'),('▤',t('lessons'),'topic_page'),('▣',t('reading'),'reading_menu'),('▦','Flashcard','flashcards'),('✎','Chính tả','dictation_page'),('★','Trò chơi','games_page'),('▣','Kiểm tra','exam_page'),('♛','Phần thưởng','reward_shop'),('▤',t('history'),'quiz_history_page'),('▥','Báo cáo học tập','report_page'),('◷','Thống kê thời gian','time_statistics_page')]
+
+
+class SidebarRow(tk.Canvas):
+    """Paint the label and both rounded backgrounds on the same surface."""
+
+    def __init__(self, parent, text, command, narrow, height):
+        super().__init__(parent, height=height, bg=UI_COLORS['surface'], bd=0,
+                         highlightthickness=0, takefocus=True, cursor='hand2')
+        self.command = command
+        self.narrow = narrow
+        self.hovered = False
+        self.offset = None
+        self.hover = self.create_polygon(0, 0, 0, 0, smooth=True, outline='')
+        self.glow = self.create_polygon(0, 0, 0, 0, smooth=True, outline='')
+        self.label = self.create_text(0, 0, text=text, font=UI_FONTS['body'],
+                                      anchor='center' if narrow else 'w')
+        self.bind('<Configure>', self.paint)
+        self.bind('<Enter>', lambda e: self.set_hover(True))
+        self.bind('<Leave>', lambda e: self.set_hover(False))
+        for event in ('<FocusIn>', '<FocusOut>'):
+            self.bind(event, self.paint)
+        for event in ('<Return>', '<space>', '<ButtonRelease-1>'):
+            self.bind(event, self.activate)
+
+    def activate(self, event):
+        if event.type != tk.EventType.ButtonRelease or (
+                0 <= event.x < self.winfo_width() and 0 <= event.y < self.winfo_height()):
+            self.command()
+        return 'break'
+
+    def set_hover(self, state):
+        self.hovered = state
+        self.paint()
+
+    def paint(self, event=None):
+        w, h = self.winfo_width(), self.winfo_height()
+        if min(w, h) < 12:
+            return
+        focused = self.focus_get() is self
+        for shape, offset, color in (
+            (self.hover, 0 if self.hovered or focused else None, UI_COLORS['tint']),
+            (self.glow, self.offset, getattr(self, 'glow_color', UI_COLORS['primary'])),
+        ):
+            if offset is None or abs(offset) >= h:
+                self.itemconfigure(shape, state='hidden')
+                continue
+            l, r, t, b = 4, w - 4, 2 + offset, h - 2 + offset
+            radius = min(12, (r-l)/2, (b-t)/2)
+            self.coords(shape, l+radius,t, r-radius,t, r,t, r,t+radius,
+                        r,b-radius, r,b, r-radius,b, l+radius,b, l,b,
+                        l,b-radius, l,t+radius, l,t)
+            self.itemconfigure(shape, fill=color, state='normal')
+        self.coords(self.label, w/2 if self.narrow else 12, h/2)
+        self.itemconfigure(self.label, fill=UI_COLORS['text'])
 
 
 class AppShell:
@@ -107,62 +161,25 @@ class AppShell:
             self._nav_canvas.itemconfigure(self._nav_window, width=event.width)
             self._toggle_scrollbar()
 
-    def _nav_hover(self, button, entering):
-        if not button.winfo_exists():
-            return
-        selected = bool(getattr(button, '_nav_selected', False))
-        if selected:
-            button.configure(bg=UI_COLORS['primary'], fg='white')
-        else:
-            button.configure(bg=UI_COLORS['tint'] if entering else UI_COLORS['surface'],
-                             fg=UI_COLORS['primary_text'] if entering else UI_COLORS['text'])
-
     def _move_nav_selection(self, button, animate=True):
-        marker = getattr(self, '_nav_selection', None)
-        slot = getattr(button, '_nav_slot', None)
-        if marker is None or slot is None or not slot.winfo_exists():
-            return
-        slot.update_idletasks()
-        target = (slot.winfo_y(), max(1, slot.winfo_height()))
-        old_job = getattr(self, '_nav_selection_job', None)
-        if old_job is not None:
-            try: self.app.after_cancel(old_job)
-            except (tk.TclError, RuntimeError): pass
+        target = button.row_index
+        start = self._nav_position
+        if self._nav_selection_job is not None:
+            self.app.after_cancel(self._nav_selection_job)
             self._nav_selection_job = None
-        current = float(marker.place_info().get('y', target[0]))
-        current_h = float(marker.place_info().get('height', target[1]))
-        tk.Misc.lift(marker)
-        button.lift()
-        for _title, item in self.buttons:
-            item.lift()
-        if not animate or getattr(self.app, 'reduce_motion', False):
-            marker.place_configure(y=target[0], height=target[1])
-            return
+        color = self._blend(UI_COLORS['surface'], UI_COLORS['primary'], .66)
         started = time.monotonic()
         def tick():
-            if not marker.winfo_exists(): return
-            progress = min(1., (time.monotonic() - started) / .5)
+            progress = min(1., (time.monotonic() - started) / .28) if animate else 1.
             eased = progress * progress * (3 - 2 * progress)
-            marker.place_configure(y=round(current + (target[0] - current) * eased),
-                                   height=round(current_h + (target[1] - current_h) * eased))
-            if progress < 1:
-                self._nav_selection_job = self.app.after(16, tick)
-            else:
-                self._nav_selection_job = None
+            self._nav_position = start + (target - start) * eased
+            for _, row in self.buttons:
+                row.offset = (self._nav_position - row.row_index) * self._row_height
+                row.glow_color = color
+                row.paint()
+            self._nav_selection_job = self.app.after(16, tick) if progress < 1 else None
+        animate = animate and target != start and not getattr(self.app, 'reduce_motion', False)
         tick()
-
-    def _make_nav_button(self, parent, text, command):
-        btn = tk.Button(parent, text=text, anchor='w', bg=UI_COLORS['surface'],
-                        fg=UI_COLORS['text'], bd=0, relief='flat', font=UI_FONTS['body'],
-                        cursor='hand2', takefocus=True, highlightthickness=2,
-                        highlightcolor=UI_COLORS['primary'], command=command)
-        btn.bind('<Enter>', lambda _e, b=btn: self._nav_hover(b, True), add='+')
-        btn.bind('<Leave>', lambda _e, b=btn: self._nav_hover(b, False), add='+')
-        btn.bind('<FocusIn>', lambda _e, b=btn: self._nav_hover(b, True), add='+')
-        btn.bind('<FocusOut>', lambda _e, b=btn: self._nav_hover(b, False), add='+')
-        keyboard_button(btn)
-        self._bind_sidebar_wheel(btn)
-        return btn
 
     def _resize(self, event=None):
         width = self.app.winfo_width()
@@ -185,18 +202,17 @@ class AppShell:
                                      bg=UI_COLORS['surface'], fg=UI_COLORS['primary_text'],
                                      font=UI_FONTS['small'])
         self.subject_name.pack(pady=(0, 8))
-        subject = self._make_nav_button(header, '▾' if narrow else '▾  Đổi môn', self._subject)
-        subject.configure(bg=UI_COLORS['tint'], anchor='center', font=UI_FONTS['small'])
-        subject.pack(fill='x', padx=5, pady=(0, 15), ipady=8)
+        subject = SidebarRow(header, '▾' if narrow else '▾  Đổi môn', self._subject, True, 40)
+        subject.itemconfigure(subject.label, font=UI_FONTS['small'])
+        subject.pack(fill='x', pady=(0, 15))
         self._subject_btn = subject
 
         # Fixed footer remains reachable even when the navigation list is long.
         footer = tk.Frame(self.sidebar, bg=UI_COLORS['surface'])
         footer.pack(side='bottom', fill='x')
-        settings = self._make_nav_button(footer, '⚙' if narrow else '⚙   Cài đặt',
-                                         lambda: self._go('display_settings'))
-        settings.configure(anchor='center' if narrow else 'w')
-        settings.pack(fill='x', padx=5, pady=(5, 12), ipady=8)
+        settings = SidebarRow(footer, '⚙' if narrow else '⚙   Cài đặt',
+                              lambda: self._go('display_settings'), narrow, 48)
+        settings.pack(fill='x', pady=(5, 12))
         self._settings_btn = settings
 
         scroll_area = tk.Frame(self.sidebar, bg=UI_COLORS['surface'])
@@ -209,57 +225,27 @@ class AppShell:
         self._nav_canvas.pack(side='left', fill='both', expand=True)
         nav_inner = tk.Frame(self._nav_canvas, bg=UI_COLORS['surface'])
         self._nav_window = self._nav_canvas.create_window((0, 0), window=nav_inner, anchor='nw')
-        self._nav_selection = tk.Canvas(nav_inner, bg=UI_COLORS['surface'], bd=0,
-                                        highlightthickness=0, relief='flat')
-        self._nav_selection_shape = self._nav_selection.create_rectangle(
-            6, 2, 7, 3, fill=UI_COLORS['primary'], outline='')
-        self._nav_selection.bind('<Configure>', self._resize_nav_selection, add='+')
-        self._nav_selection.place(x=5, y=0, relwidth=1, width=-10, height=1)
+        if getattr(self, '_nav_selection_job', None) is not None:
+            self.app.after_cancel(self._nav_selection_job)
+        self._nav_selection_job = None
+        self._nav_position = 0
         nav_inner.bind('<Configure>', self._update_nav_region, add='+')
         self._nav_canvas.bind('<Configure>', self._resize_nav_inner, add='+')
         self._bind_sidebar_wheel(self._nav_canvas)
         self._bind_sidebar_wheel(nav_inner)
         self.buttons = []
-        for symbol, title, callback in NAV:
-            btn = self._make_nav_button(nav_inner, symbol if narrow else f'{symbol}   {title}',
-                                        lambda name=callback: self._go(name))
-            btn.configure(anchor='center' if narrow else 'w')
-            # Fixed slot owns the layout and the hover area; only the button moves
-            # inside it, so the pointer can never fall out of the hover region.
-            slot = tk.Frame(nav_inner, bg=UI_COLORS['surface'], height=10)
-            slot.pack(fill='x', padx=(5, 5), pady=2)
-            slot.configure(height=btn.winfo_reqheight() + 18)
-            btn._nav_slot = slot
-            btn.place(in_=slot, x=0, y=0, relwidth=1, relheight=1, width=-4)
-            btn.lift()  # button was created before its slot; keep it above the slot
-            self._bind_sidebar_wheel(slot)
-            # Mouse hover is position-based; drop the per-button Enter/Leave/Focus colouring.
-            for seq in ('<Enter>', '<Leave>', '<FocusIn>', '<FocusOut>'):
-                btn.unbind(seq)
-            def hover(active, b=btn):
-                if not b.winfo_exists() or not getattr(b, '_slid', True):
-                    return
-                self._nav_hover(b, active)
-                b.place_configure(x=4 if active else 0)
-            bind_hover(btn, hover, region=slot, also=(slot,))
+        self._row_height = tkfont.Font(font=UI_FONTS['body']).metrics('linespace') + 32
+        for index, (symbol, title, callback) in enumerate(NAV):
+            slot = tk.Frame(nav_inner, bg=UI_COLORS['surface'], height=self._row_height)
+            slot.pack(fill='x')
+            btn = SidebarRow(slot, symbol if narrow else f'{symbol}   {title}',
+                             lambda name=callback: self._go(name), narrow, self._row_height)
+            btn.row_index = index
+            btn.place(x=0, y=0, relwidth=1, relheight=1)
+            self._bind_sidebar_wheel(btn)
             self.buttons.append((title, btn))
         self.active(self._active_title, False)
         self.sidebar.after_idle(self._update_nav_region)
-
-    def _resize_nav_selection(self, event=None):
-        marker = getattr(self, '_nav_selection', None)
-        shape = getattr(self, '_nav_selection_shape', None)
-        if marker is None or shape is None or not marker.winfo_exists():
-            return
-        width, height = max(1, marker.winfo_width()), max(1, marker.winfo_height())
-        radius = min(10, height // 2)
-        marker.delete(shape)
-        shape = marker.create_polygon(
-            radius, 0, width - radius, 0, width, radius,
-            width, height - radius, width - radius, height,
-            radius, height, 0, height - radius, 0, radius,
-            fill=UI_COLORS['primary'], outline='', smooth=True)
-        self._nav_selection_shape = shape
 
     # ------------------------------------------------------------------
     # Entrance choreography (runs when the shell is first shown)
@@ -502,6 +488,11 @@ class AppShell:
         callback = getattr(self.app, name, None)
         if callable(callback):
             self.app._navigate_to(callback)
+            if getattr(self.app, '_navigation_current', None) == callback:
+                for (_, _, route), (_, row) in zip(NAV, self.buttons):
+                    if route == name:
+                        self._move_nav_selection(row, animate=self._nav_selection_ready)
+                        break
 
     def _build_top(self):
         back=tk.Button(self.top,text='←',command=self.app.navigation_back,
@@ -550,11 +541,20 @@ class AppShell:
         for label, btn in self.buttons:
             selected = (label.casefold() in str(title).casefold()
                         or (label == t('home') and title == t('home')))
-            btn._nav_selected = selected
-            btn.configure(bg=UI_COLORS['primary'] if selected else UI_COLORS['surface'],
-                          fg='white' if selected else UI_COLORS['text'])
             if selected:
-                self._move_nav_selection(btn, animate=bool(self._nav_selection_ready))
+                self._move_nav_selection(btn, animate=self._nav_selection_ready)
+                break
+        else:
+            if self._nav_selection_job is not None:
+                self.app.after_cancel(self._nav_selection_job)
+                self._nav_selection_job = None
+            for _, row in self.buttons:
+                row.offset = None
+                row.paint()
+        settings = self._settings_btn
+        settings.offset = 0 if 'cài đặt' in title.casefold() else None
+        settings.glow_color = self._blend(UI_COLORS['surface'], UI_COLORS['primary'], .66)
+        settings.paint()
         self._nav_selection_ready = True
         student = getattr(self.app, 'student', None)
         if student:

@@ -137,9 +137,11 @@ def edit_topic(app, store, topic, subject, done):
     def save():
         fields = values()
         selected_image = fields.pop('image')
-        if selected_image and not selected_image.replace('\\', '/').startswith('media/'):
-            return store.save_topic({**topic, **fields}, media={'image': selected_image})
-        return store.save_topic({**topic, **fields, 'image': selected_image})
+        normalized = selected_image.replace('\\', '/')
+        if selected_image and not normalized.startswith('media/'):
+            return store.save_topic({**topic, **fields, 'image': topic.get('image', '')},
+                                    media={'image': selected_image})
+        return store.save_topic({**topic, **fields, 'image': normalized})
 
     return editor.open(values, save, done)
 

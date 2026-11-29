@@ -3,7 +3,7 @@ import queue
 import sqlite3
 import threading
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 
 from tuhoc.lessons.dictation_vi import ModernAudioControls, WaveformSeek
 from tuhoc.library.audio import MP3Player, speak_article, waveform_peaks
@@ -123,29 +123,36 @@ def open_dictation(app, store, article, back, next_article=None):
     app.label(body, 'Bài chép của em', 13, True).pack(anchor='w', pady=(10, 5))
     paper = tk.Frame(body, bg='#FFFDF5', highlightthickness=1, highlightbackground='#D6CDB7')
     paper.pack(fill='x')
-    lines = tk.Canvas(paper, height=220, bg='#FFFDF5', highlightthickness=0, bd=0,
-                      yscrollincrement=34)
-    lines.pack(fill='x')
-    field = tk.Text(lines, height=9, font=font_at(14), wrap='word', undo=True,
+    field = tk.Text(paper, height=9, font=font_at(14), wrap='word', undo=True,
                     bg='#FFFDF5', fg='#25372D', insertbackground='#25372D',
                     padx=42, pady=14, spacing1=0, spacing2=0, spacing3=0,
                     relief='flat', bd=0, highlightthickness=0)
-    window = lines.create_window((0, 0), anchor='nw', window=field)
+    line_height = field.tk.call('font', 'metrics', field.cget('font'), '-linespace')
+    line_height = max(26, int(line_height) + 8)
+    field.configure(spacing1=0, spacing3=max(0, line_height - int(field.tk.call(
+        'font', 'metrics', field.cget('font'), '-linespace'))))
+    paper_canvas = tk.Canvas(paper, height=220, bg='#FFFDF5', highlightthickness=0, bd=0)
+    paper_canvas.pack(side='left', fill='both', expand=True)
+    scrollbar = ttk.Scrollbar(paper, orient='vertical', command=paper_canvas.yview)
+    scrollbar.pack(side='right', fill='y')
+    paper_canvas.configure(yscrollcommand=scrollbar.set, yscrollincrement=line_height)
+    paper_window = paper_canvas.create_window((0, 0), anchor='nw', window=field)
 
-    def draw_paper(event=None):
-        width = max(1, lines.winfo_width())
-        height = max(1, lines.winfo_height())
-        lines.delete('rule')
-        for y in range(42, height, 34):
-            lines.create_line(0, y, width, y, fill='#B9D8EE', width=1, tags='rule')
-        lines.create_line(30, 0, 30, height, fill='#E49A91', width=1, tags='rule')
-        lines.tag_lower('rule')
-        lines.coords(window, 0, 0)
-        lines.itemconfigure(window, width=width, height=height)
+    def draw_rules(event=None):
+        width = max(1, paper_canvas.winfo_width())
+        height = max(220, paper_canvas.winfo_height())
+        paper_canvas.delete('rules')
+        for y in range(42, height, line_height):
+            paper_canvas.create_line(0, y, width, y, fill='#B9D8EE', tags='rules')
+        paper_canvas.create_line(30, 0, 30, height, fill='#E49A91', tags='rules')
+        paper_canvas.tag_lower('rules')
+        paper_canvas.coords(paper_window, 0, 0)
+        paper_canvas.itemconfigure(paper_window, width=width, height=height)
+        paper_canvas.configure(scrollregion=(0, 0, width, height))
 
-    lines.bind('<Configure>', draw_paper, add='+')
-    field.bind('<MouseWheel>', lambda event: lines.yview_scroll(int(-event.delta / 120), 'units'), add='+')
-    field.pack(fill='both', expand=True)
+    paper_canvas.bind('<Configure>', draw_rules, add='+')
+    field.bind('<MouseWheel>', lambda event: paper_canvas.yview_scroll(
+        int(-event.delta / 120), 'units'), add='+')
     feedback = tk.Frame(body, bg=body.cget('bg'))
     feedback.pack(fill='x', pady=8)
     settings = article['dictation']

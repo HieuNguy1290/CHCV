@@ -2,7 +2,7 @@
 import sqlite3
 import tkinter as tk
 from collections import Counter
-from tkinter import messagebox
+from tkinter import messagebox, ttk
 
 from tuhoc.library.dictation_view import open_dictation
 from tuhoc.library.migrate_legacy import check_reading_source, migrate_legacy
@@ -12,6 +12,42 @@ from tuhoc.library.store import LibraryStore
 from tuhoc.library.ui_editor import edit_text, edit_topic
 from tuhoc.paths import PROJECT_ROOT
 from tuhoc.ui.ui_tokens import COLORS, font_at
+
+
+class RoundedCard(tk.Canvas):
+    def __init__(self, parent, *, bg, outline, radius=14, **kwargs):
+        super().__init__(parent, bg=parent.cget('bg'), highlightthickness=0,
+                         bd=0, **kwargs)
+        self.card_bg = bg
+        self.outline = outline
+        self.radius = radius
+        self.bind('<Configure>', self._paint, add='+')
+        self._paint()
+
+    def _paint(self, _event=None):
+        width, height = self.winfo_width(), self.winfo_height()
+        if width < 2 or height < 2:
+            return
+        background = self.find_withtag('card-background')
+        if background:
+            self.coords(background[0], *self._round_rect_points(1, 1, width-1, height-1,
+                                                                 self.radius))
+            self.itemconfigure(background[0], fill=self.card_bg, outline=self.outline)
+            return
+        self.create_round_rect(1, 1, width-1, height-1, self.radius,
+                               fill=self.card_bg, outline=self.outline, width=1,
+                               tags='card-background')
+        self.tag_lower('card-background')
+
+    @staticmethod
+    def _round_rect_points(x1, y1, x2, y2, radius):
+        return (x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
+                x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
+                x1,y2, x1,y2-radius, x1,y1+radius, x1,y1)
+
+    def create_round_rect(self, x1, y1, x2, y2, radius, **kwargs):
+        points = self._round_rect_points(x1, y1, x2, y2, radius)
+        return self.create_polygon(*points, smooth=True, splinesteps=24, **kwargs)
 
 
 class LibraryMixin:
@@ -32,15 +68,84 @@ class LibraryMixin:
         else:
             heading = tk.Frame(body, bg=body.cget('bg'))
             heading.pack(fill='x', pady=(0, 10))
-            self.label(heading, 'Thư viện bài đọc', 16, True).pack(side='left')
+            self.label(heading, 'Thư viện luyện tập', 16, True).pack(side='left')
             self.action_button(heading, '＋ Chủ đề mới', lambda: edit_topic(
                 self, store, None, self._library_subject(), lambda topic: self.library_page(mode),
             )).pack(side='right')
+            search_value = tk.StringVar(self, value='')
+            search = ttk.Entry(body, textvariable=search_value)
+            search.pack(fill='x', pady=(0, 12))
             if not topics:
                 self.label(body, 'Tạo chủ đề đầu tiên để lưu bài đọc và bài chép chính tả.',
                            12).pack(anchor='w', pady=8)
             else:
-                self._library_topic_cards(body, store, topics, counts, mode)
+                selected_topic = {'id': None}
+                topic_view = tk.Canvas(body, height=246, bg=body.cget('bg'),
+                                       highlightthickness=0, bd=0)
+                topic_scroll = ttk.Scrollbar(body, orient='horizontal', command=topic_view.xview)
+                topic_view.configure(xscrollcommand=topic_scroll.set)
+                topic_view.pack(fill='x')
+                topic_scroll.pack(fill='x', pady=(2, 0))
+                topic_host = tk.Frame(topic_view, bg=body.cget('bg'))
+                topic_window = topic_view.create_window((0, 0), window=topic_host, anchor='nw')
+                topic_host.bind('<Configure>', lambda event: topic_view.configure(
+                    scrollregion=topic_view.bbox('all')), add='+')
+                topic_view.bind('<Configure>', lambda event: topic_view.itemconfigure(
+                    topic_window, height=event.height), add='+')
+                article_host = tk.Frame(body, bg=body.cget('bg'))
+                article_host.pack(fill='both', expand=True, pady=(14, 0))
+
+                def render(needle=''):
+                    query = needle.casefold().strip()
+                    for child in topic_host.winfo_children():
+                        child.destroy()
+                    for child in article_host.winfo_children():
+                        child.destroy()
+                    matches = [topic for topic in store.topics()
+                               if not query or query in topic['name'].casefold()]
+                    if selected_topic['id'] not in {entry['id'] for entry in matches}:
+                        selected_topic['id'] = matches[0]['id'] if matches else None
+                    self._library_topic_cards(topic_host, store, matches, counts, mode,
+                                              selected_topic, select_topic)
+                    topic_host.update_idletasks()
+                    topic_view.configure(scrollregion=topic_view.bbox('all'))
+                    render_articles(selected_topic['id'], query)
+
+                def select_topic(topic_id):
+                    selected_topic['id'] = topic_id
+                    render(search_value.get())
+
+                def render_articles(topic_id, query=''):
+                    for child in article_host.winfo_children():
+                        child.destroy()
+                    selected = next((topic for topic in store.topics() if topic['id'] == topic_id), None)
+                    if selected:
+                        self.label(article_host, f"Bài đọc · {selected['name']}", 15, True).pack(
+                            anchor='w', pady=(0, 8))
+                        self.action_button(article_host, '＋ Thêm bài', lambda: edit_text(
+                            self, store, store.topics(), topic_id, None,
+                            lambda saved: render(search_value.get()),
+                        )).pack(anchor='e', pady=(0, 6))
+                    articles = [article for article in store.texts(topic_id)
+                                if not query or query in article['title'].casefold()
+                                or query in article['body'].casefold()] if topic_id else []
+                    for article in articles:
+                        row = tk.Frame(article_host, bg=COLORS['surface'], padx=12, pady=8,
+                                       highlightbackground=COLORS['border'], highlightthickness=1)
+                        row.pack(fill='x', pady=4)
+                        self.label(row, article['title'], 13, True).pack(side='left', fill='x', expand=True)
+                        self.button(row, 'Đọc', lambda key=article['id']:
+                                    self.library_practice(key, 'read')).pack(side='right', padx=4)
+                        self.button(row, 'Chính tả', lambda key=article['id']:
+                                    self.library_practice(key, 'dictation')).pack(side='right', padx=4)
+                        self.action_button(row, '⋯', lambda entry=article: self._library_article_menu(
+                            store, entry, lambda: render(search_value.get()), mode)).pack(side='right', padx=4)
+                    if not articles:
+                        self.label(article_host, 'Chưa có bài đọc phù hợp trong chủ đề này.', 11,
+                                   color=COLORS['muted']).pack(anchor='w')
+
+                search.bind('<KeyRelease>', lambda event: render(search_value.get()), add='+')
+                render()
         footer = tk.Frame(body, bg=body.cget('bg'))
         footer.pack(fill='x', pady=14)
         self.action_button(footer, 'Nhập từ dữ liệu cũ',
@@ -49,50 +154,77 @@ class LibraryMixin:
         self.button(footer, 'Xem bản cũ', legacy).pack(side='left')
         return body
 
-    def _library_topic_cards(self, body, store, topics, counts, mode):
+    def _library_topic_cards(self, body, store, topics, counts, mode, selected_topic=None,
+                             select_topic=None):
         grid = tk.Frame(body, bg=body.cget('bg'))
-        grid.pack(fill='x')
-        columns = min(4, max(1, len(topics)))
-        for column in range(columns):
-            grid.columnconfigure(column, weight=1, uniform='library_topics')
+        grid.pack(anchor='nw', fill='y')
         for index, topic in enumerate(topics):
             topic_id = topic['id']
-            row, column = divmod(index, columns)
-            card = tk.Frame(grid, bg=COLORS['surface'], padx=12, pady=12,
-                            highlightbackground=COLORS['border'], highlightthickness=1, bd=0)
-            card.grid(row=row, column=column, padx=4, pady=4, sticky='nsew')
-            image_host = tk.Frame(card, bg=topic['color'], height=112)
-            image_host.pack(fill='x')
-            image_host.pack_propagate(False)
+            card = RoundedCard(grid, bg=COLORS['surface'], outline=COLORS['border'], radius=14)
+            card.pack(side='left', padx=5, pady=5)
+            card.configure(width=210, height=220)
+            card.pack_propagate(False)
+            image_host = tk.Canvas(card, bg=topic['color'], height=112, highlightthickness=0, bd=0)
+            image_host.configure(width=190)
+            image_host.create_rectangle(0, 0, 190, 112, fill=topic['color'], outline='')
             if topic.get('image'):
                 try:
-                    self._library_image(image_host, store.resolve_media(topic['image'], 'image'))
+                    self._topic_card_image(image_host, store.resolve_media(topic['image'], 'image'))
                 except (LibraryError, OSError, ValueError):
-                    self.label(image_host, topic['icon'], 34, True).place(relx=.5, rely=.5, anchor='center')
+                    image_host.create_text(95, 56, text=topic['icon'], font=font_at(34, 'bold'))
             else:
-                self.label(image_host, topic['icon'], 34, True).place(relx=.5, rely=.5, anchor='center')
+                image_host.create_text(95, 56, text=topic['icon'], font=font_at(34, 'bold'))
             title_row = tk.Frame(card, bg=COLORS['surface'])
-            title_row.pack(fill='x', pady=(8, 0))
             self.label(title_row, topic['name'], 15, True).pack(side='left', fill='x', expand=True)
-            self.action_button(title_row, '⋯', lambda entry=topic: edit_topic(
-                self, store, entry, entry['subject'], lambda saved: self.library_page(mode),
-            )).pack(side='right')
-            self.label(card, f"{SUBJECTS[topic['subject']]} · {counts[topic_id]} bài", 11,
-                       color=COLORS['muted']).pack(anchor='w', pady=(3, 8))
-            actions = tk.Frame(card, bg=COLORS['surface'])
-            actions.pack(fill='x')
-            self.button(actions, 'Đọc', lambda key=topic_id: self.library_topic(key, 'read')).pack(
-                side='left', fill='x', expand=True, padx=(0, 4))
-            self.button(actions, 'Chính tả', lambda key=topic_id: self.library_topic(key, 'dictation')).pack(
-                side='left', fill='x', expand=True, padx=(4, 0))
-            ordering = tk.Frame(card, bg=COLORS['surface'])
-            ordering.pack(fill='x', pady=(8, 0))
-            self.action_button(ordering, '↑ Chủ đề trước', lambda key=topic_id: self._library_move_topic(
-                store, key, -1, mode)).pack(side='left')
-            self.action_button(ordering, 'Chủ đề sau ↓', lambda key=topic_id: self._library_move_topic(
-                store, key, 1, mode)).pack(side='left', padx=5)
-            self.action_button(ordering, 'Xóa', lambda entry=topic: self._library_delete_topic(
+            self.action_button(title_row, '⋯', lambda entry=topic: self._library_topic_menu(
                 store, entry, mode)).pack(side='right')
+            count_label = self.label(card, f"{counts[topic_id]} bài", 11, color=COLORS['muted'])
+            open_button = self.button(card, 'Mở chủ đề', lambda key=topic_id: select_topic(key)
+                                      if select_topic else self.library_topic(key, mode))
+            card.create_window(0, 0, anchor='nw', window=image_host, width=190, height=112)
+            card.create_window(10, 120, anchor='nw', window=title_row, width=190, height=28)
+            card.create_window(10, 148, anchor='nw', window=count_label, width=190, height=20)
+            card.create_window(10, 176, anchor='nw', window=open_button, width=190, height=34)
+
+    def _library_topic_menu(self, store, topic, mode):
+        menu = tk.Menu(self, tearoff=False)
+        menu.add_command(label='Chủ đề trước ↑',
+                         command=lambda: self._library_move_topic(store, topic['id'], -1, mode))
+        menu.add_command(label='Chủ đề sau ↓',
+                         command=lambda: self._library_move_topic(store, topic['id'], 1, mode))
+        menu.add_separator()
+        menu.add_command(label='Sửa chủ đề', command=lambda: edit_topic(
+            self, store, topic, topic['subject'], lambda saved: self.library_page(mode)))
+        menu.add_command(label='Xóa chủ đề', command=lambda: self._library_delete_topic(
+            store, topic, mode))
+        menu.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
+
+    @staticmethod
+    def _topic_card_image(parent, path):
+        from PIL import Image, ImageTk, ImageDraw
+
+        width, height, radius = 190, 112, 14
+        with Image.open(path) as source:
+            source = source.convert('RGBA')
+            source.thumbnail((width, height), Image.Resampling.LANCZOS)
+            canvas = Image.new('RGBA', (width, height), '#ffffff')
+            canvas.alpha_composite(source, ((width-source.width)//2, (height-source.height)//2))
+            mask = Image.new('L', (width, height), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), radius, fill=255)
+            canvas.putalpha(mask)
+        photo = ImageTk.PhotoImage(canvas, master=parent)
+        widget = tk.Label(parent, image=photo, bg=parent.cget('bg'), bd=0)
+        widget.image = photo
+        parent.create_window(95, 56, window=widget, width=190, height=112)
+
+    def _library_article_menu(self, store, article, refresh, mode):
+        menu = tk.Menu(self, tearoff=False)
+        menu.add_command(label='Sửa bài', command=lambda: edit_text(
+            self, store, store.topics(), article['topic_id'], article,
+            lambda saved: refresh(),
+        ))
+        menu.add_command(label='Xóa bài', command=lambda: self._library_delete_text(store, article, mode))
+        menu.tk_popup(self.winfo_pointerx(), self.winfo_pointery())
 
     def _library_move_topic(self, store, topic_id, offset, mode):
         try:
@@ -128,7 +260,7 @@ class LibraryMixin:
         body = self.layout(f"{topic['icon']} {topic['name']}")
         actions = tk.Frame(body, bg=body.cget('bg'))
         actions.pack(fill='x', pady=(0, 10))
-        self.button(actions, '← Thư viện của tôi', lambda: self.library_page(mode)).pack(side='left')
+        self.button(actions, '← Luyện tập', lambda: self.library_page(mode)).pack(side='left')
         self.action_button(actions, '＋ Bài mới', lambda: edit_text(
             self, store, topics, topic_id, None, lambda article: self.library_article(article['id'], mode),
         )).pack(side='left', padx=8)

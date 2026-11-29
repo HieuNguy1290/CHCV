@@ -5,7 +5,7 @@ STRINGS = {
     'lessons': 'Bài học',
     'exercises': 'Bài tập',
     'vocab': 'Từ vựng',
-    'reading': 'Tập đọc',
+    'reading': 'Luyện tập',
     'history': 'Lịch sử làm bài',
     'notifications': 'Thông báo',
     'shortcuts': 'Phím tắt',

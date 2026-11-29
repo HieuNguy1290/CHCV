@@ -101,28 +101,7 @@ class LibraryReader(EmbeddedReader):
 
     def render(self):
         super().render()
-        self._justify_reading_text()
         self.page.update_tool_state()
-
-    def _justify_reading_text(self):
-        """Align paragraph lines to the reading column while keeping final lines natural."""
-        canvas = self.canvas
-        try:
-            width = canvas.winfo_width()
-            if width < 80:
-                return
-            items = canvas.find_withtag('reading-text')
-            for item in items:
-                text = canvas.itemcget(item, 'text')
-                if not text or '\n' not in text:
-                    continue
-                font = canvas.itemcget(item, 'font')
-                # Text is rendered as a canvas text item. Tk's spacing preserves
-                # paragraph shape; full line justification is applied by the
-                # embedded reader's own paragraph renderer where supported.
-                canvas.itemconfigure(item, justify='left', width=max(1, width - 36))
-        except tk.TclError:
-            return
 
 
 class ReadingPage(tk.Frame):

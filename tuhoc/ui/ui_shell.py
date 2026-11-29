@@ -7,7 +7,7 @@ from tuhoc.ui.ui_components import Tooltip
 from tuhoc.ui.ui_keys import keyboard_button
 from tkinter import font as tkfont
 
-NAV = [('⌂',t('home'),'home'),('▤',t('lessons'),'topic_page'),('▣',t('reading'),'reading_menu'),('▦','Flashcard','flashcards'),('✎','Chính tả','dictation_page'),('★','Trò chơi','games_page'),('▣','Kiểm tra','exam_page'),('♛','Phần thưởng','reward_shop'),('▤',t('history'),'quiz_history_page'),('▥','Báo cáo học tập','report_page'),('◷','Thống kê thời gian','time_statistics_page')]
+NAV = [('⌂',t('home'),'home'),('▤',t('lessons'),'topic_page'),('▣','Luyện tập','reading_menu'),('▦','Flashcard','flashcards'),('★','Trò chơi','games_page'),('▣','Kiểm tra','exam_page'),('♛','Phần thưởng','reward_shop'),('▤',t('history'),'quiz_history_page'),('▥','Báo cáo học tập','report_page'),('◷','Thống kê thời gian','time_statistics_page')]
 
 
 class SidebarRow(tk.Canvas):

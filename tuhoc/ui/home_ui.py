@@ -179,11 +179,11 @@ class HomeDashboard:
             W['title2']=self.label(left,'Hôm nay học gì? · What to do today',16,True);W['title2'].pack(anchor='w',pady=(0,12))
             shortcuts=tk.Frame(left,bg=TOKEN_COLORS['background']);shortcuts.pack(fill='x')
             W['shortcuts']=shortcuts
-            shortcuts.grid_columnconfigure((0,1,2),weight=1,uniform='short')
-            actions=[('▤','Ôn Flashcard',f'{due} thẻ cần ôn',app.flashcards),('▣',t('reading'),'Đọc bài tiếp theo',app.reading_menu),('✎','Chép chính tả','Luyện nghe và viết',app.dictation_page)]
+            shortcuts.grid_columnconfigure((0,1),weight=1,uniform='short')
+            actions=[('▤','Ôn Flashcard',f'{due} thẻ cần ôn',app.flashcards),('▣','Luyện tập','Đọc và chép chính tả',app.reading_menu)]
             for i,(icon,title,sub,action) in enumerate(actions):
                 slot=tk.Frame(shortcuts,bg=TOKEN_COLORS['background'],width=10)
-                slot.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 5,0 if i==2 else 5),pady=4)
+                slot.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 5,0 if i==len(actions)-1 else 5),pady=4)
                 card=Card(shortcuts)   # child of the common parent so zoom is not clipped by the slot
                 self.label(card,icon,21,True,fg=TOKEN_COLORS['primary_text']).pack(anchor='w')
                 self.label(card,title,12,True).pack(anchor='w',pady=(7,2))
@@ -234,8 +234,7 @@ class HomeDashboard:
         stage_0();stage_1();stage_2();stage_3();stage_4()
         anchors = [(card, card.winfo_children()[-1], action, icon+' '+title)
                    for card, (icon,title,action) in zip(W['cards'], [
-                       ('▤','Ôn Flashcard',app.flashcards), ('▣',t('reading'),app.reading_menu),
-                       ('✎','Chép chính tả',app.dictation_page)])]
+                       ('▤','Ôn Flashcard',app.flashcards), ('▣','Luyện tập',app.reading_menu)])]
         for key, action, title in [('hero',app.topic_page,'Bài học'),
                                    ('quest',app.level_achievements_page,'Nhiệm vụ'),
                                    ('games',app.games_page,'★ Trò chơi')]:

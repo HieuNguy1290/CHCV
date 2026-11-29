@@ -157,12 +157,10 @@ class LibraryStore:
             topics = document['topics']
             topic_id = record_id(topic['id']) if 'id' in topic else new_id()
             saved = next((entry for entry in topics if entry['id'] == topic_id), {})
+            saved_index = topics.index(saved) if saved else None
             updated = normalize_topic(_updated(saved, {**topic, 'id': topic_id}))
-            if saved:
-                topics[topics.index(saved)] = updated
-            else:
+            if not saved:
                 updated['position'] = max((entry['position'] for entry in topics), default=-1) + 1
-                topics.append(updated)
             imported = []
             try:
                 for kind, source in (media or {}).items():
@@ -171,10 +169,10 @@ class LibraryStore:
                     updated[kind] = reference
                 if updated.get('image'):
                     self._media_path(updated['image'], 'image')
-                if saved:
-                    topics[topics.index(saved)] = updated
+                if saved_index is not None:
+                    topics[saved_index] = updated
                 else:
-                    topics[-1] = updated
+                    topics.append(updated)
                 _write_json(self.topics_file, document)
             except BaseException:
                 for file in imported:

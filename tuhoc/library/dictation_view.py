@@ -19,7 +19,7 @@ class AudioPanel(tk.Frame):
         self.player = app.dictation_audio = MP3Player(allow_ogg=True)
         self.path = path
         self.repeat = 'once'
-        self.wave = WaveformSeek(self, self.seek_fraction, bg=self.cget('bg'))
+        self.wave = WaveformSeek(self, self.seek_fraction, bg=self.cget('bg'), style='exercise')
         self.wave.configure(height=62)
         self.wave.pack(fill='x', padx=8)
         controls_row = tk.Frame(self, bg=self.cget('bg'))

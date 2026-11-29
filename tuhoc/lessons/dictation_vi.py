@@ -23,9 +23,10 @@ DEFAULT_ITEMS = [
 
 class WaveformSeek(tk.Canvas):
     """Seekable waveform with current-time progress and hover-time tooltip."""
-    def __init__(self, parent, seek_callback, bg='#FFFFFF', **kwargs):
+    def __init__(self, parent, seek_callback, bg='#FFFFFF', *, style='outline', **kwargs):
         super().__init__(parent, bg=bg, bd=0, highlightthickness=0, height=96,
                          cursor='hand2', **kwargs)
+        self.wave_style = style
         self.peaks = [0.12] * 320
         self.loaded = False
         self.failed = False
@@ -88,52 +89,68 @@ class WaveformSeek(tk.Canvas):
         center = (top + bottom) / 2
         usable_height = (bottom - top) / 2 - 2
         progressed_x = left + self.position * (right - left)
-        self.create_rectangle(left, top, right, bottom, fill='#F8FBF9', outline='')
-        self.create_line(left, center, right, center, fill='#E8F0EC', width=1)
+        if self.wave_style == 'exercise':
+            top, bottom = 7, height - 12
+            center = (top + bottom) / 2
+            blue, pale = '#2866E8', '#A5C3F5'
+            self.create_line(left, center, right, center, fill='#DAE4F6')
+            span = right - left
+            for offset in range(span):
+                peak = self.peaks[offset * len(self.peaks) // span]
+                amplitude = max(1, int(peak * (bottom - top - 5) / 2))
+                x = left + offset
+                self.create_line(x, center - amplitude, x, center + amplitude,
+                                 fill=blue if x <= progressed_x else pale)
+            self.create_line(progressed_x, top, progressed_x, bottom, fill=blue, width=2)
+            self.create_oval(progressed_x - 3, top - 1, progressed_x + 3, top + 5,
+                             fill=blue, outline='')
+        else:
+            self.create_rectangle(left, top, right, bottom, fill='#F8FBF9', outline='')
+            self.create_line(left, center, right, center, fill='#E8F0EC', width=1)
 
-        count = len(self.peaks)
-        if count <= 1:
-            return
-        step = (right - left) / (count - 1)
-        played_top = []
-        played_bottom = []
-        future_top = []
-        future_bottom = []
-        for index, value in enumerate(self.peaks):
-            x = left + index * step
-            amplitude = max(4, usable_height * value)
-            top_pt = (x, center - amplitude)
-            bottom_pt = (x, center + amplitude)
-            if x <= progressed_x:
-                played_top.append(top_pt)
-                played_bottom.append(bottom_pt)
-            else:
-                future_top.append(top_pt)
-                future_bottom.append(bottom_pt)
-        if played_top and future_top:
-            join_x = progressed_x
-            if played_top[-1][0] != join_x:
-                last_played = played_top[-1]
-                next_future = future_top[0]
-                ratio = 0 if next_future[0] == last_played[0] else (join_x - last_played[0]) / (next_future[0] - last_played[0])
-                amp_top = last_played[1] + ratio * (next_future[1] - last_played[1])
-                last_played_b = played_bottom[-1]
-                next_future_b = future_bottom[0]
-                amp_bottom = last_played_b[1] + ratio * (next_future_b[1] - last_played_b[1])
-                played_top.append((join_x, amp_top))
-                played_bottom.append((join_x, amp_bottom))
-                future_top.insert(0, (join_x, amp_top))
-                future_bottom.insert(0, (join_x, amp_bottom))
-        if future_top:
-            self._draw_segments(future_top, '#CDD8D2', width=1)
-            self._draw_segments(future_bottom, '#CDD8D2', width=1)
-        if played_top:
-            self._draw_segments(played_top, '#1F8A70', width=2)
-            self._draw_segments(played_bottom, '#1F8A70', width=2)
-        self.create_line(progressed_x, top - 4, progressed_x, bottom + 4,
-                         fill='#146C5A', width=2)
-        self.create_oval(progressed_x - 5, center - 5, progressed_x + 5, center + 5,
-                         fill='#146C5A', outline='white', width=1)
+            count = len(self.peaks)
+            if count <= 1:
+                return
+            step = (right - left) / (count - 1)
+            played_top = []
+            played_bottom = []
+            future_top = []
+            future_bottom = []
+            for index, value in enumerate(self.peaks):
+                x = left + index * step
+                amplitude = max(4, usable_height * value)
+                top_pt = (x, center - amplitude)
+                bottom_pt = (x, center + amplitude)
+                if x <= progressed_x:
+                    played_top.append(top_pt)
+                    played_bottom.append(bottom_pt)
+                else:
+                    future_top.append(top_pt)
+                    future_bottom.append(bottom_pt)
+            if played_top and future_top:
+                join_x = progressed_x
+                if played_top[-1][0] != join_x:
+                    last_played = played_top[-1]
+                    next_future = future_top[0]
+                    ratio = 0 if next_future[0] == last_played[0] else (join_x - last_played[0]) / (next_future[0] - last_played[0])
+                    amp_top = last_played[1] + ratio * (next_future[1] - last_played[1])
+                    last_played_b = played_bottom[-1]
+                    next_future_b = future_bottom[0]
+                    amp_bottom = last_played_b[1] + ratio * (next_future_b[1] - last_played_b[1])
+                    played_top.append((join_x, amp_top))
+                    played_bottom.append((join_x, amp_bottom))
+                    future_top.insert(0, (join_x, amp_top))
+                    future_bottom.insert(0, (join_x, amp_bottom))
+            if future_top:
+                self._draw_segments(future_top, '#CDD8D2', width=1)
+                self._draw_segments(future_bottom, '#CDD8D2', width=1)
+            if played_top:
+                self._draw_segments(played_top, '#1F8A70', width=2)
+                self._draw_segments(played_bottom, '#1F8A70', width=2)
+            self.create_line(progressed_x, top - 4, progressed_x, bottom + 4,
+                             fill='#146C5A', width=2)
+            self.create_oval(progressed_x - 5, center - 5, progressed_x + 5, center + 5,
+                             fill='#146C5A', outline='white', width=1)
         if self.hover_x is not None and self.duration_ms:
             x = min(right, max(left, self.hover_x))
             self.create_line(x, top - 1, x, bottom + 1,

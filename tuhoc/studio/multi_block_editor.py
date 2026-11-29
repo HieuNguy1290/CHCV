@@ -53,9 +53,13 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
 
     heading = tk.Frame(window, bg='#244D3B', padx=16, pady=12)
     heading.pack(fill='x')
-    tk.Label(heading, text=breadcrumb(data_dir, theme, level, lesson),
+    heading_actions = tk.Frame(heading, bg='#244D3B')
+    heading_actions.pack(side='right', padx=(12, 0))
+    heading_text_area = tk.Frame(heading, bg='#244D3B')
+    heading_text_area.pack(side='left', fill='x', expand=True)
+    tk.Label(heading_text_area, text=breadcrumb(data_dir, theme, level, lesson),
              bg='#244D3B', fg='white', font=('Segoe UI', 15, 'bold')).pack(anchor='w')
-    tk.Label(heading, text='Mỗi block gồm: Giới thiệu (title) · Hình ảnh (image) · Nội dung chính (content)',
+    tk.Label(heading_text_area, text='Mỗi block gồm: Giới thiệu (title) · Hình ảnh (image) · Nội dung chính (content)',
              bg='#244D3B', fg='#D6E8DB').pack(anchor='w')
     main = tk.Frame(window, bg='#F5F8F5', padx=12, pady=12)
     main.pack(fill='both', expand=True)
@@ -500,7 +504,7 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
     layout_combo.bind('<<ComboboxSelected>>', lambda _event: flush())
     ttk.Button(image_row, text='Chọn ảnh...', command=choose_image).pack(side='left', padx=(8, 0))
     actions = tk.Frame(left, bg='white')
-    actions.pack(fill='x', pady=(10, 0))
+    actions.pack(side='bottom', fill='x', pady=(10, 0), before=listbox)
     actions.columnconfigure((0, 1), weight=1, uniform='act')
     # (label, command, row, column, columnspan): two columns so every button stays visible.
     for label, fn, row, col, span in [
@@ -577,12 +581,12 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         if dirty['value'] and not messagebox.askyesno('Chưa lưu', 'Bỏ các thay đổi chưa lưu?', parent=window): return
         window.destroy()
 
-    footer = tk.Frame(window, bg='#F5F8F5', padx=14, pady=10)
-    # Reserve the action bar before allocating space to the editor body.
-    footer.pack(side='bottom', fill='x', before=main)
-    tk.Label(footer, textvariable=status, bg='#F5F8F5', fg='#426451').pack(side='left')
-    ttk.Button(footer, text='Lưu toàn bộ block', command=save).pack(side='right', padx=5)
-    ttk.Button(footer, text='Đóng', command=close).pack(side='right', padx=5)
+    buttons = tk.Frame(heading_actions, bg='#244D3B')
+    buttons.pack(anchor='e')
+    ttk.Button(buttons, text='Lưu toàn bộ block', command=save).pack(side='right')
+    ttk.Button(buttons, text='Đóng', command=close).pack(side='right', padx=(0, 6))
+    tk.Label(heading_actions, textvariable=status, bg='#244D3B',
+             fg='#D6E8DB').pack(anchor='e', pady=(4, 0))
     window.protocol('WM_DELETE_WINDOW', close)
     show(active['index'])
     if create_mode:

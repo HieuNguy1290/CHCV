@@ -50,9 +50,19 @@ class LibraryReader(EmbeddedReader):
         self.page = page
         super().__init__(page, item, image, reading_palette=page.palette,
                          external_dock=True, **callbacks)
+        self.after_cancel(self._initial_render_job)
+        self._initial_render_job = None
         self.set_tool_color('draw', '#668674')
         self._scroll_top = None
         self.canvas.configure(yscrollcommand=self.update_scrollbar)
+
+    def _on_resize(self, event):
+        # The first real Canvas size is available before Tk paints the page.
+        if not self._page_width:
+            if event.width > 1 and event.height > 1:
+                self.render()
+            return
+        super()._on_resize(event)
 
     def update_scrollbar(self, first, last):
         self._scrollbar.set(first, last)

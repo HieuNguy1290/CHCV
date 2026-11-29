@@ -735,6 +735,24 @@ class LessonMap:
             bind_hover(row,lambda a,fn=hover_row:fn(None,a),region=slot,also=(slot,))
             row.lesson_morph_key=f'lesson-row:{i}'
             items.append((row,slot))
+        def scroll_lessons(event):
+            first, last = canvas.yview()
+            button = getattr(event, 'num', None)
+            delta = getattr(event, 'delta', 0)
+            if (first == 0 and last == 1) or (not delta and button not in (4, 5)):
+                return
+            direction = -1 if button == 4 or delta > 0 else 1
+            if (direction < 0 and first <= 0) or (direction > 0 and last >= 1):
+                return
+            canvas.yview_scroll(direction * max(1, abs(delta) // 120), 'units')
+            return 'break'
+
+        pending = [self.details]
+        while pending:
+            widget = pending.pop()
+            pending.extend(widget.winfo_children())
+            for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+                widget.bind(sequence, scroll_lessons)
         self.body.update_idletasks()
         for row,slot in items:
             slot.configure(width=row.winfo_reqwidth()+4,height=row.winfo_reqheight())

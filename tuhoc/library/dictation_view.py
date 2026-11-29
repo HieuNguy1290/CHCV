@@ -114,15 +114,38 @@ def open_dictation(app, store, article, back, next_article=None):
     morph=getattr(app,'morph',None)
     if morph:
         morph.arrive(f"practice:{article['id']}",app._page_heading)
-    app.label(body, 'Nghe và chép lại toàn bộ bài.', 12).pack(anchor='w', pady=(0, 8))
+    app.label(body, 'Nghe và chép lại nội dung bài.', 12).pack(anchor='w', pady=(0, 8))
     if path:
         AudioPanel(body, app, path).pack(fill='x', pady=6)
     else:
         app.action_button(body, '🔊 Đọc bài bằng giọng máy',
                           lambda: speak_article(app, article)).pack(anchor='w', pady=6)
     app.label(body, 'Bài chép của em', 13, True).pack(anchor='w', pady=(10, 5))
-    field = tk.Text(body, height=9, font=font_at(14), wrap='word', undo=True)
-    field.pack(fill='x')
+    paper = tk.Frame(body, bg='#FFFDF5', highlightthickness=1, highlightbackground='#D6CDB7')
+    paper.pack(fill='x')
+    lines = tk.Canvas(paper, height=220, bg='#FFFDF5', highlightthickness=0, bd=0,
+                      yscrollincrement=34)
+    lines.pack(fill='x')
+    field = tk.Text(lines, height=9, font=font_at(14), wrap='word', undo=True,
+                    bg='#FFFDF5', fg='#25372D', insertbackground='#25372D',
+                    padx=42, pady=14, spacing1=0, spacing2=0, spacing3=0,
+                    relief='flat', bd=0, highlightthickness=0)
+    window = lines.create_window((0, 0), anchor='nw', window=field)
+
+    def draw_paper(event=None):
+        width = max(1, lines.winfo_width())
+        height = max(1, lines.winfo_height())
+        lines.delete('rule')
+        for y in range(42, height, 34):
+            lines.create_line(0, y, width, y, fill='#B9D8EE', width=1, tags='rule')
+        lines.create_line(30, 0, 30, height, fill='#E49A91', width=1, tags='rule')
+        lines.tag_lower('rule')
+        lines.coords(window, 0, 0)
+        lines.itemconfigure(window, width=width, height=height)
+
+    lines.bind('<Configure>', draw_paper, add='+')
+    field.bind('<MouseWheel>', lambda event: lines.yview_scroll(int(-event.delta / 120), 'units'), add='+')
+    field.pack(fill='both', expand=True)
     feedback = tk.Frame(body, bg=body.cget('bg'))
     feedback.pack(fill='x', pady=8)
     settings = article['dictation']

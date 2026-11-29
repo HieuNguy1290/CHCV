@@ -116,15 +116,32 @@ def edit_topic(app, store, topic, subject, done):
 
     app.action_button(editor.body, 'Chọn màu', pick_color).pack(anchor='w', pady=4)
     tags = editor.entry('Nhãn (cách nhau bằng dấu phẩy)', ', '.join(topic.get('tags', [])))
+    image = editor.entry('Ảnh chủ đề (đường dẫn media)', topic.get('image', ''))
+
+    def pick_image():
+        path = filedialog.askopenfilename(parent=editor.window, title='Chọn ảnh chủ đề',
+                                          filetypes=[('Ảnh', '*.png *.jpg *.jpeg *.gif *.webp')])
+        if path:
+            image.set(path)
+
+    app.action_button(editor.body, 'Chọn ảnh chủ đề', pick_image).pack(anchor='w', pady=4)
 
     def values():
         return {
             'name': name.get(), 'subject': list(SUBJECTS)[selected.current()],
             'icon': icon.get(), 'color': color.get(),
             'tags': [tag.strip() for tag in tags.get().split(',') if tag.strip()],
+            'image': image.get(),
         }
 
-    return editor.open(values, lambda: store.save_topic({**topic, **values()}), done)
+    def save():
+        fields = values()
+        selected_image = fields.pop('image')
+        if selected_image and not selected_image.replace('\\', '/').startswith('media/'):
+            return store.save_topic({**topic, **fields}, media={'image': selected_image})
+        return store.save_topic({**topic, **fields, 'image': selected_image})
+
+    return editor.open(values, save, done)
 
 
 def _topic_labels(topics):

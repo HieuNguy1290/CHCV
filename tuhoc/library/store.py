@@ -124,9 +124,34 @@ class LibraryStore:
 
     def topics(self):
         with self._locked():
-            return self._topics_document()['topics']
+            topics = self._topics_document()['topics']
+            return [
+                topic for _, topic in sorted(enumerate(topics), key=lambda pair: (pair[1]['position'], pair[0]))
+            ]
 
-    def save_topic(self, topic):
+    def move_topic(self, topic_id, offset):
+        if type(offset) is not int or offset not in (-1, 1):
+            raise LibraryError('Hướng di chuyển chủ đề không hợp lệ.')
+        record_id(topic_id)
+        with self._locked():
+            document = self._topics_document()
+            topics = document['topics']
+            ordered = sorted(enumerate(topics), key=lambda pair: (pair[1]['position'], pair[0]))
+            index = next((i for i, (_, topic) in enumerate(ordered) if topic['id'] == topic_id), None)
+            if index is None:
+                raise LibraryError('Không tìm thấy chủ đề.')
+            target = index + offset
+            if not 0 <= target < len(ordered):
+                return
+            ordered[index], ordered[target] = ordered[target], ordered[index]
+            timestamp = now()
+            for position, (_, topic) in enumerate(ordered):
+                topic['position'] = position
+                topic['updated_at'] = timestamp
+            document['topics'] = [topic for _, topic in ordered]
+            _write_json(self.topics_file, document)
+
+    def save_topic(self, topic, *, media=None):
         with self._locked():
             document = self._topics_document()
             topics = document['topics']
@@ -136,8 +161,25 @@ class LibraryStore:
             if saved:
                 topics[topics.index(saved)] = updated
             else:
+                updated['position'] = max((entry['position'] for entry in topics), default=-1) + 1
                 topics.append(updated)
-            _write_json(self.topics_file, document)
+            imported = []
+            try:
+                for kind, source in (media or {}).items():
+                    reference = self._import_media(source, kind)
+                    imported.append(self.root / reference)
+                    updated[kind] = reference
+                if updated.get('image'):
+                    self._media_path(updated['image'], 'image')
+                if saved:
+                    topics[topics.index(saved)] = updated
+                else:
+                    topics[-1] = updated
+                _write_json(self.topics_file, document)
+            except BaseException:
+                for file in imported:
+                    file.unlink()
+                raise
             return updated
 
     def _text_path(self, text_id):

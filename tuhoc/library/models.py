@@ -103,10 +103,14 @@ def normalize_topic(value):
     if not isinstance(color, str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', color):
         raise LibraryError('Màu chủ đề phải có dạng #RRGGBB.')
     tags = [_string(tag, 'Nhãn') for tag in _list(value.get('tags', []), 'Nhãn')]
+    position = value.get('position', 0)
+    if type(position) is not int or position < 0:
+        raise LibraryError('Vị trí chủ đề không hợp lệ.')
+    image = media_reference(value.get('image', ''), 'image')
     return {
         **value, **_common(value), 'name': _string(value.get('name'), 'Tên chủ đề', 80),
         'icon': _string(value.get('icon', DEFAULT_ICON), 'Biểu tượng'), 'color': color,
-        'tags': tags,
+        'tags': tags, 'position': position, 'image': image,
     }
 
 

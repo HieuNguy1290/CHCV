@@ -22,7 +22,7 @@ class LibraryMixin:
         return 'tieng_viet' if self.lang == 'vi' else 'tieng_anh'
 
     def library_page(self, mode='read'):
-        body = self.layout('Thư viện của tôi')
+        body = self.layout('Luyện tập')
         store = LibraryStore(self.data_dir)
         try:
             topics = store.topics()
@@ -30,9 +30,12 @@ class LibraryMixin:
         except LibraryError as exc:
             self._library_error(exc)
         else:
-            self.action_button(body, '＋ Chủ đề mới', lambda: edit_topic(
+            heading = tk.Frame(body, bg=body.cget('bg'))
+            heading.pack(fill='x', pady=(0, 10))
+            self.label(heading, 'Thư viện bài đọc', 16, True).pack(side='left')
+            self.action_button(heading, '＋ Chủ đề mới', lambda: edit_topic(
                 self, store, None, self._library_subject(), lambda topic: self.library_page(mode),
-            )).pack(anchor='w', pady=(0, 10))
+            )).pack(side='right')
             if not topics:
                 self.label(body, 'Tạo chủ đề đầu tiên để lưu bài đọc và bài chép chính tả.',
                            12).pack(anchor='w', pady=8)
@@ -49,28 +52,54 @@ class LibraryMixin:
     def _library_topic_cards(self, body, store, topics, counts, mode):
         grid = tk.Frame(body, bg=body.cget('bg'))
         grid.pack(fill='x')
-        columns = 2
+        columns = min(4, max(1, len(topics)))
         for column in range(columns):
             grid.columnconfigure(column, weight=1, uniform='library_topics')
         for index, topic in enumerate(topics):
             topic_id = topic['id']
             row, column = divmod(index, columns)
             card = tk.Frame(grid, bg=COLORS['surface'], padx=12, pady=12,
-                            highlightbackground=COLORS['border'], highlightthickness=1)
+                            highlightbackground=COLORS['border'], highlightthickness=1, bd=0)
             card.grid(row=row, column=column, padx=4, pady=4, sticky='nsew')
-            self.label(card, f"{topic['icon']} {topic['name']}", 15, True).pack(anchor='w')
-            tk.Frame(card, bg=topic['color'], height=3).pack(fill='x', pady=(3, 5))
-            self.label(card, f"{SUBJECTS[topic['subject']]} · {counts[topic_id]} bài", 11,
-                       color=COLORS['muted']).pack(anchor='w')
-            self.button(card, 'Mở chủ đề', lambda key=topic_id: self.library_topic(key, mode)).pack(
-                anchor='w', pady=(6, 4),
-            )
-            self.action_button(card, 'Sửa', lambda entry=topic: edit_topic(
+            image_host = tk.Frame(card, bg=topic['color'], height=112)
+            image_host.pack(fill='x')
+            image_host.pack_propagate(False)
+            if topic.get('image'):
+                try:
+                    self._library_image(image_host, store.resolve_media(topic['image'], 'image'))
+                except (LibraryError, OSError, ValueError):
+                    self.label(image_host, topic['icon'], 34, True).place(relx=.5, rely=.5, anchor='center')
+            else:
+                self.label(image_host, topic['icon'], 34, True).place(relx=.5, rely=.5, anchor='center')
+            title_row = tk.Frame(card, bg=COLORS['surface'])
+            title_row.pack(fill='x', pady=(8, 0))
+            self.label(title_row, topic['name'], 15, True).pack(side='left', fill='x', expand=True)
+            self.action_button(title_row, '⋯', lambda entry=topic: edit_topic(
                 self, store, entry, entry['subject'], lambda saved: self.library_page(mode),
-            )).pack(side='left')
-            self.action_button(card, 'Xóa', lambda entry=topic: self._library_delete_topic(
-                store, entry, mode,
-            )).pack(side='left', padx=6)
+            )).pack(side='right')
+            self.label(card, f"{SUBJECTS[topic['subject']]} · {counts[topic_id]} bài", 11,
+                       color=COLORS['muted']).pack(anchor='w', pady=(3, 8))
+            actions = tk.Frame(card, bg=COLORS['surface'])
+            actions.pack(fill='x')
+            self.button(actions, 'Đọc', lambda key=topic_id: self.library_topic(key, 'read')).pack(
+                side='left', fill='x', expand=True, padx=(0, 4))
+            self.button(actions, 'Chính tả', lambda key=topic_id: self.library_topic(key, 'dictation')).pack(
+                side='left', fill='x', expand=True, padx=(4, 0))
+            ordering = tk.Frame(card, bg=COLORS['surface'])
+            ordering.pack(fill='x', pady=(8, 0))
+            self.action_button(ordering, '↑ Chủ đề trước', lambda key=topic_id: self._library_move_topic(
+                store, key, -1, mode)).pack(side='left')
+            self.action_button(ordering, 'Chủ đề sau ↓', lambda key=topic_id: self._library_move_topic(
+                store, key, 1, mode)).pack(side='left', padx=5)
+            self.action_button(ordering, 'Xóa', lambda entry=topic: self._library_delete_topic(
+                store, entry, mode)).pack(side='right')
+
+    def _library_move_topic(self, store, topic_id, offset, mode):
+        try:
+            store.move_topic(topic_id, offset)
+            self.library_page(mode)
+        except LibraryError as exc:
+            self._library_error(exc)
 
     def _library_delete_topic(self, store, topic, mode):
         try:
@@ -111,19 +140,14 @@ class LibraryMixin:
             row.pack(fill='x', pady=4)
             reading = progress.get((text_id, 'read'))
             dictation = progress.get((text_id, 'dictation'))
-            status = ['✓ Đã đọc' if reading and reading['passed'] else 'Chưa đọc']
-            if dictation:
-                status.append(f"Chép tốt nhất {dictation['best_score']:g}%")
-            if article['audio']:
-                status.append('🔊 Có âm thanh')
-            name = f"{article['title']}\n{' · '.join(status)}"
-            self.label(row, name, 12).pack(side='left', fill='x', expand=True)
+            self.label(row, article['title'], 12, True).pack(side='left', fill='x', expand=True)
             def open_article(key=text_id,anchor=row,title=article['title']):
                 morph=getattr(self,'morph',None)
                 if morph:
                     morph.begin(anchor,f'article:{key}',title)
                 return self.library_article(key,mode)
-            self.button(row, 'Mở bài', open_article).pack(side='right')
+            self.button(row, 'Đọc', lambda key=text_id: self.library_practice(key, 'read')).pack(side='right', padx=4)
+            self.button(row, 'Chính tả', lambda key=text_id: self.library_practice(key, 'dictation')).pack(side='right', padx=4)
             morph=getattr(self,'morph',None)
             if morph:
                 morph.arrive(f'library-row:{text_id}',row)
@@ -147,7 +171,7 @@ class LibraryMixin:
             if morph:
                 morph.begin(heading,f'library-row:{text_id}',article['title'])
             return self.library_topic(topic_id,mode)
-        self.button(body, '← Về danh sách', back_to_topic).pack(anchor='w')
+        self.button(body, '← Luyện tập', back_to_topic).pack(anchor='w')
         self.label(body, f"{SUBJECTS[article['subject']]} · Mức độ {article['level']}", 11,
                    color=COLORS['muted']).pack(anchor='w', pady=8)
         if article['image']:

@@ -2510,6 +2510,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             return
         from tuhoc.app.subject_ui import SubjectPage
         from tuhoc.app.subject_loading_screen import preload_async
+        from tuhoc.ui.theme_config import UI_COLORS
         preload_async((self.winfo_width(),self.winfo_height()))
         navigator = getattr(self, '_stage_navigator', None)
         if navigator is not None:
@@ -2530,33 +2531,24 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             return
         profile = getattr(self, '_profile_page', None)
         from_profile = profile is not None and profile.root.winfo_exists()
-        if self._shell is not None and self._shell.right.winfo_ismapped():
-            host = tk.Frame(self, bg=TOKEN_COLORS['background'])
-            self._handoff_layer = host
-            try:
-                page = SubjectPage(self, host)
-                host.place(x=0, y=0, relwidth=1, relheight=1)
-                host.lift()
-                host.update_idletasks()
-                self.clear()
-                self._shell.pack_forget()
-                self._subject_page = page
-                self.active_scroll_canvas = page.canvas
-                page.root.focus_set()
-                self._page_slide.start(host, -1, page.finish_slide)
-            except Exception:
-                host.destroy()
-                raise
-            finally:
-                self._handoff_layer = None
-        else:
+        from_shell = self._shell is not None and self._shell.frame.winfo_manager() == 'place'
+        backdrop = self._page_slide.show_backdrop(UI_COLORS['background']) if from_shell else None
+        self._handoff_layer = backdrop
+        try:
             self.clear()
             if self._shell is not None:
                 self._shell.pack_forget()
-            self._subject_page = SubjectPage(self)
-            if from_profile:
-                self._page_slide.start(self._subject_page.root, 1, self._subject_page.finish_slide)
-                self._subject_page.root.focus_set()
+            page = self._subject_page = SubjectPage(self)
+            if from_shell or from_profile:
+                direction = -1 if from_shell else 1
+                self._page_slide.start(page.root, direction, page.finish_slide, backdrop=backdrop)
+                page.root.focus_set()
+        except Exception:
+            if backdrop is not None:
+                backdrop.destroy()
+            raise
+        finally:
+            self._handoff_layer = None
         self._navigation_history.clear()
         self._navigation_current = self.choose_language
 

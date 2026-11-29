@@ -65,19 +65,28 @@ def smoothstep(t):
 
 
 class PageSlide:
-    """Slide an incoming full-window Tk frame into place."""
+    """Slide an incoming full-window frame over an optional stationary backdrop."""
 
     def __init__(self, root):
         self.root = root
         self.jobs = MotionJobs(root)
         self.widget = None
+        self.backdrop = None
         self.on_complete = None
 
     @property
     def active(self):
         return self.widget is not None
 
-    def start(self, widget, direction, on_complete=None):
+    def show_backdrop(self, background):
+        """Cover the outgoing page before the incoming page is built."""
+        backdrop = tk.Frame(self.root, bg=background)
+        backdrop.place(x=0, y=0, relwidth=1, relheight=1)
+        backdrop.lift()
+        backdrop.update_idletasks()
+        return backdrop
+
+    def start(self, widget, direction, on_complete=None, *, backdrop=None):
         self.finish()
         if widget.winfo_manager() == 'pack':
             widget.pack_forget()
@@ -87,6 +96,7 @@ class PageSlide:
         widget.place(x=offset, y=0, relwidth=1, relheight=1)
         widget.lift()
         self.widget = widget
+        self.backdrop = backdrop
         self.on_complete = on_complete
         if not offset:
             self.finish()
@@ -107,10 +117,12 @@ class PageSlide:
 
     def finish(self):
         self.jobs.cancel_all()
-        widget, callback = self.widget, self.on_complete
-        self.widget = self.on_complete = None
+        widget, backdrop, callback = self.widget, self.backdrop, self.on_complete
+        self.widget = self.backdrop = self.on_complete = None
         if widget is not None and widget.winfo_exists():
             widget.place_configure(x=0)
+        if backdrop is not None and backdrop.winfo_exists():
+            backdrop.destroy()
         if callback is not None:
             callback()
 

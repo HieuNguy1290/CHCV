@@ -392,11 +392,13 @@ class GameAppMixin:
             if not self.winfo_exists():
                 self._subject_loading = False
                 return
+            backdrop = None
             try:
                 if getattr(self,'morph',None):
                     self.morph.pending = None
-                # Keep the finished loading frame visible under the arriving shell.
-                self._handoff_layer = screen
+                from tuhoc.ui.theme_config import UI_COLORS
+                backdrop = self._page_slide.show_backdrop(UI_COLORS['background'])
+                self._handoff_layer = backdrop
                 try:
                     self.home()
                 finally:
@@ -404,11 +406,11 @@ class GameAppMixin:
 
                 def finish():
                     self._subject_loading = False
-                    if screen.winfo_exists():
-                        screen.destroy()
 
-                self._page_slide.start(self._shell.frame, 1, finish)
+                self._page_slide.start(self._shell.frame, 1, finish, backdrop=backdrop)
             except Exception as exc:
+                if backdrop is not None:
+                    backdrop.destroy()
                 fail(exc)
 
         def prepare():

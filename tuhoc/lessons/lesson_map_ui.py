@@ -2,7 +2,6 @@
 from tuhoc.ui.ui_tokens import COLORS as TOKEN_COLORS, font_at
 import tkinter as tk
 import tkinter.font as tkfont
-from tkinter import ttk
 import math
 from tuhoc.ui.theme_config import UI_COLORS as C
 from tuhoc.ui.ui_components import Card, Chip, ProgressBar, Tooltip, Toast, bind_hover
@@ -10,13 +9,15 @@ from tuhoc.lessons.lesson_display_names import display_name
 from tuhoc.ui.ui_keys import GRID_MOVES, keyboard_button
 
 
-class _TopicScrollIndicator(tk.Canvas):
-    """Slim draggable indicator for the topic strip's horizontal viewport."""
+class _ScrollIndicator(tk.Canvas):
+    """Slim draggable scrollbar for the lesson lists and topic strip."""
 
-    def __init__(self,parent,topics):
-        super().__init__(parent,height=14,highlightthickness=0,bg=C['background'],
+    def __init__(self,parent,target,*,vertical=False):
+        size = {'width': 14, 'height': 1} if vertical else {'height': 14}
+        super().__init__(parent,**size,highlightthickness=0,bg=parent.cget('bg'),
                          cursor='hand2',takefocus=True)
-        self.topics=topics
+        self.vertical = vertical
+        self.scroll = target.yview if vertical else target.xview
         self.first,self.last=0.0,1.0
         self.grab_offset=None
         self.track=self.create_line(0,7,0,7,width=3,capstyle='round')
@@ -27,8 +28,8 @@ class _TopicScrollIndicator(tk.Canvas):
         self.bind('<ButtonRelease-1>',self._release)
         for event in ('<Enter>','<Leave>','<FocusIn>','<FocusOut>'):
             self.bind(event,self._paint)
-        self.bind('<Left>',lambda _e:self._step(-1))
-        self.bind('<Right>',lambda _e:self._step(1))
+        self.bind('<Up>' if vertical else '<Left>',lambda _e:self._step(-1))
+        self.bind('<Down>' if vertical else '<Right>',lambda _e:self._step(1))
 
     def set(self,first,last):
         self.first,self.last=float(first),float(last)
@@ -37,11 +38,14 @@ class _TopicScrollIndicator(tk.Canvas):
             self.pack_forget()
             return
         if not self.winfo_manager():
-            self.pack(fill='x',pady=(1,0))
+            if self.vertical:
+                self.pack(side='right',fill='y')
+            else:
+                self.pack(fill='x',pady=(1,0))
         self._paint()
 
     def _geometry(self):
-        width=max(1,self.winfo_width()-16)
+        width=max(1,(self.winfo_height() if self.vertical else self.winfo_width())-16)
         visible=min(1.0,self.last-self.first)
         thumb_width=min(width,max(38,width*visible))
         travel=width-thumb_width
@@ -55,19 +59,22 @@ class _TopicScrollIndicator(tk.Canvas):
         inside=0<=self.winfo_pointerx()-self.winfo_rootx()<self.winfo_width() and (
             0<=self.winfo_pointery()-self.winfo_rooty()<self.winfo_height())
         active=self.grab_offset is not None or inside or self.focus_get() is self
-        base=self.winfo_rgb(C['background'])
+        base=self.winfo_rgb(self.cget('bg'))
         accent=self.winfo_rgb(C['primary_text'])
         def blend(opacity):
             return '#{:02x}{:02x}{:02x}'.format(*[round((a+(b-a)*opacity)/257) for a,b in zip(base,accent)])
-        self.coords(self.track,8,7,8+width,7)
-        self.coords(self.thumb,left,7,left+thumb_width,7)
+        def line(item, start, end):
+            self.coords(item, *((7,start,7,end) if self.vertical else (start,7,end,7)))
+        line(self.track,8,8+width)
+        line(self.thumb,left,left+thumb_width)
         self.itemconfigure(self.track,fill=blend(.16))
         self.itemconfigure(self.thumb,fill=blend(.87 if active else .60))
 
     def _press(self,event):
         self.focus_set()
         _,width,_,left=self._geometry()
-        self.grab_offset=event.x-left if left<=event.x<=left+width else width/2
+        position = event.y if self.vertical else event.x
+        self.grab_offset=position-left if left<=position<=left+width else width/2
         self._drag(event)
         return 'break'
 
@@ -75,8 +82,9 @@ class _TopicScrollIndicator(tk.Canvas):
         if self.grab_offset is not None:
             _,_,travel,_=self._geometry()
             if travel>0:
-                fraction=max(0,min(1,(event.x-8-self.grab_offset)/travel))
-                self.topics.xview_moveto(fraction*(1-self.last+self.first))
+                position = event.y if self.vertical else event.x
+                fraction=max(0,min(1,(position-8-self.grab_offset)/travel))
+                self.scroll('moveto', fraction*(1-self.last+self.first))
             self._paint()
         return 'break'
 
@@ -85,7 +93,7 @@ class _TopicScrollIndicator(tk.Canvas):
         self._paint()
 
     def _step(self,direction):
-        self.topics.xview_scroll(direction,'units')
+        self.scroll('scroll',direction,'units')
         return 'break'
 
 
@@ -134,14 +142,17 @@ class LessonMap:
             title_lbl.configure(fg=title_bg)
         head=tk.Frame(self.body,bg=C['background']);head.pack(fill='x',pady=(0,12))
         topic_lbl=self.label(head,'Chủ đề · Topics',13,True,fg=C['background']);topic_lbl.pack(side='left')
-        self._topic_picker=ttk.Combobox(head,values=[title for _,title,_,_ in self.themes],
-                                       state='readonly',width=26)
+        self._topic_picker = tk.Button(head, anchor='w', width=24, padx=10, pady=3,
+                                       bg=C['tint'], fg=C['text'], activebackground=C['surface'],
+                                       relief='flat', highlightthickness=1,
+                                       highlightbackground=C['border'], highlightcolor=C['focus'],
+                                       font=font_at(11), command=self._open_topic_picker)
         self._topic_picker.pack(side='right')
-        self._topic_picker.bind('<<ComboboxSelected>>',
-                                self._select_topic)
+        keyboard_button(self._topic_picker)
+        self._topic_picker.bind('<Down>', self._open_topic_picker)
         strip=tk.Frame(self.body,bg=C['background']);strip.pack(fill='x',pady=(0,12))
         cv=tk.Canvas(strip,height=56,bg=C['background'],highlightthickness=0,xscrollincrement=0)
-        bar=_TopicScrollIndicator(strip,cv)
+        bar=_ScrollIndicator(strip,cv)
         cv.configure(xscrollcommand=bar.set)
         cv.pack(fill='x');inner=tk.Frame(cv,bg=C['background']);window=cv.create_window((0,0),window=inner,anchor='nw')
         inner.bind('<Configure>',lambda _e:cv.configure(scrollregion=cv.bbox('all')))
@@ -355,14 +366,67 @@ class LessonMap:
     def _sync_topic_picker(self):
         for index,chip in enumerate(self._chips):
             if chip._code==self.theme:
-                self._topic_picker.current(index)
+                self._topic_index = index
+                self._topic_picker.configure(text=f'{self.themes[index][1]}  ▾')
                 self._reveal_topic(chip)
                 break
 
-    def _select_topic(self,_event):
-        index=self._topic_picker.current()
-        if index>=0:
-            self.change_theme(self.themes[index][0])
+    def _open_topic_picker(self, event=None):
+        button = self._topic_picker
+        popup = tk.Toplevel(button, bg=C['border'], padx=1, pady=1)
+        popup.withdraw()
+        popup.overrideredirect(True)
+        popup.transient(button.winfo_toplevel())
+        panel = tk.Frame(popup, bg=C['surface'])
+        panel.pack(fill='both', expand=True)
+        topics = tk.Listbox(panel, height=min(8, len(self.themes)), exportselection=False,
+                            bg=C['surface'], fg=C['text'], selectbackground=C['primary'],
+                            selectforeground='white', activestyle='none', borderwidth=0,
+                            highlightthickness=0, font=font_at(11))
+        bar = _ScrollIndicator(panel, topics, vertical=True)
+        topics.configure(yscrollcommand=bar.set)
+        bar.pack(side='right', fill='y')
+        topics.pack(side='left', fill='both', expand=True)
+        for _, title, icon, _ in self.themes:
+            topics.insert('end', f'  {icon}  {title}')
+        topics.selection_set(self._topic_index)
+        topics.activate(self._topic_index)
+        topics.see(self._topic_index)
+
+        def close(_event=None):
+            popup.destroy()
+            button.focus_set()
+            return 'break'
+
+        def choose(_event=None):
+            selection = topics.curselection()
+            close()
+            if selection:
+                self.change_theme(self.themes[selection[0]][0])
+            return 'break'
+
+        def outside(event):
+            if not (popup.winfo_rootx() <= event.x_root < popup.winfo_rootx()+popup.winfo_width()
+                    and popup.winfo_rooty() <= event.y_root < popup.winfo_rooty()+popup.winfo_height()):
+                return close()
+
+        popup.bind('<ButtonPress-1>', outside)
+        popup.bind('<Escape>', close)
+        popup.bind('<Tab>', close)
+        topics.bind('<Return>', choose)
+        topics.bind('<ButtonRelease-1>', choose)
+        popup.update_idletasks()
+        width = max(button.winfo_width(), popup.winfo_reqwidth())
+        height = popup.winfo_reqheight()
+        x = min(button.winfo_rootx()+button.winfo_width()-width, popup.winfo_screenwidth()-width)
+        y = button.winfo_rooty()+button.winfo_height()+3
+        if y+height > popup.winfo_screenheight():
+            y = button.winfo_rooty()-height-3
+        popup.geometry(f'{width}x{height}+{max(0,x)}+{max(0,y)}')
+        popup.deiconify()
+        popup.grab_set()
+        topics.focus_set()
+        return 'break'
 
     def fade_text(self,lbl,fg,bg,start,dur=240):
         steps=8
@@ -680,8 +744,9 @@ class LessonMap:
         head2.pack(anchor='w',pady=(4,12))
         canvas=tk.Canvas(content,bg=C['surface'],highlightthickness=0,width=360,height=410)
         self._lesson_list_canvas=canvas
+        bar = _ScrollIndicator(content, canvas, vertical=True)
+        bar.pack(side='right', fill='y')
         canvas.pack(fill='both',expand=True,side='left')
-        bar=tk.Scrollbar(content,orient='vertical',command=canvas.yview);bar.pack(side='right',fill='y')
         canvas.configure(yscrollcommand=bar.set)
         list_frame=tk.Frame(canvas,bg=C['surface']);canvas.create_window((0,0),window=list_frame,anchor='nw')
         offset=getattr(self.app,'_lesson_list_scroll',None)

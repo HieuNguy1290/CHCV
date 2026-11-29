@@ -228,9 +228,6 @@ class LibraryMixin:
                         title_window = row.create_window(132, 12, anchor='nw', window=title_frame,
                                                          width=300, height=48)
                         menu_tag = f'article-menu-{article["id"]}'
-                        menu_shape = row.create_round_rect(
-                            92, 23, 124, 51, 10, fill=COLORS['tint'], outline='',
-                            stipple='gray50', tags=(menu_tag,))
                         row.create_text(108, 37, text='···', fill=COLORS['text_muted'],
                                         font=font_at(14, 'bold'), tags=(menu_tag,))
                         row.tag_bind(menu_tag, '<Button-1>', lambda event, entry=article:
@@ -260,21 +257,22 @@ class LibraryMixin:
                         child.destroy()
                     self.label(pager, f"{start + 1 if all_articles else 0}–{min(start + per_page, len(all_articles))} / {len(all_articles)} bài",
                                10, color=COLORS['muted']).pack(side='left')
-                    pages = tk.Frame(pager, bg=body.cget('bg'))
+                    pages = tk.Canvas(pager, bg=body.cget('bg'), highlightthickness=0, bd=0,
+                                      height=44, width=92 + 46 * (7 if page_count > 5 else page_count))
                     pages.pack(side='right')
-                    self._rounded_action(pages, '‹', lambda: change_page(-1), 0, 0, width=34, height=30)
+                    self._rounded_action(pages, '‹', lambda: change_page(-1), 0, 0, width=44, height=44)
                     visible_pages = range(1, min(page_count, 5) + 1)
                     for number in visible_pages:
                         self._rounded_action(pages, str(number), lambda value=number: set_page(value),
-                                             (number - 1) * 38 + 40, 0, width=34, height=30,
+                                             (number - 1) * 46 + 46, 0, width=44, height=44,
                                              primary=number == page_state['number'])
                     if page_count > 5:
-                        self.label(pages, '…', 11).place(x=40 + 5 * 38, y=3)
+                        self.label(pages, '…', 11).place(x=46 + 5 * 46, y=3)
                         self._rounded_action(pages, str(page_count), lambda value=page_count:
-                                             set_page(value), 40 + 6 * 38, 0, width=38, height=30)
+                                             set_page(value), 46 + 6 * 46, 0, width=44, height=44)
                     self._rounded_action(pages, '›', lambda: change_page(1),
-                                         40 + (7 if page_count > 5 else len(visible_pages)) * 38,
-                                         0, width=34, height=30)
+                                         46 + (7 if page_count > 5 else len(visible_pages)) * 46,
+                                         0, width=44, height=44)
                     if not articles:
                         self.label(article_host, 'Chưa có bài đọc phù hợp trong chủ đề này.', 11,
                                    color=COLORS['muted']).pack(anchor='w')
@@ -317,19 +315,15 @@ class LibraryMixin:
                 image_host.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
             title_row = tk.Frame(card, bg=COLORS['surface'])
             menu_tag = f'topic-menu-{topic_id}'
-            menu_shape = image_host.create_round_rect(
-                168, 7, 201, 34, 10, fill='#16231D', outline='', stipple='gray50',
-                tags=(menu_tag,))
             menu_shadow = image_host.create_text(185, 20, text='···', fill='#1A211E',
                                                  font=font_at(15, 'bold'), tags=(menu_tag,))
             menu_text = image_host.create_text(184, 19, text='···', fill='#FFFFFF',
                                                font=font_at(15, 'bold'), tags=(menu_tag,))
-            image_host.tag_raise(menu_shadow, menu_shape)
             image_host.tag_raise(menu_text, menu_shadow)
             image_host.tag_bind(menu_tag, '<Button-1>',
                                 lambda event, entry=topic: self._library_topic_menu(store, entry, mode))
-            image_host.tag_bind(menu_tag, '<Enter>', lambda event: image_host.configure(cursor='hand2'))
-            image_host.tag_bind(menu_tag, '<Leave>', lambda event: image_host.configure(cursor=''))
+            image_host.tag_bind(menu_tag, '<Enter>', lambda event, host=image_host: host.configure(cursor='hand2'))
+            image_host.tag_bind(menu_tag, '<Leave>', lambda event, host=image_host: host.configure(cursor=''))
             self.label(title_row, topic['name'], 15, True).pack(fill='x', expand=True)
             count_label = self.label(card, f"{counts[topic_id]} bài", 11, color=COLORS['muted'])
             open_button = self.button(card, 'Mở chủ đề', lambda key=topic_id: select_topic(key)
@@ -354,7 +348,7 @@ class LibraryMixin:
 
     @staticmethod
     def _topic_card_image(parent, path):
-        from PIL import Image, ImageTk, ImageDraw
+        from PIL import Image, ImageTk, ImageDraw, ImageChops
 
         width, height, radius = 208, 112, 14
         with Image.open(path) as source:
@@ -367,7 +361,7 @@ class LibraryMixin:
             canvas = resized.crop((left, top, left + width, top + height))
             mask = Image.new('L', (width, height), 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), radius, fill=255)
-            canvas.putalpha(mask)
+            canvas.putalpha(ImageChops.multiply(canvas.getchannel('A'), mask))
         photo = ImageTk.PhotoImage(canvas, master=parent)
         item = parent.create_image(0, 0, image=photo, anchor='nw', tags=('topic-image',))
         parent._topic_image_photo = photo
@@ -375,7 +369,7 @@ class LibraryMixin:
 
     @staticmethod
     def _article_thumbnail(parent, path):
-        from PIL import Image, ImageTk, ImageDraw
+        from PIL import Image, ImageTk, ImageDraw, ImageChops
 
         width, height = 72, 52
         with Image.open(path) as source:
@@ -387,7 +381,7 @@ class LibraryMixin:
             image = resized.crop((left, top, left+width, top+height))
             mask = Image.new('L', (width, height), 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), 8, fill=255)
-            image.putalpha(mask)
+            image.putalpha(ImageChops.multiply(image.getchannel('A'), mask))
         photo = ImageTk.PhotoImage(image, master=parent)
         widget = tk.Label(parent, image=photo, bg=COLORS['surface'], bd=0)
         widget.image = photo

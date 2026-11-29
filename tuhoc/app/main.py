@@ -1583,9 +1583,31 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self._page_transition_ready=False
         canvas.coords(window, 0, 0)
         canvas.configure(bg=background)
+        self.after_idle(lambda c=canvas,w=window:self._slide_page_content(c,w,500))
         self.after_idle(lambda:focus_first(body) if body.winfo_exists() and
                         getattr(self,'active_scroll_canvas',None) is canvas else None)
         return body
+
+    def _slide_page_content(self, canvas, window, duration=500):
+        """Reveal a fully-built page from the right in the same 500 ms rhythm."""
+        if not canvas.winfo_exists() or getattr(self, 'reduce_motion', False):
+            if canvas.winfo_exists(): canvas.coords(window, 0, 0)
+            return
+        canvas.update_idletasks()
+        start = max(80, canvas.winfo_width() // 5)
+        canvas.coords(window, start, 0)
+        started = time.monotonic()
+        def tick():
+            if not canvas.winfo_exists(): return
+            progress = min(1., (time.monotonic() - started) / (duration / 1000))
+            eased = 1 - (1 - progress) ** 3
+            canvas.coords(window, round(start * (1 - eased)), 0)
+            if progress < 1:
+                self._sidebar_slide_job = self.after(16, tick)
+            else:
+                self._sidebar_slide_job = None
+                canvas.coords(window, 0, 0)
+        tick()
 
     def play_learning_audio(self,path):
         if not path:

@@ -117,6 +117,40 @@ class AppShell:
             button.configure(bg=UI_COLORS['tint'] if entering else UI_COLORS['surface'],
                              fg=UI_COLORS['primary_text'] if entering else UI_COLORS['text'])
 
+    def _move_nav_selection(self, button, animate=True):
+        marker = getattr(self, '_nav_selection', None)
+        slot = getattr(button, '_nav_slot', None)
+        if marker is None or slot is None or not slot.winfo_exists():
+            return
+        slot.update_idletasks()
+        target = (slot.winfo_y(), max(1, slot.winfo_height()))
+        old_job = getattr(self, '_nav_selection_job', None)
+        if old_job is not None:
+            try: self.app.after_cancel(old_job)
+            except (tk.TclError, RuntimeError): pass
+            self._nav_selection_job = None
+        current = float(marker.place_info().get('y', target[0]))
+        current_h = float(marker.place_info().get('height', target[1]))
+        marker.lift()
+        button.lift()
+        for _title, item in self.buttons:
+            item.lift()
+        if not animate or getattr(self.app, 'reduce_motion', False):
+            marker.place_configure(y=target[0], height=target[1])
+            return
+        started = time.monotonic()
+        def tick():
+            if not marker.winfo_exists(): return
+            progress = min(1., (time.monotonic() - started) / .5)
+            eased = progress * progress * (3 - 2 * progress)
+            marker.place_configure(y=round(current + (target[0] - current) * eased),
+                                   height=round(current_h + (target[1] - current_h) * eased))
+            if progress < 1:
+                self._nav_selection_job = self.app.after(16, tick)
+            else:
+                self._nav_selection_job = None
+        tick()
+
     def _make_nav_button(self, parent, text, command):
         btn = tk.Button(parent, text=text, anchor='w', bg=UI_COLORS['surface'],
                         fg=UI_COLORS['text'], bd=0, relief='flat', font=UI_FONTS['body'],
@@ -174,6 +208,12 @@ class AppShell:
         self._nav_canvas.pack(side='left', fill='both', expand=True)
         nav_inner = tk.Frame(self._nav_canvas, bg=UI_COLORS['surface'])
         self._nav_window = self._nav_canvas.create_window((0, 0), window=nav_inner, anchor='nw')
+        self._nav_selection = tk.Canvas(nav_inner, bg=UI_COLORS['surface'], bd=0,
+                                        highlightthickness=0, relief='flat')
+        self._nav_selection_shape = self._nav_selection.create_rectangle(
+            6, 2, 7, 3, fill=UI_COLORS['primary'], outline='')
+        self._nav_selection.bind('<Configure>', self._resize_nav_selection, add='+')
+        self._nav_selection.place(x=5, y=0, relwidth=1, width=-10, height=1)
         nav_inner.bind('<Configure>', self._update_nav_region, add='+')
         self._nav_canvas.bind('<Configure>', self._resize_nav_inner, add='+')
         self._bind_sidebar_wheel(self._nav_canvas)
@@ -188,6 +228,7 @@ class AppShell:
             slot = tk.Frame(nav_inner, bg=UI_COLORS['surface'], height=10)
             slot.pack(fill='x', padx=(5, 5), pady=2)
             slot.configure(height=btn.winfo_reqheight() + 18)
+            btn._nav_slot = slot
             btn.place(in_=slot, x=0, y=0, relwidth=1, relheight=1, width=-4)
             btn.lift()  # button was created before its slot; keep it above the slot
             self._bind_sidebar_wheel(slot)
@@ -203,6 +244,21 @@ class AppShell:
             self.buttons.append((title, btn))
         self.active(self._active_title, False)
         self.sidebar.after_idle(self._update_nav_region)
+
+    def _resize_nav_selection(self, event=None):
+        marker = getattr(self, '_nav_selection', None)
+        shape = getattr(self, '_nav_selection_shape', None)
+        if marker is None or shape is None or not marker.winfo_exists():
+            return
+        width, height = max(1, marker.winfo_width()), max(1, marker.winfo_height())
+        radius = min(10, height // 2)
+        marker.delete(shape)
+        shape = marker.create_polygon(
+            radius, 0, width - radius, 0, width, radius,
+            width, height - radius, width - radius, height,
+            radius, height, 0, height - radius, 0, radius,
+            fill=UI_COLORS['primary'], outline='', smooth=True)
+        self._nav_selection_shape = shape
 
     # ------------------------------------------------------------------
     # Entrance choreography (runs when the shell is first shown)
@@ -496,6 +552,9 @@ class AppShell:
             btn._nav_selected = selected
             btn.configure(bg=UI_COLORS['primary'] if selected else UI_COLORS['surface'],
                           fg='white' if selected else UI_COLORS['text'])
+            if selected:
+                self._move_nav_selection(btn, animate=bool(self._nav_selection_ready))
+        self._nav_selection_ready = True
         student = getattr(self.app, 'student', None)
         if student:
             self.account.configure(text=f"{student['name']} ▾")

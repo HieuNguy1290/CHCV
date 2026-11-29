@@ -42,6 +42,7 @@ def _run(title, lesson, blocks, data_dir, settings):
     zoom, scroll, tool, dark = 1.0, 0.0, 'select', False
     annotations, redo, drawing = [], [], None
     undo = []
+    visible_picture_assets = set()
 
     def record_annotation(item, index, before, after):
         undo.append((item, index, before, after))
@@ -896,6 +897,7 @@ def _run(title, lesson, blocks, data_dir, settings):
             draw_text_center(block.get('content') or '',body,ink,text_rect,ty,f'b{bi}:content')
         lw = max(1, round(3 * zoom))
         note_hits.clear()
+        next_visible_pictures = set()
         for a in annotations+([drawing] if drawing else []):
             if not a:continue
             doc_pts = annotation_doc_points(a)
@@ -918,7 +920,9 @@ def _run(title, lesson, blocks, data_dir, settings):
             elif a['tool']=='picture':
                 if not pygame.Rect(*pts[0], *a['size']).colliderect(screen.get_clip()):
                     continue
-                label = a['picture'].frame(a['size'])
+                picture = a['picture']
+                next_visible_pictures.add(picture)
+                label = picture.frame(a['size'])
             if a['tool'] in ('text', 'picture'):
                 screen.blit(label,pts[0])
                 if a is not drawing and tool in ('text', 'select'):
@@ -938,6 +942,9 @@ def _run(title, lesson, blocks, data_dir, settings):
                     clip = screen.get_clip()
                     note_hits.append((a, bounds, grips, clip))
         screen.set_clip(None)
+        for picture in visible_picture_assets - next_visible_pictures:
+            picture.pause()
+        visible_picture_assets = next_visible_pictures
         selection_menu.clear()
         if tool == 'select' and not selecting and selection_committed and selection_start != selection_end and selected_text():
             # Compact context actions, analogous to Reading's selection toolbar.
@@ -1045,4 +1052,6 @@ def _run(title, lesson, blocks, data_dir, settings):
             running = False
         clock.tick(60)
 
+    for picture in visible_picture_assets:
+        picture.pause()
     pygame.key.stop_text_input()

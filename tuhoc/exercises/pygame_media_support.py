@@ -62,23 +62,22 @@ class GifAnimation:
 class AnnotationPicture:
     def __init__(self, pygame, path, max_size):
         self.pg = pygame
-        self.animation = None
-        if Path(path).suffix.lower() == '.gif':
-            self.animation = GifAnimation(pygame, path, max_size, byte_limit=2 * 1024 * 1024)
-        self.original = self.animation.frames[0] if self.animation else load_image(pygame, path, max_size)
-        if self.original is None:
-            raise ValueError('Không thể mở ảnh')
-        self.size = self.original.get_size()
+        from tuhoc.ui.streamed_image import StreamedImage
+        self.source = StreamedImage(path, max_size)
+        self.size = self.source.size
         self._last_source = self._last_frame = None
 
     def frame(self, size):
-        source = self.animation.frame_at(self.pg.time.get_ticks()) if self.animation else self.original
-        if source.get_size() == size:
-            return source
+        source = self.source.frame()
         if self._last_source is not source or self._last_frame.get_size() != size:
-            self._last_frame = self.pg.transform.smoothscale(source, size)
+            pixels = self.pg.image.frombytes(source.tobytes(), source.size, 'RGBA').convert_alpha()
+            self._last_frame = pixels if pixels.get_size() == size else self.pg.transform.smoothscale(pixels, size)
             self._last_source = source
         return self._last_frame
+
+    def pause(self):
+        self.source.pause()
+        self._last_source = self._last_frame = None
 
 
 def load_annotation_picture(pygame, path, max_size):

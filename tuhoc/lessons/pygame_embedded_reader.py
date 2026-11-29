@@ -186,22 +186,12 @@ class EmbeddedReader(tk.Frame):
         """Select an image; next click anchors it to the reading document."""
         path=filedialog.askopenfilename(parent=self,title='Add Picture',filetypes=[('Images','*.png *.jpg *.jpeg *.gif *.webp *.bmp'),('All files','*.*')])
         if not path:return
-        from PIL import Image,ImageSequence
+        from tuhoc.ui.streamed_image import StreamedImage
         try:
-            frames=[];durations=[]
-            with Image.open(path) as image:
-                size = image.copy()
-                size.thumbnail((680, 520))
-                frame_size = size.size
-                limit = min(120, max(1, (4*1024*1024)//(frame_size[0]*frame_size[1]*4)))
-                for frame in ImageSequence.Iterator(image):
-                    frames.append(frame.convert('RGBA').resize(frame_size, Image.Resampling.BILINEAR))
-                    durations.append(max(30,int(frame.info.get('duration',image.info.get('duration',100)) or 100)))
-                    if len(frames)>=limit:break
-            if not frames:return
-            width,height=frames[0].size
-            factor=min(1.0,340/max(1,width),260/max(1,height))
-            self._pending_picture={'frames':frames,'durations':durations,'frame':0,'elapsed':0,
+            source = StreamedImage(path, (680, 520))
+            width, height = source.size
+            factor = min(1.0, 340/width, 260/height)
+            self._pending_picture={'source':source,
                 'x':0,'y':0,'w':max(30,int(width*factor)),'h':max(30,int(height*factor)),
                 'item':None,'handles':[],'photo':None,'cache_key':None}
             self.set_mode('picture')
@@ -220,6 +210,7 @@ class EmbeddedReader(tk.Frame):
         self._picture_history.clear();self._picture_future.clear()
 
     def _destroy_picture_widgets(self,pic):
+        pic['source'].pause()
         # Canvas items, rather than child Labels, avoid native-window repaint trails.
         if not hasattr(self,'canvas') or not self.canvas.winfo_exists():return
         if pic.get('item') is not None:self.canvas.delete(pic['item'])
@@ -242,7 +233,7 @@ class EmbeddedReader(tk.Frame):
         pic=self._picture_selected
         if pic is None:return
         self._picture_history.append(('delete',pic,None));self._picture_future.clear()
-        self._pictures.remove(pic);self._picture_selected=None
+        self._pictures.remove(pic);self._destroy_picture_widgets(pic);self._picture_selected=None
         self._refresh_pictures()
 
     def _picture_hit(self,event):
@@ -304,11 +295,7 @@ class EmbeddedReader(tk.Frame):
         # Scrolling moves the page and pictures together; no viewport offset.
         for pic in self._pictures:
             x=pic['x'];y=pic['y']
-            key=(pic['frame'],pic['w'],pic['h'])
-            if key!=pic.get('cache_key') or pic.get('photo') is None:
-                resized=pic['frames'][pic['frame']].resize((pic['w'],pic['h']),self.Image.Resampling.BILINEAR)
-                pic['photo']=self.ImageTk.PhotoImage(resized,master=canvas)
-                pic['cache_key']=key
+            self._update_picture_frame(pic)
             if pic.get('item') is None:
                 pic['item']=canvas.create_image(x,y,anchor='nw',image=pic['photo'],tags=('overlay_picture',))
             else:
@@ -327,30 +314,35 @@ class EmbeddedReader(tk.Frame):
         for action,pic,old in self._picture_history+self._picture_future:
             if pic not in self._pictures and pic.get('item') is not None:self._destroy_picture_widgets(pic)
         del self._picture_history[:-16]
-        if self._picture_job is None and any(len(pic['frames'])>1 for pic in self._pictures):
-            self._picture_last_tick = None
+        if self._picture_job is None and any(pic['source'].animated for pic in self._pictures):
             self._picture_job = self.after(45,self._animate_pictures)
 
+    def _update_picture_frame(self, pic):
+        canvas = self.canvas
+        left, top = canvas.canvasx(0), canvas.canvasy(0)
+        visible = (canvas.winfo_viewable()
+                   and pic['x'] < left + canvas.winfo_width() and pic['x'] + pic['w'] > left
+                   and pic['y'] < top + canvas.winfo_height() and pic['y'] + pic['h'] > top)
+        source = pic['source']
+        if not visible:
+            source.pause()
+        frame = source.frame(visible=visible)
+        size = pic['w'], pic['h']
+        key = (id(frame), size)
+        if key != pic.get('cache_key') or pic.get('photo') is None:
+            resized = frame.resize(size, self.Image.Resampling.BILINEAR)
+            pic['photo'] = self.ImageTk.PhotoImage(resized, master=canvas)
+            pic['cache_key'] = key
+            if pic.get('item') is not None:
+                canvas.itemconfigure(pic['item'], image=pic['photo'])
+
     def _animate_pictures(self):
-        import time
-        now=time.monotonic()*1000
-        previous=self._picture_last_tick or now
-        elapsed=min(200,max(0,now-previous));self._picture_last_tick=now
-        for pic in self._pictures:
-            if len(pic['frames'])<2:continue
-            pic['elapsed']+=elapsed
-            changed=False
-            while pic['elapsed']>=pic['durations'][pic['frame']]:
-                pic['elapsed']-=pic['durations'][pic['frame']]
-                pic['frame']=(pic['frame']+1)%len(pic['frames']);changed=True
-            if changed:
-                pic['cache_key']=None
-                resized=pic['frames'][pic['frame']].resize((pic['w'],pic['h']),self.Image.Resampling.BILINEAR)
-                pic['photo']=self.ImageTk.PhotoImage(resized,master=self.canvas)
-                if pic.get('item') is not None:self.canvas.itemconfigure(pic['item'],image=pic['photo'])
         self._picture_job = None
-        if self.winfo_exists() and any(len(pic['frames'])>1 for pic in self._pictures):
-            self._picture_job=self.after(45,self._animate_pictures)
+        for pic in self._pictures:
+            if pic['source'].animated:
+                self._update_picture_frame(pic)
+        if self.winfo_exists() and any(pic['source'].animated for pic in self._pictures):
+            self._picture_job = self.after(20, self._animate_pictures)
 
     def _toggle_dock(self):
         self._dock_open=not self._dock_open

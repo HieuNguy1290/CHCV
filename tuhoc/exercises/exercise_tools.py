@@ -289,6 +289,8 @@ def begin(question):
 
 def end():
     global ACTIVE_TOOLS
+    if ACTIVE_TOOLS is not None:
+        ACTIVE_TOOLS._pause_pictures()
     ACTIVE_TOOLS = None
 
 
@@ -352,6 +354,7 @@ class ExerciseTools:
         self._pending_picture = None
         self._selected_picture = None
         self._picture_drag = None
+        self._visible_picture_assets = set()
         self._pressed = None
         self._s_drawing = None
         self._s_erasing = False
@@ -873,6 +876,11 @@ class ExerciseTools:
         parts.append(self._stroke_surface(dict(stroke, pts=pts[i:]), True, cache=False))
         return parts
 
+    def _pause_pictures(self, visible=()):
+        for picture in self._visible_picture_assets.difference(visible):
+            picture.pause()
+        self._visible_picture_assets = set(visible)
+
     def _draw_strokes(self, surface, scroll):
         pg = self.pg
         strokes = list(self.store.items)
@@ -886,7 +894,9 @@ class ExerciseTools:
             alive = {id(s) for s in strokes}
             self._aa = {k: v for k, v in self._aa.items() if k in alive}
         if not strokes:
+            self._pause_pictures()
             return
+        visible_pictures = set()
         clip = surface.get_clip()
         surface.set_clip(pg.Rect(0, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM - VIEW_TOP))
         # Highlighter first so ink and notes are never hidden beneath it.
@@ -895,7 +905,9 @@ class ExerciseTools:
                 x, y = stroke['pts'][0]
                 rect = pg.Rect(x, y-scroll, *stroke['box'])
                 if rect.colliderect(surface.get_clip()):
-                    surface.blit(stroke['picture'].frame(rect.size), rect)
+                    picture = stroke['picture']
+                    visible_pictures.add(picture)
+                    surface.blit(picture.frame(rect.size), rect)
                     if stroke is self._selected_picture and self.tool == 'select':
                         draw_picture_controls(pg, surface, rect)
                 continue
@@ -910,6 +922,7 @@ class ExerciseTools:
                     continue
                 surface.blit(surf, (ox, y))
         surface.set_clip(clip)
+        self._pause_pictures(visible_pictures)
 
     def _over_chrome(self, mouse):
         if self.expanded and self._dock_rect().collidepoint(mouse):

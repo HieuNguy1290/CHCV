@@ -22,7 +22,7 @@ def _run(title, lesson, blocks, data_dir, settings):
     import pygame
     import math
     from pathlib import Path
-    from tuhoc.exercises.pygame_media_support import resolve_media, load_image
+    from tuhoc.exercises.pygame_media_support import GifAnimation, resolve_media, load_image
     from tuhoc.exercises.pygame_window_utils import vietnamese_font
     import re
     from tuhoc.lessons import lesson_canvas_math as cmath
@@ -138,10 +138,17 @@ def _run(title, lesson, blocks, data_dir, settings):
                             if candidate.is_relative_to(root) and candidate.is_file():
                                 path = candidate
                                 break
-                image_cache[key] = load_image(pygame, path, maxsize)
+                if path and path.suffix.lower() == '.gif':
+                    try:
+                        image_cache[key] = GifAnimation(pygame, path, maxsize)
+                    except (ImportError, OSError, ValueError, pygame.error):
+                        image_cache[key] = load_image(pygame, path, maxsize)
+                else:
+                    image_cache[key] = load_image(pygame, path, maxsize)
             except (OSError, ValueError, pygame.error):
                 image_cache[key] = None
-        return image_cache[key]
+        asset = image_cache[key]
+        return asset.frame_at(pygame.time.get_ticks()) if isinstance(asset, GifAnimation) else asset
     def fonts():
         return (vietnamese_font(pygame, max(14, int(settings.get('title_size', 20) * zoom)), bold=True),
                 vietnamese_font(pygame, max(13, int(settings.get('content_size', settings.get('text_size', 18)) * zoom))),

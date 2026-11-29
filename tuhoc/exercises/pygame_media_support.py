@@ -34,7 +34,7 @@ finally:
 
 
 class GifAnimation:
-    def __init__(self, pygame, path, max_size):
+    def __init__(self, pygame, path, max_size, *, byte_limit=48 * 1024 * 1024):
         from PIL import Image, ImageSequence
 
         self.frames = []
@@ -44,7 +44,7 @@ class GifAnimation:
             width, height = pygame.Rect(0, 0, *source.size).fit(
                 pygame.Rect(0, 0, *max_size)).size
             size = max(1, width), max(1, height)
-            limit = min(300, max(1, (48 * 1024 * 1024) // (size[0] * size[1] * 4)))
+            limit = min(300, max(1, byte_limit // (size[0] * size[1] * 4)))
             for frame in ImageSequence.Iterator(source):
                 rgba = frame.convert('RGBA').resize(size, Image.Resampling.BILINEAR)
                 self.frames.append(pygame.image.frombytes(rgba.tobytes(), size, 'RGBA').convert_alpha())
@@ -57,6 +57,66 @@ class GifAnimation:
     def frame_at(self, now):
         elapsed = (now - self.started) % self.frame_ends[-1]
         return self.frames[bisect_right(self.frame_ends, elapsed)]
+
+
+class AnnotationPicture:
+    def __init__(self, pygame, path, max_size):
+        self.pg = pygame
+        self.animation = None
+        if Path(path).suffix.lower() == '.gif':
+            self.animation = GifAnimation(pygame, path, max_size, byte_limit=2 * 1024 * 1024)
+        self.original = self.animation.frames[0] if self.animation else load_image(pygame, path, max_size)
+        if self.original is None:
+            raise ValueError('Không thể mở ảnh')
+        self.size = self.original.get_size()
+        self._last_source = self._last_frame = None
+
+    def frame(self, size):
+        source = self.animation.frame_at(self.pg.time.get_ticks()) if self.animation else self.original
+        if source.get_size() == size:
+            return source
+        if self._last_source is not source or self._last_frame.get_size() != size:
+            self._last_frame = self.pg.transform.smoothscale(source, size)
+            self._last_source = source
+        return self._last_frame
+
+
+def load_annotation_picture(pygame, path, max_size):
+    if path:
+        try:
+            return AnnotationPicture(pygame, path, max_size)
+        except (ImportError, OSError, ValueError, pygame.error):
+            pass
+    return None
+
+
+def picture_handles(rect):
+    for name, point in (('nw', rect.topleft), ('n', rect.midtop), ('ne', rect.topright),
+                        ('e', rect.midright), ('se', rect.bottomright), ('s', rect.midbottom),
+                        ('sw', rect.bottomleft), ('w', rect.midleft)):
+        yield name, point
+
+
+def draw_picture_controls(pygame, surface, rect):
+    color = (38, 134, 219)
+    pygame.draw.rect(surface, color, rect, 1)
+    for _, (x, y) in picture_handles(rect):
+        pygame.draw.rect(surface, color, (x-4, y-4, 9, 9))
+
+
+def resize_picture(rect, handle, dx, dy):
+    result = rect.copy()
+    if 'w' in handle:
+        result.width = max(24, min(1200, rect.width-dx))
+        result.right = rect.right
+    if 'e' in handle:
+        result.width = max(24, min(1200, rect.width+dx))
+    if 'n' in handle:
+        result.height = max(24, min(900, rect.height-dy))
+        result.bottom = rect.bottom
+    if 's' in handle:
+        result.height = max(24, min(900, rect.height+dy))
+    return result
 
 def resolve_media(root, reference):
     if not reference or not root:

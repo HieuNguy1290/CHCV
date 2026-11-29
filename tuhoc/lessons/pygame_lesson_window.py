@@ -22,7 +22,10 @@ def _run(title, lesson, blocks, data_dir, settings):
     import pygame
     import math
     from pathlib import Path
-    from tuhoc.exercises.pygame_media_support import GifAnimation, choose_annotation_picture, resolve_media, load_image
+    from tuhoc.exercises.pygame_media_support import (
+        GifAnimation, choose_annotation_picture, draw_picture_controls, load_annotation_picture,
+        load_image, picture_handles, resize_picture, resolve_media,
+    )
     from tuhoc.exercises.pygame_window_utils import vietnamese_font
     import re
     from tuhoc.lessons import lesson_canvas_math as cmath
@@ -38,6 +41,36 @@ def _run(title, lesson, blocks, data_dir, settings):
     opening_duration_ms = 360
     zoom, scroll, tool, dark = 1.0, 0.0, 'select', False
     annotations, redo, drawing = [], [], None
+    undo = []
+
+    def record_annotation(item, index, before, after):
+        undo.append((item, index, before, after))
+        del undo[:-80]
+        redo.clear()
+
+    def add_annotation(item):
+        annotations.append(item)
+        record_annotation(item, len(annotations)-1, None, item.copy())
+
+    def remove_annotation(item):
+        index = annotations.index(item)
+        annotations.pop(index)
+        record_annotation(item, index, item.copy(), None)
+
+    def replay_annotation(source, destination, forward):
+        if not source:
+            return
+        action = source.pop()
+        item, index, before, after = action
+        state = after if forward else before
+        if state is None:
+            annotations[:] = [entry for entry in annotations if entry is not item]
+        else:
+            item.clear()
+            item.update(state)
+            if not any(entry is item for entry in annotations):
+                annotations.insert(index, item)
+        destination.append(action)
     toolbar_visible = True
     toolbar_motion = 1.0
     toolbar_target = 1.0
@@ -336,6 +369,7 @@ def _run(title, lesson, blocks, data_dir, settings):
         pending_picture = selected_note = note_drag = None
         note_hits.clear()
         annotations.clear()
+        undo.clear()
         redo.clear()
         text_highlights.clear()
         drawing = None
@@ -375,8 +409,7 @@ def _run(title, lesson, blocks, data_dir, settings):
     def annotation_near(annotation, p):
         pts = annotation_doc_points(annotation)
         if pts and annotation['tool'] == 'picture':
-            surface = annotation.get('resized_surface', annotation['surface'])
-            return surface.get_rect(topleft=pts[0]).collidepoint(p)
+            return pygame.Rect(*pts[0], *annotation['size']).collidepoint(p)
         return bool(pts) and cmath.near_any(pts, p, 19)
 
     def do_nav(action):
@@ -568,7 +601,7 @@ def _run(title, lesson, blocks, data_dir, settings):
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT: closing_started = closing_started or pygame.time.get_ticks()
             elif ev.type == pygame.DROPFILE:
-                pending_picture = load_image(pygame, ev.file, (340, 260))
+                pending_picture = load_annotation_picture(pygame, ev.file, (340, 260))
                 if pending_picture is not None:
                     tool = 'picture'
             elif ev.type == pygame.KEYDOWN:
@@ -576,14 +609,19 @@ def _run(title, lesson, blocks, data_dir, settings):
                 elif drawing and drawing['tool'] == 'text':
                     if ev.key == pygame.K_BACKSPACE: drawing['text'] = drawing['text'][:-1]
                     elif ev.key == pygame.K_RETURN:
-                        annotations.append(drawing); drawing = None
+                        add_annotation(drawing); drawing = None
                 elif ev.key == pygame.K_c and ev.mod & pygame.KMOD_CTRL:
                     copy_selection()
-                elif ev.key == pygame.K_z and ev.mod & pygame.KMOD_CTRL and annotations:
-                    redo.append(annotations.pop())
-                elif ev.key == pygame.K_y and ev.mod & pygame.KMOD_CTRL and redo:
-                    annotations.append(redo.pop())
-                elif ev.key == pygame.K_DELETE: clear_all()
+                elif ev.key == pygame.K_z and ev.mod & pygame.KMOD_CTRL:
+                    replay_annotation(undo, redo, False)
+                elif ev.key == pygame.K_y and ev.mod & pygame.KMOD_CTRL:
+                    replay_annotation(redo, undo, True)
+                elif ev.key == pygame.K_DELETE:
+                    if selected_note is not None and selected_note['tool'] == 'picture' and selected_note in annotations:
+                        remove_annotation(selected_note)
+                        selected_note = note_drag = None
+                    else:
+                        clear_all()
                 elif not ev.mod & (pygame.KMOD_CTRL | pygame.KMOD_ALT) and ev.key in tool_keys:
                     if tool != tool_keys[ev.key]: selected_tool_at = pygame.time.get_ticks()
                     tool = tool_keys[ev.key]
@@ -610,7 +648,7 @@ def _run(title, lesson, blocks, data_dir, settings):
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 pos = ev.pos
                 if drawing and drawing['tool']=='text' and getattr(ev,'clicks',1)>=2:
-                    if drawing.get('text','').strip(): annotations.append(drawing)
+                    if drawing.get('text','').strip(): add_annotation(drawing)
                     drawing = None
                     continue
                 chosen_color = next((c for c,r in palette_buttons if r.collidepoint(pos)),None)
@@ -654,11 +692,11 @@ def _run(title, lesson, blocks, data_dir, settings):
                     elif hit == 'dark': dark = not dark
                     elif hit == 'zoomin': apply_zoom(zoom+.1)
                     elif hit == 'zoomout': apply_zoom(zoom-.1)
-                    elif hit == 'undo' and annotations: redo.append(annotations.pop())
-                    elif hit == 'redo' and redo: annotations.append(redo.pop())
+                    elif hit == 'undo': replay_annotation(undo, redo, False)
+                    elif hit == 'redo': replay_annotation(redo, undo, True)
                     elif hit == 'clear': clear_all()
                     elif hit == 'picture':
-                        pending_picture = load_image(pygame, choose_annotation_picture(), (340, 260))
+                        pending_picture = load_annotation_picture(pygame, choose_annotation_picture(), (340, 260))
                         if pending_picture is not None:
                             tool = 'picture'
                     else:
@@ -669,15 +707,17 @@ def _run(title, lesson, blocks, data_dir, settings):
                     continue
                 elif viewport.collidepoint(pos):
                     if tool in ('text', 'select'):
-                        hit_note = next(((note, bounds, grip) for note, bounds, grip, clip in reversed(note_hits)
-                                         if any(note is item for item in annotations)
-                                         and clip.collidepoint(pos)
-                                         and (bounds.collidepoint(pos) or grip.collidepoint(pos))), None)
+                        hit_note = None
+                        for note, bounds, grips, clip in reversed(note_hits):
+                            if not clip.collidepoint(pos) or not any(note is item for item in annotations):
+                                continue
+                            handle = next((name for name, grip in grips if grip.collidepoint(pos)), None)
+                            if handle or bounds.collidepoint(pos):
+                                hit_note = note, bounds, handle
+                                break
                         if hit_note:
-                            selected_note, bounds, grip = hit_note
-                            scale_key = 'picture_scale' if selected_note['tool'] == 'picture' else 'text_scale'
-                            note_drag = (pos, bounds.copy(), grip.collidepoint(pos),
-                                         selected_note.get(scale_key, 1), scale_key)
+                            selected_note, bounds, handle = hit_note
+                            note_drag = pos, bounds.copy(), handle, selected_note.copy()
                             continue
                         selected_note = None
                     if tool == 'select':
@@ -691,20 +731,21 @@ def _run(title, lesson, blocks, data_dir, settings):
                     if tool == 'picture':
                         if pending_picture is not None:
                             annotation = new_annotation('picture', p, None)
-                            annotation['surface'] = pending_picture
-                            annotations.append(annotation)
+                            annotation['picture'] = pending_picture
+                            annotation['size'] = pending_picture.size
+                            add_annotation(annotation)
                             selected_note = annotation
                             pictures = [item for item in annotations if item['tool'] == 'picture']
                             if len(pictures) > 32:
-                                annotations.remove(pictures[0])
-                            redo.clear()
+                                oldest = pictures[0]
+                                annotations.remove(oldest)
+                                undo[:] = [action for action in undo if action[0] is not oldest]
                         pending_picture = None
                         tool = 'select'
                     elif tool == 'eraser':
                         for i in range(len(annotations)-1,-1,-1):
                             if annotation_near(annotations[i], p):
-                                redo.append(annotations.pop(i))
-                                del redo[:-80]
+                                remove_annotation(annotations[i])
                                 break
                     elif tool in ('pen','highlight','rect'):
                         drawing=new_annotation(tool,p,rect_color if tool=='rect' else pen_color);redo.clear()
@@ -714,18 +755,24 @@ def _run(title, lesson, blocks, data_dir, settings):
             elif ev.type == pygame.TEXTINPUT and drawing and drawing['tool']=='text':
                 drawing['text'] += ev.text
             elif ev.type == pygame.MOUSEMOTION and note_drag is not None:
-                start, bounds, resizing, scale, scale_key = note_drag
+                start, bounds, handle, before = note_drag
                 dx, dy = ev.pos[0] - start[0], ev.pos[1] - start[1]
-                if resizing:
+                if handle and selected_note['tool'] == 'text':
                     factor = 1 + (dx*bounds.width + dy*bounds.height) / max(1, bounds.width**2 + bounds.height**2)
-                    selected_note[scale_key] = max(.25 if scale_key == 'picture_scale' else .5,
-                                                   min(3 if scale_key == 'picture_scale' else 5, scale*factor))
+                    selected_note['text_scale'] = max(.5, min(5, before.get('text_scale', 1)*factor))
                 else:
-                    point = (bounds.x+dx, bounds.y+dy+int(scroll))
+                    rect = resize_picture(bounds, handle, dx, dy) if handle else bounds.move(dx, dy)
+                    if handle:
+                        selected_note['size'] = rect.size
+                    point = rect.x, rect.y+int(scroll)
                     anchor = pick_anchor(point)
                     kind, rect, _ = anchor_rects[anchor]
                     selected_note.update(anchor=anchor, points=[cmath.encode(kind, rect, zoom, point)])
             elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1 and note_drag is not None:
+                before = note_drag[3]
+                if selected_note in annotations and selected_note != before:
+                    record_annotation(selected_note, annotations.index(selected_note),
+                                      before, selected_note.copy())
                 note_drag = None
             elif ev.type == pygame.MOUSEMOTION and selecting:
                 selection_end = hit_text(ev.pos) or selection_end
@@ -738,7 +785,7 @@ def _run(title, lesson, blocks, data_dir, settings):
                                            and selection_start != selection_end and selected_text())
             elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1 and drawing and drawing['tool']!='text':
                 if len(drawing['points']) == 1: add_point(drawing,(ev.pos[0],ev.pos[1]+int(scroll)))
-                annotations.append(drawing);drawing=None
+                add_annotation(drawing);drawing=None
         scroll = min(max_scroll,max(0,scroll))
         bg = (23,29,43) if dark else (237,241,255)
         paper = (34,41,57) if dark else (255,255,255)
@@ -869,29 +916,27 @@ def _run(title, lesson, blocks, data_dir, settings):
                 font = small if scale == 1 else vietnamese_font(pygame, max(8, round(17*scale)))
                 label=font.render(a.get('text','')+'|' if a is drawing else a.get('text',''),True,(222,70,120))
             elif a['tool']=='picture':
-                label = a['surface']
-                scale = a.get('picture_scale', 1)
-                size = tuple(max(1, round(length*scale)) for length in label.get_size())
-                if size != label.get_size():
-                    cached = a.get('resized_surface')
-                    if cached is None or cached.get_size() != size:
-                        cached = a['resized_surface'] = pygame.transform.smoothscale(label, size)
-                    label = cached
-                else:
-                    a.pop('resized_surface', None)
+                if not pygame.Rect(*pts[0], *a['size']).colliderect(screen.get_clip()):
+                    continue
+                label = a['picture'].frame(a['size'])
             if a['tool'] in ('text', 'picture'):
                 screen.blit(label,pts[0])
                 if a is not drawing and tool in ('text', 'select'):
                     bounds = label.get_rect(topleft=pts[0])
-                    grip = pygame.Rect(0, 0, 12, 12)
-                    grip.center = bounds.bottomright
+                    grips = []
                     if a is selected_note:
-                        pygame.draw.rect(screen, (38,134,219), bounds.inflate(4,4), 1)
-                        pygame.draw.rect(screen, (38,134,219), grip)
-                    else:
-                        grip = pygame.Rect(0,0,0,0)
+                        if a['tool'] == 'picture':
+                            draw_picture_controls(pygame, screen, bounds)
+                            grips = [(name, pygame.Rect(x-6,y-6,13,13))
+                                     for name,(x,y) in picture_handles(bounds)]
+                        else:
+                            grip = pygame.Rect(0, 0, 12, 12)
+                            grip.center = bounds.bottomright
+                            pygame.draw.rect(screen, (38,134,219), bounds.inflate(4,4), 1)
+                            pygame.draw.rect(screen, (38,134,219), grip)
+                            grips = [('se', grip)]
                     clip = screen.get_clip()
-                    note_hits.append((a, bounds, grip, clip))
+                    note_hits.append((a, bounds, grips, clip))
         screen.set_clip(None)
         selection_menu.clear()
         if tool == 'select' and not selecting and selection_committed and selection_start != selection_end and selected_text():

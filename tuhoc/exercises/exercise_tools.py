@@ -22,7 +22,10 @@ Rules that keep it from fighting the exercise itself:
 from __future__ import annotations
 
 import math
-from tuhoc.exercises.pygame_media_support import choose_annotation_picture, load_image
+from tuhoc.exercises.pygame_media_support import (
+    choose_annotation_picture, draw_picture_controls, load_annotation_picture,
+    picture_handles, resize_picture,
+)
 
 VIEW_TOP, VIEW_BOTTOM, VIEW_RIGHT = 90, 565, 934   # matches the click guard in pygame_exercises
 WIDTH, HEIGHT = 960, 640
@@ -195,6 +198,12 @@ class AnnotationStore:
             self._redo.clear()
             self.items.clear()
 
+    def change_picture(self, picture, before, after):
+        if before != after:
+            self._undo.append(('picture_change', (picture, before, after)))
+            del self._undo[:-MAX_HISTORY]
+            self._redo.clear()
+
     # -- history
     def undo(self):
         if not self._undo:
@@ -208,6 +217,9 @@ class AnnotationStore:
                 self.items.insert(min(index, len(self.items)), stroke)
         elif kind == 'clear':
             self.items[:] = data
+        elif kind == 'picture_change':
+            picture, before, _ = data
+            picture.update(pts=[before[:2]], box=before[2:])
         self._redo.append(op)
         return True
 
@@ -223,6 +235,9 @@ class AnnotationStore:
             self.items[:] = [x for x in self.items if id(x) not in gone]
         elif kind == 'clear':
             self.items.clear()
+        elif kind == 'picture_change':
+            picture, _, after = data
+            picture.update(pts=[after[:2]], box=after[2:])
         self._undo.append(op)
         return True
 
@@ -335,6 +350,8 @@ class ExerciseTools:
         self._erasing = False
         self._editing = None
         self._pending_picture = None
+        self._selected_picture = None
+        self._picture_drag = None
         self._pressed = None
         self._s_drawing = None
         self._s_erasing = False
@@ -444,12 +461,13 @@ class ExerciseTools:
         elif name == 'clear':
             self._finish_stroke()
             self._pending_picture = None
+            self._selected_picture = self._picture_drag = None
             self.store.clear()
             self._aa.clear()
             self._chunks.clear()
         elif name == 'picture':
             self._set_tool('select')
-            self._pending_picture = load_image(self.pg, choose_annotation_picture(), (280, 200))
+            self._pending_picture = load_annotation_picture(self.pg, choose_annotation_picture(), (280, 200))
             if self._pending_picture is not None:
                 self.tool = 'picture'
         elif name == 'color':
@@ -543,7 +561,7 @@ class ExerciseTools:
         pg = self.pg
         if ev.type == pg.DROPFILE:
             self._finish_stroke()
-            self._pending_picture = load_image(pg, ev.file, (280, 200))
+            self._pending_picture = load_annotation_picture(pg, ev.file, (280, 200))
             self.tool = 'picture' if self._pending_picture is not None else 'select'
             return True
         if self.screen_space:
@@ -574,6 +592,13 @@ class ExerciseTools:
     def _on_key(self, ev):
         pg = self.pg
         mod = ev.mod
+        if ev.key == pg.K_DELETE and self.tool == 'select' and self._selected_picture is not None:
+            selected, self._selected_picture = self._selected_picture, None
+            if any(item is selected for item in self.store.items):
+                self.store.begin_erase()
+                self.store.items[:] = [item for item in self.store.items if item is not selected]
+                self.store.end_erase()
+                return True
         if ev.key == pg.K_ESCAPE:
             if self.color_open or self.tool != 'select' or self._drawing is not None:
                 self._finish_stroke()
@@ -624,15 +649,33 @@ class ExerciseTools:
                         break
                 return True
             self.color_open = False                       # click elsewhere closes the palette
-        if self.tool == 'select' or not self._in_viewport(pos):
+        if not self._in_viewport(pos):
             return False
         doc = (pos[0], pos[1] + scroll)
+        if self.tool == 'select':
+            pictures = [item for item in self.store.items if item['tool'] == 'picture']
+            selected = self._selected_picture
+            if any(item is selected for item in pictures):
+                bounds = self.pg.Rect(*selected['pts'][0], *selected['box'])
+                for handle, point in picture_handles(bounds):
+                    if self.pg.Rect(point[0]-6, point[1]-6, 13, 13).collidepoint(doc):
+                        self._picture_drag = selected, handle, doc, bounds
+                        return True
+            self._selected_picture = None
+            for item in reversed(pictures):
+                bounds = self.pg.Rect(*item['pts'][0], *item['box'])
+                if bounds.collidepoint(doc):
+                    self._selected_picture = item
+                    self._picture_drag = item, None, doc, bounds
+                    return True
+            return False
         if self.tool == 'picture':
             picture, self._pending_picture = self._pending_picture, None
             self.tool = 'select'
             if picture is not None:
-                self.store.add({'tool': 'picture', 'pts': [doc], 'box': picture.get_size(),
-                                'surface': picture})
+                self._selected_picture = {'tool': 'picture', 'pts': [doc],
+                                          'box': picture.size, 'picture': picture}
+                self.store.add(self._selected_picture)
         elif self.tool == 'eraser':
             self._erasing = True
             self.store.begin_erase()
@@ -648,6 +691,12 @@ class ExerciseTools:
         return True
 
     def _on_move(self, pos, scroll):
+        if self._picture_drag is not None:
+            item, handle, start, bounds = self._picture_drag
+            dx, dy = pos[0]-start[0], pos[1]+scroll-start[1]
+            rect = resize_picture(bounds, handle, dx, dy) if handle else bounds.move(dx, dy)
+            item.update(pts=[rect.topleft], box=rect.size)
+            return True
         if self._drawing is not None:
             extend_stroke(self._drawing, (pos[0], max(VIEW_TOP, min(VIEW_BOTTOM, pos[1])) + scroll))
             return True
@@ -657,6 +706,12 @@ class ExerciseTools:
         return False
 
     def _on_up(self, pos):
+        if self._picture_drag is not None:
+            item, _, _, bounds = self._picture_drag
+            self.store.change_picture(item, (*bounds.topleft, *bounds.size),
+                                      (*item['pts'][0], *item['box']))
+            self._picture_drag = None
+            return True
         if self._drawing is not None or self._erasing:
             self._finish_stroke()
             return True
@@ -838,7 +893,11 @@ class ExerciseTools:
         for stroke in sorted(strokes, key=lambda s: s['tool'] != 'highlight'):
             if stroke['tool'] == 'picture':
                 x, y = stroke['pts'][0]
-                surface.blit(stroke['surface'], (x, y-scroll))
+                rect = pg.Rect(x, y-scroll, *stroke['box'])
+                if rect.colliderect(surface.get_clip()):
+                    surface.blit(stroke['picture'].frame(rect.size), rect)
+                    if stroke is self._selected_picture and self.tool == 'select':
+                        draw_picture_controls(pg, surface, rect)
                 continue
             live = stroke is self._drawing
             if live and stroke['tool'] == 'pen' and len(stroke['pts']) > LIVE_CHUNK:

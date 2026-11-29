@@ -375,7 +375,8 @@ def _run(title, lesson, blocks, data_dir, settings):
     def annotation_near(annotation, p):
         pts = annotation_doc_points(annotation)
         if pts and annotation['tool'] == 'picture':
-            return annotation['surface'].get_rect(topleft=pts[0]).collidepoint(p)
+            surface = annotation.get('resized_surface', annotation['surface'])
+            return surface.get_rect(topleft=pts[0]).collidepoint(p)
         return bool(pts) and cmath.near_any(pts, p, 19)
 
     def do_nav(action):
@@ -668,13 +669,15 @@ def _run(title, lesson, blocks, data_dir, settings):
                     continue
                 elif viewport.collidepoint(pos):
                     if tool in ('text', 'select'):
-                        hit_note = next(((note, bounds, grip) for note, bounds, grip in reversed(note_hits)
+                        hit_note = next(((note, bounds, grip) for note, bounds, grip, clip in reversed(note_hits)
                                          if any(note is item for item in annotations)
+                                         and clip.collidepoint(pos)
                                          and (bounds.collidepoint(pos) or grip.collidepoint(pos))), None)
                         if hit_note:
                             selected_note, bounds, grip = hit_note
+                            scale_key = 'picture_scale' if selected_note['tool'] == 'picture' else 'text_scale'
                             note_drag = (pos, bounds.copy(), grip.collidepoint(pos),
-                                         selected_note.get('text_scale', 1))
+                                         selected_note.get(scale_key, 1), scale_key)
                             continue
                         selected_note = None
                     if tool == 'select':
@@ -690,6 +693,7 @@ def _run(title, lesson, blocks, data_dir, settings):
                             annotation = new_annotation('picture', p, None)
                             annotation['surface'] = pending_picture
                             annotations.append(annotation)
+                            selected_note = annotation
                             pictures = [item for item in annotations if item['tool'] == 'picture']
                             if len(pictures) > 32:
                                 annotations.remove(pictures[0])
@@ -710,11 +714,12 @@ def _run(title, lesson, blocks, data_dir, settings):
             elif ev.type == pygame.TEXTINPUT and drawing and drawing['tool']=='text':
                 drawing['text'] += ev.text
             elif ev.type == pygame.MOUSEMOTION and note_drag is not None:
-                start, bounds, resizing, scale = note_drag
+                start, bounds, resizing, scale, scale_key = note_drag
                 dx, dy = ev.pos[0] - start[0], ev.pos[1] - start[1]
                 if resizing:
                     factor = 1 + (dx*bounds.width + dy*bounds.height) / max(1, bounds.width**2 + bounds.height**2)
-                    selected_note['text_scale'] = max(.5, min(5, scale*factor))
+                    selected_note[scale_key] = max(.25 if scale_key == 'picture_scale' else .5,
+                                                   min(3 if scale_key == 'picture_scale' else 5, scale*factor))
                 else:
                     point = (bounds.x+dx, bounds.y+dy+int(scroll))
                     anchor = pick_anchor(point)
@@ -863,6 +868,18 @@ def _run(title, lesson, blocks, data_dir, settings):
                 scale = a.get('text_scale', 1)
                 font = small if scale == 1 else vietnamese_font(pygame, max(8, round(17*scale)))
                 label=font.render(a.get('text','')+'|' if a is drawing else a.get('text',''),True,(222,70,120))
+            elif a['tool']=='picture':
+                label = a['surface']
+                scale = a.get('picture_scale', 1)
+                size = tuple(max(1, round(length*scale)) for length in label.get_size())
+                if size != label.get_size():
+                    cached = a.get('resized_surface')
+                    if cached is None or cached.get_size() != size:
+                        cached = a['resized_surface'] = pygame.transform.smoothscale(label, size)
+                    label = cached
+                else:
+                    a.pop('resized_surface', None)
+            if a['tool'] in ('text', 'picture'):
                 screen.blit(label,pts[0])
                 if a is not drawing and tool in ('text', 'select'):
                     bounds = label.get_rect(topleft=pts[0])
@@ -874,9 +891,7 @@ def _run(title, lesson, blocks, data_dir, settings):
                     else:
                         grip = pygame.Rect(0,0,0,0)
                     clip = screen.get_clip()
-                    note_hits.append((a, bounds.clip(clip), grip.clip(clip)))
-            elif a['tool']=='picture':
-                screen.blit(a['surface'], pts[0])
+                    note_hits.append((a, bounds, grip, clip))
         screen.set_clip(None)
         selection_menu.clear()
         if tool == 'select' and not selecting and selection_committed and selection_start != selection_end and selected_text():

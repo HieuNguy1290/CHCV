@@ -863,6 +863,10 @@ class ExerciseTools:
         pg = self.pg
         if self.tool == 'select' or not self._in_viewport(mouse) or self._over_chrome(mouse):
             return
+        if self.tool == 'picture':
+            pg.draw.rect(surface, INK, pg.Rect(mouse[0], mouse[1], 18, 14), 2)
+            pg.draw.rect(surface, PANEL, pg.Rect(mouse[0]-1, mouse[1]-1, 20, 16), 1)
+            return
         if self.tool == 'eraser':
             radius, color, thick = ERASER_RADIUS, (60, 70, 90), 2
         elif self.tool == 'text':

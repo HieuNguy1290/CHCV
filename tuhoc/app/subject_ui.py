@@ -10,11 +10,16 @@ from tuhoc.ui.ui_motion import MotionJobs, smoothstep
 LABELS={'tieng_anh':('Tiếng Anh','English','TA','#DCEEE5'), 'tieng_viet':('Tiếng Việt','Vietnamese','TV','#FFF0C5')}
 
 class SubjectPage:
-    def __init__(self, app):
+    def __init__(self, app, parent=None, *, slide_from_profile=False):
         self.app=app
-        self.jobs=MotionJobs(app,bool(getattr(app,'reduce_motion',False)))
-        self.root=tk.Frame(app,bg=C['background'])
-        self.root.pack(fill='both',expand=True)
+        self.jobs=MotionJobs(app,bool(getattr(app,'reduce_motion',False) or getattr(app,'reduced_motion',False)))
+        self.root=tk.Frame(parent or app,bg=C['background'])
+        slide = slide_from_profile and not self.jobs.reduced
+        self._sliding = slide
+        if slide:
+            self.root.place(x=200, y=0, relwidth=1, relheight=1)
+        else:
+            self.root.pack(fill='both',expand=True)
         self.root.bind('<Destroy>',self.destroy,add='+')
         self.cards=[];self.index=0;self.leaving=False
         self._hovered_cards=set()
@@ -24,6 +29,14 @@ class SubjectPage:
         self.root.bind('<Return>',lambda e:self.open_selected(),add='+')
         self.root.bind('<Escape>',lambda e:self.back(),add='+')
         self.root.focus_set()
+        if slide:
+            self.animate(500, lambda progress: self.root.place_configure(
+                x=round(200 * (1 - progress))), done=self._finish_slide)
+
+    def _finish_slide(self):
+        self._sliding = False
+        for index in range(len(self.cards)):
+            self._sync_card_hover(index)
 
     def destroy(self,event):
         if event.widget is self.root:
@@ -37,15 +50,10 @@ class SubjectPage:
             if done:done()
             return
         def begin():
-            start=time.perf_counter();previous=[start]
+            start=time.perf_counter()
             def tick():
                 if not self.root.winfo_exists():return
                 now=time.perf_counter()
-                if now-previous[0]>.032:
-                    self.jobs.reduced=True;draw(1)
-                    if done:done()
-                    return
-                previous[0]=now
                 t=min(1,(now-start)*1000/max(1,ms))
                 draw(smoothstep(t))
                 if t<1:self.jobs.schedule(tick,16)
@@ -98,9 +106,6 @@ class SubjectPage:
             self.profile_badge=tk.Label(top,text=self.app.student['name'],bg=C['tint'],fg=C['text'],
                                         padx=10,pady=5,font=('Segoe UI',11,'bold'))
             self.profile_badge.pack(side='right')
-            morph=getattr(self.app,'morph',None)
-            if morph:
-                self.root.after_idle(lambda:morph.arrive('subject-profile',self.profile_badge))
         title=tk.Frame(content,bg=C['background']);title.pack(pady=(24,16))
         tk.Label(title,text='Chọn Môn Học',font=('Segoe UI',30,'bold'),fg=C['text'],bg=C['background']).pack()
         name=self.app.student['name'] if self.app.student else ''
@@ -115,8 +120,9 @@ class SubjectPage:
     def card(self,code,folder,i,count):
         name,english,initial,color=LABELS.get(folder,(folder.replace('_',' ').title(),folder.replace('_',' ').title(),folder[:2].upper(),C['tint']))
         outer=tk.Frame(self.track,width=378,height=368,bg=C['background']);outer.pack(side='left',padx=8);outer.pack_propagate(False)
-        card=tk.Frame(outer,bg=C['surface'],width=362,height=350,highlightbackground=C['border'],highlightthickness=2)
-        card.place(x=8,y=12);card.pack_propagate(False)
+        # Share the track parent so the moving card is not clipped by its slot.
+        card=tk.Frame(self.track,bg=C['surface'],width=362,height=350,highlightbackground=C['border'],highlightthickness=2)
+        card.place(in_=outer,x=8,y=12);card.pack_propagate(False)
         banner=tk.Canvas(card,height=110,bg=color,highlightthickness=0)
         banner.pack(fill='x');banner.create_text(179,55,text=initial,font=('Segoe UI',45,'bold'),fill=C['primary'])
         inner=tk.Frame(card,bg=C['surface'],padx=22);inner.pack(fill='both',expand=True)
@@ -144,18 +150,14 @@ class SubjectPage:
         btn.bind('<FocusIn>',lambda e,j=i:self.set_index(j),add='+')
         self.cards.append((card,outer,code,draw))
         card.subject_morph_anchor=banner
-        morph=getattr(self.app,'morph',None)
-        if morph:
-            self.root.after_idle(lambda:morph.arrive(f'subject:{code}',banner))
-        card.place_configure(x=8+(-30 if i==0 else 30),y=12)
-        self.animate(200,lambda t,c=card,i=i:c.place_configure(x=round(8+(-30 if i==0 else 30)*(1-t))),delay=i*60)
+        card.place_configure(x=8, y=0)
 
     def _queue_card_hover_check(self,index):
-        if self.root.winfo_exists():
+        if not self._sliding and self.root.winfo_exists():
             self.root.after(15,lambda j=index:self._sync_card_hover(j))
 
     def _sync_card_hover(self,index):
-        if self.leaving or not self.root.winfo_exists():return
+        if self._sliding or self.leaving or not self.root.winfo_exists():return
         card=self.cards[index][0]
         if not card.winfo_exists():return
         x,y=card.winfo_pointerxy()
@@ -170,8 +172,7 @@ class SubjectPage:
         if self.leaving:return
         card,outer,code,draw=self.cards[index]
         card.configure(highlightbackground=C['primary'] if on else C['border'])
-        start=card.winfo_y();target=8 if on else 12
-        self.animate(120,lambda t:card.place_configure(y=round(start+(target-start)*t)))
+        card.place_configure(x=8, y=8 if on else 0)
         if on:draw(0);self.animate(400,draw)
 
     def set_index(self,i):
@@ -188,23 +189,20 @@ class SubjectPage:
 
     def open(self,code):
         if self.leaving:return
+        navigator=getattr(self.app,'_stage_navigator',None)
+        if navigator is not None and navigator.transitioning:return
         self.leaving=True
         self.jobs.cancel_all()
-        morph=getattr(self.app,'morph',None)
-        if morph:
-            anchor=next((card.subject_morph_anchor for card,_,item,_ in self.cards if item==code),None)
-            morph.begin(anchor,'study-subject','Tiếng Việt' if code=='vi' else 'Tiếng Anh')
         for card,_,item,_ in self.cards:
             if item!=code:card.configure(highlightbackground=C['border'])
         def finish():
             self.jobs.cancel_all()
             self.app.switch_language(code)
-        self.animate(120,lambda t:None,finish)
+        finish()
 
     def back(self):
         if self.leaving:return 'break'
-        morph=getattr(self.app,'morph',None)
-        if morph and self.app.student:
-            morph.begin(self.profile_badge,f"profile:{self.app.student['id']}",self.app.student['name'])
+        navigator=getattr(self.app,'_stage_navigator',None)
+        if navigator is not None and navigator.transitioning:return 'break'
         self.jobs.cancel_all();self.app.show_profiles()
         return 'break'

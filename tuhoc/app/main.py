@@ -656,6 +656,17 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self.apply_appearance()
         self.apply_font_preferences()
         self.reduce_motion=bool(self._display_settings.get('reduce_motion',False))
+        self._stage = None
+        self._stage_navigator = None
+        from tuhoc.ui.stage import STAGE_TRANSITIONS_ENABLED, Stage, Motion, Navigator
+        if STAGE_TRANSITIONS_ENABLED:
+            from tuhoc.paths import PROJECT_ROOT
+            background = PROJECT_ROOT / 'assets' / 'Background.png'
+            if not background.is_file():
+                background = PROJECT_ROOT / 'assets' / 'subject_loading_background.png'
+            self._stage = Stage(self, background)
+            self._stage_navigator = Navigator(self._stage, Motion(self, self.reduce_motion))
+            self._stage.bind('<Configure>', self._resize_page_stage, add='+')
         self.ui_grid = UIGrid(self)
         install_wheel_scroll(self)
         install_drag_scroll(self)
@@ -717,6 +728,11 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if getattr(self, '_phase5_shutting_down', False):
             return
         self._phase5_shutting_down = True
+        # Shared-element transitions own an after() callback and an overlay;
+        # cancel them before any page/widget teardown starts.
+        morph = getattr(self, 'morph', None)
+        if morph is not None:
+            morph.stop()
         # Scheduled animations and navigation callbacks must not touch widgets
         # after root.destroy(). Cancel only known application-owned jobs.
         for name in (
@@ -845,44 +861,6 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         except Exception:
             return 0
 
-    def _start_page_morph(self, canvas, item, direction):
-        """Move the incoming page into place while revealing the shell palette."""
-        if self.reduce_motion or self.active_scroll_canvas is not canvas:
-            return
-        try:
-            veil=getattr(self._shell,'_veil_content',None)
-            if not canvas.winfo_exists() or (veil is not None and veil.winfo_exists()):
-                self._sidebar_slide_job=None
-                return
-            canvas.configure(scrollregion=canvas.bbox(item))
-            start_x, start_y = 20*direction, 12*direction
-            base = TOKEN_COLORS['background']
-            accent = TOKEN_COLORS['tint']
-            channels = self.winfo_rgb(base),self.winfo_rgb(accent)
-            started = time.monotonic()
-            def tick():
-                try:
-                    if not canvas.winfo_exists() or self.active_scroll_canvas is not canvas:
-                        self._sidebar_slide_job = None
-                        return
-                    progress = min(1.0,(time.monotonic()-started)/.19)
-                    remain = 1-ease_out_cubic(progress)
-                    canvas.coords(item,round(start_x*remain),round(start_y*remain))
-                    color = '#%02x%02x%02x' % tuple(
-                        round((a+(b-a)*remain)/257) for a,b in zip(*channels))
-                    canvas.configure(bg=color)
-                    if progress < 1:
-                        self._sidebar_slide_job = self.after(16, tick)
-                    else:
-                        canvas.configure(bg=base)
-                        canvas.configure(scrollregion=canvas.bbox(item))
-                        self._sidebar_slide_job = None
-                except (tk.TclError, RuntimeError):
-                    self._sidebar_slide_job = None
-            tick()
-        except (tk.TclError, RuntimeError, KeyError):
-            self._sidebar_slide_job = None
-
     def _navigation_unlock(self):
         self._navigation_busy = False
 
@@ -902,6 +880,10 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         started = time.perf_counter()
         origin = self._page_callback_name(self._navigation_current)
         destination = self._page_callback_name(target)
+        anchor = getattr(self, '_home_anchor', None)
+        if destination == 'home' and anchor and origin == anchor[0]:
+            self.morph.begin(self._page_heading, 'home-return', anchor[1])
+            self._home_return = anchor
         if origin == 'fixed_exam_page' and destination == 'exam_page':
             self.morph.begin(getattr(self,'_fixed_morph_header',None),'fixed-card','Bộ đề')
         try:
@@ -1133,8 +1115,15 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self._page_transition_job = self.after(16, tick)
 
     def clear(self):
+        stage = getattr(self, '_stage', None)
+        navigator = getattr(self, '_stage_navigator', None)
+        if navigator is not None:
+            navigator.clear()
+        if stage is not None:
+            stage.pack_forget()
         if hasattr(self,'morph'):
-            self.morph.stop()
+            # Preserve a source anchor captured immediately before clear().
+            self.morph.stop(clear_pending=not self.morph.has_pending())
         slide_job = getattr(self, '_sidebar_slide_job', None)
         if slide_job is not None:
             try: self.after_cancel(slide_job)
@@ -1150,10 +1139,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             try: self.after_cancel(job)
             except (tk.TclError, RuntimeError): pass
             self._drawer_animation_job = None
-        if getattr(self, '_page_transition_ready', False):
-            self._snapshot_before_navigation()
-        else:
-            self._remove_page_fade()
+        self._page_transition_ready = False
         self._hide_selection_plus()
         self._nav_drawer = None
         self._donate_panel = None
@@ -1180,9 +1166,11 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         destroy_start = time.perf_counter()
         destroyed_count = 0
         for w in self.winfo_children():
+            if w is stage or w is getattr(self, '_handoff_layer', None):
+                continue
             # Floating control belongs to the root, not to the current page.
             # Do not destroy it during navigation: it may receive queued drag events.
-            if w is getattr(self, '_shell', None) or (getattr(self, '_shell', None) is not None and w in (self._shell.sidebar,self._shell.right)):
+            if self._shell is not None and w is self._shell.frame:
                 for page in list(self._shell.content.winfo_children()):page.destroy()
                 continue
             if w is getattr(self, '_page_fade_layer', None):
@@ -1560,9 +1548,19 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if self._shell is None:
             self._shell=AppShell(self)
         self._shell.pack(fill="both",expand=True)
+        cover = getattr(self, '_handoff_layer', None)
+        if cover is not None:
+            cover.lift()
         self._shell.active(str(title))
         background=TOKEN_COLORS['background']
         container=tk.Frame(self._shell.content,bg=background)
+        container._home_slide = bool(title == t('home') and
+                                     getattr(self, '_home_arriving_from_loading', False)
+                                     and not self.reduce_motion)
+        if title == t('home'):
+            self._home_arriving_from_loading = False
+        if container._home_slide:
+            self._shell.frame.place_configure(x=200)
         container.pack(fill='both',expand=True)
         self._nav_container=container
         self._setup_teaching_tools(title)
@@ -1577,8 +1575,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self._page_heading=self.label(body,title,20,True)
         self._page_heading.pack(anchor='w',fill='x',pady=(0,12))
         self._page_transition_ready=False
-        if changed and not self.reduce_motion and not self.morph.has_pending():
-            self._sidebar_slide_job=self.after_idle(lambda:self._start_page_morph(canvas,window,direction))
+        canvas.coords(window, 0, 0)
+        canvas.configure(bg=background)
         self.after_idle(lambda:focus_first(body) if body.winfo_exists() and
                         getattr(self,'active_scroll_canvas',None) is canvas else None)
         return body
@@ -2468,8 +2466,23 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         return
 
     def show_profiles(self):
-        if self.student and self._shell is not None and self._shell.account.winfo_ismapped():
-            self.morph.begin(self._shell.account,f"profile:{self.student['id']}",self.student['name'])
+        navigator = getattr(self, '_stage_navigator', None)
+        if navigator is not None:
+            if navigator.transitioning:
+                return
+            if navigator.scene is None:
+                self.clear()
+                if self._shell is not None:self._shell.pack_forget()
+            self._v8_active_reader=None
+            self.student=None
+            self._stage.pack(fill='both', expand=True)
+            from tuhoc.ui.stage import PageScene
+            def create(parent):
+                self._profile_page=ProfilePage(self, parent)
+                return self._profile_page
+            navigator.motion.reduced=bool(self.reduce_motion)
+            navigator.go(lambda stage,motion:PageScene(stage,motion,create))
+            return
         self._v8_active_reader=None
         self.student=None
         self.clear()
@@ -2481,13 +2494,55 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         """Subject selection without the study sidebar; loading remains in switch_language."""
         from tuhoc.app.subject_ui import SubjectPage
         from tuhoc.app.subject_loading_screen import preload_async
-        if self._shell is not None and self._shell.subject_name.winfo_ismapped():
-            self.morph.begin(self._shell.subject_name,f"subject:{self.lang}",self._shell._subject_title())
         preload_async((self.winfo_width(),self.winfo_height()))
+        navigator = getattr(self, '_stage_navigator', None)
+        if navigator is not None:
+            if navigator.transitioning:
+                return
+            if navigator.scene is None:
+                self.clear()
+                if self._shell is not None:self._shell.pack_forget()
+            self._stage.pack(fill='both', expand=True)
+            from tuhoc.ui.stage import PageScene
+            def create(parent):
+                self._subject_page=SubjectPage(self, parent)
+                return self._subject_page
+            navigator.motion.reduced=bool(self.reduce_motion)
+            navigator.go(lambda stage,motion:PageScene(stage,motion,create))
+            return
+        profile = getattr(self, '_profile_page', None)
+        from_profile = profile is not None and profile.root.winfo_exists()
+        if self._shell is not None and self._shell.right.winfo_ismapped():
+            host = tk.Frame(self, bg=TOKEN_COLORS['background'])
+            self._handoff_layer = host
+            try:
+                page = SubjectPage(self, host)
+                host.place(x=0, y=0, relwidth=1, relheight=1)
+                host.lift()
+                host.update_idletasks()
+                self.clear()
+                self._shell.pack_forget()
+                self._subject_page = page
+                self.active_scroll_canvas = page.canvas
+                page.root.focus_set()
+            except Exception:
+                host.destroy()
+                raise
+            finally:
+                self._handoff_layer = None
+            return
         self.clear()
         if self._shell is not None:
             self._shell.pack_forget()
-        self._subject_page=SubjectPage(self)
+        self._subject_page=SubjectPage(self, slide_from_profile=from_profile)
+
+    def _resize_page_stage(self, event):
+        navigator = self._stage_navigator
+        if navigator is None or navigator.scene is None:
+            return
+        if navigator.transitioning:
+            return
+        navigator.scene.resize(event.width, event.height)
 
     def edit_profile_name(self, student):
         from tkinter import simpledialog
@@ -2786,7 +2841,6 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
 
     def choose(self, s):
         """Enter a profile without the Windows screenshot transition overlay."""
-        self._remove_page_fade()
         self._page_transition_ready = False
         self.student = s
         try:
@@ -2801,9 +2855,10 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         """Dashboard UI using existing progress, quest and navigation APIs."""
         from tuhoc.ui.home_ui import HomeDashboard
         body=self.layout(t('home'))
+        self._navigation_current = self.home
+        self._navigation_page_title = self._admin_page
         self._home_dashboard=HomeDashboard(self,body)
         self._shell.animate_home_entry()
-        self.morph.arrive('study-subject',self._shell.subject_name)
 
     def exam_page(self):
         from tuhoc.exams.exam_mode_picker import show_exam_modes
@@ -2907,8 +2962,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self.db.delete_deck(self.student['id'],group)
         self.flashcards()
 
-    def _ux_hover_flashcard(self, card, normal='#D5E6DC'):
+    def _ux_hover_flashcard(self, card, normal=None):
         """Highlight a card while pointer is anywhere inside its child widgets."""
+        normal = normal or TOKEN_COLORS['border']
         def refresh(_event=None):
             if not card.winfo_exists():
                 return
@@ -2921,8 +2977,12 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                         inside = True
                         break
                     hovered = hovered.master
-                card.configure(highlightbackground=GREEN if inside else normal,
-                               highlightthickness=2 if inside else 1)
+                rounded = getattr(card, '_rounded_card', None)
+                if rounded is not None:
+                    rounded.set_hover(inside)
+                else:
+                    card.configure(highlightbackground=TOKEN_COLORS['focus'] if inside else normal,
+                                   highlightthickness=2 if inside else 1)
             except tk.TclError:
                 return
         def attach(widget):
@@ -2937,7 +2997,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         words=self._language_words()
         groups=[g for g in self.db.vocabulary_groups(self.student['id']) if g['source_type']!='custom' or g.get('lang') in ('',self.lang)]
         self.label(body,f'{len(words)} từ đã lưu · {len(groups)} bộ thẻ · Chọn bài để ôn riêng.',12).pack(anchor='w',pady=(0,12))
-        top_row=tk.Frame(body,bg=BG);top_row.pack(anchor='w',pady=(0,12))
+        top_row=tk.Frame(body,bg=TOKEN_COLORS['background']);top_row.pack(anchor='w',pady=(0,12))
         self.button(top_row,'＋ Thêm từ thủ công',self.add_word_manual).pack(side='left',padx=(0,10))
         self.button(top_row,'🗂 Tạo bộ thẻ mới',self.create_custom_deck).pack(side='left')
         if not groups and not words:
@@ -2949,15 +3009,16 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             if not rows:continue
             self.label(body,heading,14,True).pack(anchor='w',pady=(17,7))
             for g in rows:
-                card=tk.Frame(body,bg='white',padx=17,pady=13,highlightbackground='#D5E6DC',highlightthickness=1)
-                card.pack(fill='x',pady=5)
+                from tuhoc.ui.ui_components import RoundedCard
+                outer=RoundedCard(body,padx=17,pady=13);outer.pack(fill='x',pady=5)
+                card=outer.content;card._rounded_card=outer
                 self.label(card,self._flashcard_source_name(g),13,True).pack(side='left',fill='x',expand=True)
                 self.button(card,'Ôn bài →',lambda a=g:self.flashcard_deck(a)).pack(side='right')
                 tk.Button(card,text='🗑 Xóa',command=lambda a=g:self.delete_flashcard_deck(a),
-                          bg='#FFF0EF',fg=TOKEN_COLORS['error'],bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
+                          bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
                 tk.Button(card,text='✎ Sửa tên',command=lambda a=g:self.rename_flashcard_deck(a),
-                          bg=PALE,fg=DARK,bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
-                self.label(card,f"{g['total']} từ · {g['due']} đến hạn",10,color='#718678').pack(side='right',padx=14)
+                          bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
+                self.label(card,f"{g['total']} từ · {g['due']} đến hạn",10,color=TOKEN_COLORS['muted']).pack(side='right',padx=14)
                 self._ux_hover_flashcard(card)
         linked={w['id'] for g in groups for w in self.db.words_in_source(self.student['id'],g['source_type'],g['theme'],g['level'],g['source_title'])}
         legacy=[w for w in words if w['id'] not in linked]
@@ -2977,32 +3038,33 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         body=self.layout('🃏 '+name)
         self.button(body,'← Trở về thư viện Flashcard',self.flashcards).pack(anchor='w',pady=(0,15))
         if group is not None:
-            controls=tk.Frame(body,bg=BG);controls.pack(anchor='w',pady=(0,10))
+            controls=tk.Frame(body,bg=TOKEN_COLORS['background']);controls.pack(anchor='w',pady=(0,10))
             tk.Button(controls,text='✎ Đổi tên bộ thẻ',command=lambda:self.rename_flashcard_deck(group),
-                      bg=PALE,fg=DARK,bd=0,padx=12,pady=8,cursor='hand2').pack(side='left',padx=(0,8))
+                      bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=12,pady=8,cursor='hand2').pack(side='left',padx=(0,8))
             tk.Button(controls,text='🗑 Xóa bộ thẻ',command=lambda:self.delete_flashcard_deck(group),
-                      bg='#FFF0EF',fg=TOKEN_COLORS['error'],bd=0,padx=12,pady=8,cursor='hand2').pack(side='left')
+                      bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=12,pady=8,cursor='hand2').pack(side='left')
         due=self._deck_words(group,due=True)
         self.label(body,f'{len(words)} từ trong bộ · {len(due)} từ đến hạn ôn',13,True).pack(anchor='w',pady=6)
         if group is not None:
             self.button(body,'＋ Thêm từ vào bộ',lambda g=group:self.add_words_to_deck_dialog(g)).pack(anchor='w',pady=6)
         if not words:
-            self.label(body,'Bộ thẻ chưa có từ nào.',12,color='#718678').pack(anchor='w',pady=8)
+            self.label(body,'Bộ thẻ chưa có từ nào.',12,color=TOKEN_COLORS['muted']).pack(anchor='w',pady=8)
         if words:
             self.button(body,'▶ Ôn bộ thẻ này',lambda g=group:self.start_flashcard_session(g,False)).pack(anchor='w',pady=9)
             if due:self.button(body,'⏰ Chỉ ôn từ đến hạn',lambda g=group:self.start_flashcard_session(g,True)).pack(anchor='w',pady=6)
         for w in words:
-            card=tk.Frame(body,bg='white',padx=15,pady=10,highlightthickness=1,highlightbackground='#E0E9E2')
-            card.pack(fill='x',pady=4)
+            from tuhoc.ui.ui_components import RoundedCard
+            outer=RoundedCard(body,padx=15,pady=10);outer.pack(fill='x',pady=4)
+            card=outer.content;card._rounded_card=outer
             clean=str(w['word']).removeprefix('[VI] ')
             self.label(card,clean,12,True).pack(side='left',padx=(0,15))
-            if w['meaning']:self.label(card,w['meaning'],11,color='#718678').pack(side='left')
+            if w['meaning']:self.label(card,w['meaning'],11,color=TOKEN_COLORS['muted']).pack(side='left')
             if group is not None:
                 tk.Button(card,text='✕ Bỏ khỏi bộ',command=lambda wid=w['id'],g=group:self.remove_word_from_deck(g,wid),
-                          bg='#FFF0EF',fg=TOKEN_COLORS['error'],bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
+                          bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
             tk.Button(card,text='✎ Sửa',command=lambda row=w,g=group:self.edit_flashcard_word(row,g),
-                      bg=PALE,fg=DARK,bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
-            self._ux_hover_flashcard(card, '#E0E9E2')
+                      bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
+            self._ux_hover_flashcard(card)
 
     def create_custom_deck(self):
         from tkinter import simpledialog

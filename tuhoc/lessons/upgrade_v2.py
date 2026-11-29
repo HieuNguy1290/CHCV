@@ -365,7 +365,7 @@ class GameAppMixin:
             if getattr(self, '_shell', None) is not None:
                 self._shell.pack_forget()
             screen = SubjectLoadingScreen(self, 'Tiếng Việt' if language == 'vi' else 'Tiếng Anh')
-            screen.pack(fill='both', expand=True)
+            screen.place(x=0, y=0, relwidth=1, relheight=1)
             screen.set_progress(0, 'Đang chuẩn bị môn học...')
         except Exception:
             self._subject_loading = False
@@ -393,7 +393,23 @@ class GameAppMixin:
                 self._subject_loading = False
                 return
             try:
-                self.home()
+                self._home_arriving_from_loading = True
+                if getattr(self,'morph',None):
+                    self.morph.pending = None
+                # Paint the destination background over the entire client area
+                # before removing the image, including the future sidebar.
+                cover = tk.Frame(self, bg=self.cget('bg'))
+                cover.place(x=0, y=0, relwidth=1, relheight=1)
+                cover.lift()
+                self._handoff_layer = cover
+                try:
+                    cover.update_idletasks()
+                    screen.destroy()
+                    self.home()
+                    self.update_idletasks()
+                finally:
+                    self._handoff_layer = None
+                    cover.destroy()
                 self._subject_loading = False
             except Exception as exc:
                 fail(exc)

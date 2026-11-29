@@ -8,9 +8,9 @@ from tuhoc.ui.ui_components import EmptyState
 from tuhoc.ui.theme_config import UI_COLORS as C
 
 class ProfilePage:
-    def __init__(self, app):
+    def __init__(self, app, parent=None):
         self.app=app; self.jobs=MotionJobs(app, bool(getattr(app,'reduce_motion',False)))
-        self.root=tk.Frame(app,bg=C['background']); self.root.pack(fill='both',expand=True)
+        self.root=tk.Frame(parent or app,bg=C['background']); self.root.pack(fill='both',expand=True)
         self.popup=None; self.cards=[]
         self.root.bind('<Destroy>',self._destroy,add='+')
         self.draw()
@@ -23,11 +23,10 @@ class ProfilePage:
 
     def animate(self, duration, draw, done=None):
         if self.jobs.reduced:draw(1);done and done();return
-        start=time.perf_counter();last=[start]
+        start=time.perf_counter()
         def tick():
             now=time.perf_counter()
-            if now-last[0]>.032:self.jobs.reduced=True;draw(1);done and done();return
-            last[0]=now;t=min(1,(now-start)*1000/duration);draw(smoothstep(t))
+            t=min(1,(now-start)*1000/duration);draw(smoothstep(t))
             if t<1:self.later(tick)
             elif done:done()
         tick()
@@ -108,12 +107,7 @@ class ProfilePage:
         start.bind('<Return>',lambda e,s=s:self.enter(s))
         self.cards.append((outer,card,s))
         av.profile_morph_id=s['id']
-        morph=getattr(self.app,'morph',None)
-        if morph:
-            self.root.after_idle(lambda w=av,key=f"profile:{s['id']}":morph.arrive(key,w))
-        if not self.jobs.reduced:
-            card.place_configure(y=32)
-            self.later(lambda c=card:self.animate(200,lambda t:c.place_configure(y=round(32-16*t)) if not getattr(c,'_hovered',False) else None),index*60+20)
+        card.place_configure(y=16)
 
     def _profile_hover_check(self,card,outer):
         if not card.winfo_exists():return
@@ -219,13 +213,10 @@ class ProfilePage:
 
     def enter(self,s):
         if self.popup:return
+        navigator=getattr(self.app,'_stage_navigator',None)
+        if navigator is not None and navigator.transitioning:return
         self.jobs.cancel_all()
         self.app._profile_scroll=self.canvas.xview()[0]
-        morph=getattr(self.app,'morph',None)
-        if morph:
-            avatar=next((w for _,card,student in self.cards if student['id']==s['id']
-                         for w in card.winfo_children() if getattr(w,'profile_morph_id',None)==s['id']),None)
-            morph.begin(avatar,'subject-profile',s['name'])
         self.app.choose(s)
 
     def toast(self,text):

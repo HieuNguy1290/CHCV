@@ -10,7 +10,7 @@
   "auto_next": true,
   "dragon_feedback_enabled": false,
   "ui_font_scale": "medium",
-  "reduce_motion": true,
+  "reduce_motion": false,
   "feedback_sound": false,
   "flashcard_theme": {
     "id": "peach",
@@ -22,5 +22,5 @@
     "zoom": 1.0,
     "spacing": 1.95
   },
-  "ui_appearance": "plum"
+  "ui_appearance": "dark"
 }

@@ -26,8 +26,13 @@ class RoundedButton(tk.Canvas):
     def __init__(self,parent,text,command=None,variant='primary',width=160,height=44,
                  *,disabled=False,loading=False,icon=None,tooltip=None,**kw):
         width,height=max(44,width),max(44,height)
-        options=dict(width=width,height=height,highlightthickness=2,
-                     highlightbackground=UI_COLORS['border'],takefocus=1,cursor='hand2')
+        try:
+            parent_bg = parent.cget('background')
+        except (tk.TclError, AttributeError):
+            parent_bg = UI_COLORS['surface']
+        options=dict(width=width,height=height,background=parent_bg,bd=0,
+                     highlightthickness=2,highlightbackground=parent_bg,
+                     highlightcolor=UI_COLORS['focus'],takefocus=1,cursor='hand2')
         options.update(kw)
         super().__init__(parent,**options)
         self.command=command
@@ -38,8 +43,6 @@ class RoundedButton(tk.Canvas):
         self.variant=variant
         self._spinner=None
         self._frame=0
-        self._colors={'primary':UI_COLORS['primary'],'outline':UI_COLORS['surface'],
-                      'ghost':UI_COLORS['background']}
         self._shape_size = width, height
         self._shape_fill = None
         self._shape = self.create_image(0, 0, anchor='nw')
@@ -48,7 +51,7 @@ class RoundedButton(tk.Canvas):
         self.bind('<Return>',self._click)
         self.bind('<space>',self._click)
         self.bind('<FocusIn>',lambda _e:self.configure(highlightbackground=UI_COLORS['focus']))
-        self.bind('<FocusOut>',lambda _e:self.configure(highlightbackground=UI_COLORS['border']))
+        self.bind('<FocusOut>',lambda _e:self.configure(highlightbackground=self.cget('background')))
         self.bind('<Destroy>',self._dispose,add='+')
         if tooltip:
             self.tooltip=Tooltip(self,tooltip)
@@ -73,8 +76,11 @@ class RoundedButton(tk.Canvas):
         blocked=self.disabled or self.loading
         icons=('◐','◓','◑','◒')
         icon=icons[self._frame%len(icons)] if self.loading else self.icon
-        fill = UI_COLORS['disabled'] if blocked else self._colors[self.variant]
-        if fill != self._shape_fill:
+        colors={'primary':UI_COLORS['primary'],'outline':UI_COLORS['surface'],
+                'ghost':UI_COLORS['background']}
+        fill = UI_COLORS['disabled'] if blocked else colors[self.variant]
+        shape_style = (fill, UI_COLORS['border'] if self.variant == 'outline' else None)
+        if shape_style != self._shape_fill:
             width, height = self._shape_size
             scale = _SHAPE_SCALE
             layer = _shape_layer(width, height)
@@ -84,7 +90,7 @@ class RoundedButton(tk.Canvas):
                 outline=UI_COLORS['border'] if self.variant == 'outline' else None, width=scale)
             self._shape_image = _shape_photo(self, layer, width, height)
             self.itemconfigure(self._shape, image=self._shape_image)
-            self._shape_fill = fill
+            self._shape_fill = shape_style
         self.itemconfigure(self._label,text=f'{icon}  {self.text}' if icon else self.text,
                            fill=UI_COLORS['disabled_text'] if blocked else 'white'
                            if self.variant=='primary' else UI_COLORS['text'])
@@ -138,6 +144,35 @@ def bind_hover(root,on_change,inset=(0,0,0,0),region=None,also=()):
 
 class Card(tk.Frame):
     def __init__(self,parent,**kw):super().__init__(parent,bg=UI_COLORS['surface'],highlightbackground=UI_COLORS['border'],highlightthickness=1,padx=16,pady=16,**kw)
+
+
+class RoundedCard(tk.Canvas):
+    """A rounded canvas surface containing ordinary, interactive Tk widgets."""
+    def __init__(self, parent, padx=16, pady=12):
+        super().__init__(parent, bg=parent.cget('background'), bd=0, highlightthickness=0)
+        self.content = tk.Frame(self, bg=UI_COLORS['surface'], padx=padx, pady=pady)
+        self.shape = rounded_rect(self, 0, 0, 1, 1, r=14,
+                                  fill=UI_COLORS['surface'], outline=UI_COLORS['border'])
+        self.window = self.create_window(8, 4, anchor='nw', window=self.content)
+        self.bind('<Configure>', self._layout, add='+')
+        self.content.bind('<Configure>', self._content_resize, add='+')
+
+    def _content_resize(self, _event=None):
+        height = self.content.winfo_reqheight() + 8
+        if int(self.cget('height')) != height:
+            self.configure(height=height)
+
+    def _layout(self, event):
+        width, height = max(1, event.width), max(1, event.height)
+        r = min(14, width / 2, height / 2)
+        x1, y1, x2, y2 = 1, 1, width - 1, height - 1
+        self.coords(self.shape, x1+r,y1,x2-r,y1,x2,y1,x2,y1+r,
+                    x2,y2-r,x2,y2,x2-r,y2,x1+r,y2,x1,y2,x1,y2-r,x1,y1+r,x1,y1)
+        self.itemconfigure(self.window, width=max(1, width-16))
+
+    def set_hover(self, active):
+        self.itemconfigure(self.shape, outline=UI_COLORS['focus'] if active else UI_COLORS['border'],
+                           width=2 if active else 1)
 
 class ProgressBar(tk.Canvas):
     def __init__(self,parent,value=0,width=200,height=14,**kw):

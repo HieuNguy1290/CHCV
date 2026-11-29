@@ -13,12 +13,15 @@ class HomeDashboard:
         self.app=app;self.body=body
         self.jobs=MotionJobs(app, reduced=bool(getattr(app,'reduce_motion',False) or getattr(app,'reduced_motion',False)))
         self.alive=True
+        self._slide_restores=[]
         body.bind('<Destroy>',self._destroy,add='+')
         self.render()
 
     def _destroy(self,event):
         if event.widget is self.body:
             self.alive=False;self.jobs.cancel_all()
+            for restore in list(self._slide_restores):
+                restore()
             for job in self._timers:
                 try:self.app.after_cancel(job)
                 except (tk.TclError,RuntimeError):pass
@@ -45,7 +48,7 @@ class HomeDashboard:
         normal=TOKEN_COLORS['primary'] if primary else TOKEN_COLORS['surface']
         hover=TOKEN_COLORS['primary_hover'] if primary else TOKEN_COLORS['tint']
         def paint(color):
-            if getattr(button,'_ready',True) and str(button.cget('state')) != 'disabled':button.configure(bg=color)
+            if not self.app._nav_container._home_slide and getattr(button,'_ready',True) and str(button.cget('state')) != 'disabled':button.configure(bg=color)
         button.bind('<Enter>',lambda e:paint(hover),add='+')
         button.bind('<Leave>',lambda e:paint(normal),add='+')
         button.bind('<FocusIn>',lambda e:paint(hover),add='+')
@@ -86,7 +89,10 @@ class HomeDashboard:
         if self._title_lbl is not None:
             self._title_fg=str(self._title_lbl.cget('fg'));self._title_bg=str(self._title_lbl.cget('bg'))
             self._title_lbl.configure(fg=self._title_bg)
-        self.schedule(1, self._populate)
+        if getattr(app, '_handoff_layer', None) is not None:
+            self._populate()
+        else:
+            self.schedule(1, self._populate)
 
     def _populate(self):
         if not self.alive:return
@@ -175,6 +181,7 @@ class HomeDashboard:
             if not self.alive:return
             W['title2']=self.label(left,'Hôm nay học gì? · What to do today',16,True);W['title2'].pack(anchor='w',pady=(0,12))
             shortcuts=tk.Frame(left,bg=TOKEN_COLORS['background']);shortcuts.pack(fill='x')
+            W['shortcuts']=shortcuts
             shortcuts.grid_columnconfigure((0,1,2),weight=1,uniform='short')
             actions=[('▤','Ôn Flashcard',f'{due} thẻ cần ôn',app.flashcards),('▣',t('reading'),'Đọc bài tiếp theo',app.reading_menu),('✎','Chép chính tả','Luyện nghe và viết',app.dictation_page)]
             for i,(icon,title,sub,action) in enumerate(actions):
@@ -189,7 +196,7 @@ class HomeDashboard:
                 slot.configure(height=card.winfo_reqheight())
                 card.place(in_=slot,x=0,y=0,relwidth=1,relheight=1)
                 card._ready=False;W['cards'].append(card)
-                self._hover_zoom(card,slot)
+                W.setdefault('hover_slots', []).append((card, slot))
         def stage_2():
             if not self.alive:return
             games=self.button(left,'🎮  Chơi trò chơi · Games',app.games_page,False);games.pack(anchor='w',pady=(16,0))
@@ -227,7 +234,68 @@ class HomeDashboard:
             self._enter_binding=None
 
         stage_0();stage_1();stage_2();stage_3();stage_4()
-        self._intro(W)
+        anchors = [(card, card.winfo_children()[-1], action, icon+' '+title)
+                   for card, (icon,title,action) in zip(W['cards'], [
+                       ('▤','Ôn Flashcard',app.flashcards), ('▣',t('reading'),app.reading_menu),
+                       ('✎','Chép chính tả',app.dictation_page)])]
+        for key, action, title in [('hero',app.topic_page,'Bài học'),
+                                   ('quest',app.level_achievements_page,'Nhiệm vụ'),
+                                   ('games',app.games_page,'★ Trò chơi')]:
+            section = W[key]
+            button = section if key == 'games' else next(
+                child for child in reversed(section.winfo_children()) if isinstance(child,tk.Button))
+            anchors.append((section,button,action,title))
+        returning = getattr(app,'_home_return',None)
+        app._home_return = None
+        app._home_anchor = None
+        for section, button, action, title in anchors:
+            def open_page(section=section,action=action,title=title):
+                if app._navigation_busy:return
+                app._home_anchor = (action.__name__,title,app.active_scroll_canvas.yview()[0])
+                app.morph.begin(section,'home-forward',title)
+                app._navigate_to(action)
+                app.morph.arrive('home-forward',app._page_heading)
+            button.configure(command=open_page)
+            if section is W['hero']:button.unbind('<Return>')
+            if returning and returning[0] == action.__name__:
+                def restore(section=section,button=button):
+                    app.active_scroll_canvas.yview_moveto(returning[2])
+                    button.focus_set()
+                    canvas = app.active_scroll_canvas
+                    top = section.winfo_rooty() - canvas.winfo_rooty()
+                    if top + section.winfo_height() > 0 and top < canvas.winfo_height():
+                        app.morph.arrive('home-return',section)
+                    else:
+                        app.morph.pending = None
+                self.schedule(1,restore)
+        self._title_show(None)
+        for hook in W['hooks'].values():hook()
+        container = app._nav_container
+        def enable_hover():
+            for card, slot in W['hover_slots']:
+                card._ready = True
+                self._hover_zoom(card, slot)
+                card.event_generate('<Enter>')
+            hovered = container.winfo_containing(*container.winfo_pointerxy())
+            if isinstance(hovered, tk.Button) and str(hovered).startswith(str(container) + '.'):
+                hovered.event_generate('<Enter>')
+
+        if container._home_slide:
+            started = None
+            def frame():
+                nonlocal started
+                if started is None:
+                    started = time.monotonic()
+                progress = min(1, (time.monotonic() - started) / .5)
+                app._shell.frame.place_configure(x=round(200 * (1 - smoothstep(progress))))
+                if progress < 1:
+                    self.schedule(16, frame)
+                else:
+                    container._home_slide = False
+                    self.schedule(1, enable_hover)
+            self.schedule(0, frame)
+        else:
+            enable_hover()
 
     # ---------- entrance choreography ----------
     def _blend(self,a,b,f):
@@ -377,25 +445,47 @@ class HomeDashboard:
             r=self._field(snaps['streak'],r)+70
             self._content(snaps['streak'],r,55)
 
-    def _slide_in(self, widget):
-        return
-        """Reveal a packed section with a short, settled end bounce."""
-        if self.jobs.reduced:return
-        try:
-            original=widget.pack_info().get('padx',0)
-            widget.pack_configure(padx=(14,0))
-        except tk.TclError:return
-        offsets=(11,8,5,2,0,2,0)
-        def step(i=0):
-            if not self.alive or not widget.winfo_exists():return
-            try:
-                if i>=len(offsets):
-                    widget.pack_configure(padx=original)
+    def _slide_in(self, widget, delay=0, offset=-30):
+        """Move a section while a packed placeholder preserves its geometry."""
+        if self.jobs.reduced:
+            return
+        original=widget.pack_info()
+        width=widget.winfo_width()
+        height=widget.winfo_height()
+        slot=tk.Frame(widget.master,width=width,height=height,
+                      bg=widget.master.cget('bg'))
+        slot.pack_propagate(False)
+        slot.pack(before=widget,**original)
+        widget.pack_forget()
+        widget.place(in_=slot,x=offset,y=0,relwidth=1,relheight=1)
+        widget.lift()
+
+        def restore():
+            self._slide_restores.remove(restore)
+            if widget.winfo_exists() and slot.winfo_exists():
+                widget.place_forget()
+                widget.pack(before=slot,**original)
+            if slot.winfo_exists():
+                slot.destroy()
+
+        self._slide_restores.append(restore)
+
+        def begin():
+            started=time.perf_counter()
+
+            def step():
+                if not self.alive or not widget.winfo_exists():
                     return
-                widget.pack_configure(padx=(offsets[i],0))
-                self.schedule(18,lambda:step(i+1))
-            except tk.TclError:return
-        self.schedule(18,step)
+                progress=min(1.0,(time.perf_counter()-started)/0.2)
+                widget.place_configure(x=round(offset*(1-smoothstep(progress))))
+                if progress<1:
+                    self.schedule(16,step)
+                else:
+                    restore()
+
+            step()
+
+        self.schedule(delay,begin)
 
     def _lessons(self,code,level):
         try:return max(1,int(self.app._lesson_count(code,level)))

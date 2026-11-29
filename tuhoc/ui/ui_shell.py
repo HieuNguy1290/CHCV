@@ -13,8 +13,9 @@ NAV = [('⌂',t('home'),'home'),('▤',t('lessons'),'topic_page'),('▣',t('read
 class AppShell:
     def __init__(self, app):
         self.app = app
-        self.sidebar = tk.Frame(app, bg=UI_COLORS['surface'])
-        self.right = tk.Frame(app, bg=UI_COLORS['background'])
+        self.frame = tk.Frame(app, bg=UI_COLORS['background'])
+        self.sidebar = tk.Frame(self.frame, bg=UI_COLORS['surface'])
+        self.right = tk.Frame(self.frame, bg=UI_COLORS['background'])
         self.top = tk.Frame(self.right, bg=UI_COLORS['surface'], height=68)
         self.top.pack(fill='x')
         self.top.pack_propagate(False)
@@ -26,25 +27,15 @@ class AppShell:
         self.app.bind('<Configure>', self._resize, add='+')
         self._build_top()
         self._resize()
-        self._intro_prepare()
         # Map only after everything is built and hidden: no un-hidden first frame.
         self.sidebar.pack(side='left', fill='y')
         self.right.pack(side='left', fill='both', expand=True)
 
     def pack(self, **options):
-        shown = False
-        if not self.sidebar.winfo_manager():
-            self.sidebar.pack(side='left', fill='y')
-            shown = True
-        if not self.right.winfo_manager():
-            self.right.pack(side='left', fill='both', expand=True)
-            shown = True
-        if shown:
-            self._intro_prepare()
+        self.frame.place(x=0, y=0, relwidth=1, relheight=1)
 
     def pack_forget(self):
-        self.sidebar.pack_forget()
-        self.right.pack_forget()
+        self.frame.place_forget()
 
     def refresh_appearance(self, previous):
         if previous == UI_COLORS:

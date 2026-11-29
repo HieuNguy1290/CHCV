@@ -5,12 +5,10 @@ from collections import Counter
 from tkinter import messagebox, ttk
 
 from tuhoc.library.dictation_view import open_dictation
-from tuhoc.library.migrate_legacy import check_reading_source, migrate_legacy
 from tuhoc.library.models import SUBJECTS, LibraryError
 from tuhoc.library.reading_view import open_reading
 from tuhoc.library.store import LibraryStore
 from tuhoc.library.ui_editor import edit_text, edit_topic
-from tuhoc.paths import PROJECT_ROOT
 from tuhoc.ui.ui_tokens import COLORS, font_at
 
 
@@ -286,12 +284,6 @@ class LibraryMixin:
 
                 search.bind('<KeyRelease>', lambda event: render(search_value.get()), add='+')
                 render()
-        footer = tk.Frame(body, bg=body.cget('bg'))
-        footer.pack(fill='x', pady=14)
-        self.action_button(footer, 'Nhập từ dữ liệu cũ',
-                           lambda: self._library_import(store, mode)).pack(side='left', padx=(0, 10))
-        legacy = self.legacy_reading_topics if mode == 'read' else self.legacy_dictation_page
-        self.button(footer, 'Xem bản cũ', legacy).pack(side='left')
         return body
 
     def _library_topic_cards(self, body, store, topics, counts, mode, selected_topic=None,
@@ -347,17 +339,15 @@ class LibraryMixin:
 
     @staticmethod
     def _topic_card_image(parent, path):
-        from PIL import Image, ImageTk, ImageDraw, ImageChops
+        from PIL import Image, ImageTk, ImageDraw, ImageChops, ImageOps
 
         width, height, radius = 208, 112, 14
         with Image.open(path) as source:
-            source = source.convert('RGBA')
-            scale = max(width / source.width, height / source.height)
-            resized = source.resize((round(source.width * scale), round(source.height * scale)),
-                                    Image.Resampling.LANCZOS)
-            left = (resized.width - width) // 2
-            top = (resized.height - height) // 2
-            canvas = resized.crop((left, top, left + width, top + height))
+            fitted = ImageOps.contain(source.convert('RGBA'), (width - 8, height - 8),
+                                      Image.Resampling.LANCZOS)
+            canvas = Image.new('RGBA', (width, height))
+            canvas.alpha_composite(fitted, ((width - fitted.width) // 2,
+                                            (height - fitted.height) // 2))
             mask = Image.new('L', (width, height), 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), radius, fill=255)
             canvas.putalpha(ImageChops.multiply(canvas.getchannel('A'), mask))
@@ -575,35 +565,3 @@ class LibraryMixin:
         except (LibraryError, sqlite3.Error) as exc:
             self._library_error(exc)
             return None
-
-    def _library_import(self, store, mode):
-        subject = self._library_subject()
-        path = PROJECT_ROOT / 'mon_hoc' / subject / 'dictation' / 'dap_an_chinh_ta.json'
-        if subject == 'tieng_viet' and not path.is_file():
-            path = self.data_dir / 'vi' / 'dictation' / path.name
-        reading_errors = []
-        reading_rows = self._levels('reading')
-        try:
-            check_reading_source(self.curriculum.data_dir / 'content_library' / 'level_reading.json')
-            reading_errors = [error for error in self.curriculum.errors
-                              if error.startswith(('reading:', 'reading,'))]
-        except LibraryError as exc:
-            reading_errors.append(str(exc))
-            reading_rows = []
-        try:
-            summary = migrate_legacy(store, subject, dictation_file=path if path.is_file() else None,
-                                     reading_rows=reading_rows, image_resolver=self.media_file)
-        except LibraryError as exc:
-            self._library_error(exc)
-            return
-        summary['skipped'] += sum(error.startswith('reading, dòng ') for error in reading_errors)
-        summary['warnings'].extend(reading_errors)
-        message = (f"{SUBJECTS[subject]} · Đã nhập {summary['imported']} bài, "
-                   f"bỏ qua {summary['skipped']} bài.")
-        if summary['warnings']:
-            warnings = summary['warnings']
-            message += '\n\n' + '\n'.join(warnings[:8])
-            if len(warnings) > 8:
-                message += f'\nCòn {len(warnings) - 8} thông báo.'
-        messagebox.showinfo(title='Nhập từ dữ liệu cũ', message=message, parent=self)
-        self.library_page(mode)

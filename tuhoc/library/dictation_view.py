@@ -14,17 +14,20 @@ from tuhoc.ui.ui_tokens import COLORS, font_at
 
 class AudioPanel(tk.Frame):
     def __init__(self, parent, app, path):
-        super().__init__(parent, bg=COLORS['surface'], padx=14, pady=8)
+        super().__init__(parent, bg=COLORS['surface'], padx=10, pady=4)
         self.player = app.dictation_audio = MP3Player(allow_ogg=True)
         self.path = path
         self.repeat = 'once'
         self.controls = ModernAudioControls(self, lambda: self.skip(-5000), self.toggle,
                                             lambda: self.skip(5000), self.set_repeat)
-        self.controls.pack(fill='x')
+        self.controls.configure(width=300, height=106)
+        self.controls.grid(row=0, column=0, rowspan=2, sticky='ns')
         self.wave = WaveformSeek(self, self.seek_fraction, bg=self.cget('bg'))
-        self.wave.pack(fill='x')
+        self.wave.configure(width=120, height=72)
+        self.wave.grid(row=0, column=1, sticky='ew', padx=(6, 0))
+        self.columnconfigure(1, weight=1)
         self.clock = app.label(self, '00:00 / 00:00', 10)
-        self.clock.pack(anchor='e')
+        self.clock.grid(row=1, column=1, sticky='e')
         self.peaks = queue.SimpleQueue()
         threading.Thread(target=self.load_waveform, daemon=True).start()
         self.waiting_for_wave = True
@@ -126,7 +129,7 @@ def open_dictation(app, store, article, back, next_article=None):
     margin = tk.Frame(paper, bg='#FFFDF5', width=31)
     margin.pack(side='left', fill='y')
     tk.Frame(margin, bg='#E49A91', width=1).pack(side='right', fill='y')
-    field = tk.Text(paper, height=8, font=font_at(14), wrap='word', undo=True,
+    field = tk.Text(paper, height=11, font=font_at(14), wrap='word', undo=True,
                     bg='#FFFDF5', fg='#25372D', insertbackground='#25372D',
                     padx=8, pady=8, spacing1=2, spacing2=8, spacing3=6,
                     relief='flat', bd=0, highlightthickness=0)

@@ -578,7 +578,8 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         window.destroy()
 
     footer = tk.Frame(window, bg='#F5F8F5', padx=14, pady=10)
-    footer.pack(fill='x')
+    # Reserve the action bar before allocating space to the editor body.
+    footer.pack(side='bottom', fill='x', before=main)
     tk.Label(footer, textvariable=status, bg='#F5F8F5', fg='#426451').pack(side='left')
     ttk.Button(footer, text='Lưu toàn bộ block', command=save).pack(side='right', padx=5)
     ttk.Button(footer, text='Đóng', command=close).pack(side='right', padx=5)

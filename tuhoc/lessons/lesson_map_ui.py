@@ -268,17 +268,15 @@ class LessonMap:
             if widget is None:
                 return None
             slot = tk.Frame(self.body, bg=C['background'], height=widget.winfo_reqheight())
+            slot.pack_propagate(False)
             options = widget.pack_info()
             options.pop('in')
             slot.pack(before=widget, **options)
             widget.pack_forget()
             def position(x):
                 widget.place(in_=slot, x=x, y=0, relwidth=1, relheight=1)
-                widget.lift()
             def finish():
-                widget.place_forget()
-                widget.pack(before=slot, **options)
-                slot.destroy()
+                position(0)
             return position, finish
 
         title_stage, head_stage, strip_stage, lower_stage = map(stage, (title, head, strip, columns))

@@ -1552,6 +1552,18 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
 
     def layout(self,title, *, page_entrance=True):
         """Reusable shell around untouched legacy page builders."""
+        # A page may be rebuilt before its previous entrance animation finishes.
+        # Invalidate that animation before clearing the old page so a stale tick
+        # cannot move a newly-created canvas or briefly reveal old geometry.
+        previous_job = getattr(self, '_sidebar_slide_job', None)
+        if previous_job is not None:
+            try:
+                self.after_cancel(previous_job)
+            except (tk.TclError, RuntimeError, ValueError):
+                pass
+        self._sidebar_slide_job = None
+        self._page_slide_generation = getattr(self, '_page_slide_generation', 0) + 1
+        page_generation = self._page_slide_generation
         if getattr(self,'_reading_focus_active',False):self._reading_focus(False)
         changed=getattr(self,'_admin_page',None)!=str(title) or self._shell is None
         direction=self._sidebar_slide_direction or 1
@@ -1585,12 +1597,14 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         canvas.coords(window, 0, 0)
         canvas.configure(bg=background)
         if page_entrance:
-            self.after_idle(lambda c=canvas,w=window:self._slide_page_content(c,w,500))
+            self.after_idle(lambda c=canvas,w=window,g=page_generation:
+                            self._slide_page_content(c,w,500,generation=g))
         self.after_idle(lambda:focus_first(body) if body.winfo_exists() and
                         getattr(self,'active_scroll_canvas',None) is canvas else None)
         return body
 
-    def _slide_page_content(self, canvas, window, duration=500, *, viewport=False):
+    def _slide_page_content(self, canvas, window, duration=500, *, viewport=False,
+                            generation=None):
         """Reveal a fully-built page from the right in the same 500 ms rhythm."""
         def position(x):
             if viewport:
@@ -1598,7 +1612,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             else:
                 canvas.coords(window, x, 0)
 
-        if not canvas.winfo_exists():
+        if generation is None:
+            generation = getattr(self, '_page_slide_generation', 0)
+        if not canvas.winfo_exists() or generation != getattr(self, '_page_slide_generation', 0):
             return
         if getattr(self, 'reduce_motion', False):
             position(0)
@@ -1608,7 +1624,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         position(start)
         started = time.monotonic()
         def tick():
-            if not canvas.winfo_exists(): return
+            if (not canvas.winfo_exists()
+                    or generation != getattr(self, '_page_slide_generation', 0)):
+                return
             progress = min(1., (time.monotonic() - started) / (duration / 1000))
             eased = 1 - (1 - progress) ** 3
             position(round(start * (1 - eased)))

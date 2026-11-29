@@ -272,6 +272,9 @@ class LessonMap:
             options = widget.pack_info()
             options.pop('in')
             slot.pack(before=widget, **options)
+            # The slot and its placed widget are siblings. Keep the slot's
+            # background behind the widget throughout the animation.
+            slot.lower(widget)
             widget.pack_forget()
             def position(x):
                 widget.place(in_=slot, x=x, y=0, relwidth=1, relheight=1)

@@ -11,7 +11,6 @@ from tuhoc.ui.theme_config import UI_COLORS
 class HomeDashboard:
     def __init__(self, app, body):
         self.app=app;self.body=body
-        self.preparing_slide = getattr(app, '_handoff_layer', None) is not None
         self.jobs=MotionJobs(app, reduced=bool(getattr(app,'reduce_motion',False) or getattr(app,'reduced_motion',False)))
         self.alive=True
         self._slide_restores=[]
@@ -90,10 +89,7 @@ class HomeDashboard:
         if self._title_lbl is not None:
             self._title_fg=str(self._title_lbl.cget('fg'));self._title_bg=str(self._title_lbl.cget('bg'))
             self._title_lbl.configure(fg=self._title_bg)
-        if self.preparing_slide:
-            self._populate()
-        else:
-            self.schedule(1, self._populate)
+        self._populate()
 
     def _populate(self):
         if not self.alive:return
@@ -172,13 +168,11 @@ class HomeDashboard:
             btn.bind('<Return>',lambda e:app.topic_page(),add='+')
             lesson_n=self._lessons(next_lesson[3],next_lesson[1]) if next_lesson else 10
             pct=(sum(1 for i in range(1,lesson_n+1) if next_lesson and f'{next_lesson[3]}:{next_lesson[1]}:{i}' in completed)/lesson_n) if next_lesson else 0
-            ring=ProgressRing(hero,value=pct if self.preparing_slide else 0,
+            ring=ProgressRing(hero,value=pct,
                               size=96,stroke=8,bg=TOKEN_COLORS['primary'],
                               track=TOKEN_COLORS['progress_track'],progress=TOKEN_COLORS['accent'],
                               text_color='white',text_font=font_at(16,'bold'))
             ring.grid(row=0,column=1,rowspan=4,padx=(12,0))
-            if not self.preparing_slide:
-                W['hooks'][ring]=lambda r=ring,p=pct:self.animate_ring(r,p)
             W['hero']=hero
         def stage_1():
             if not self.alive:return
@@ -215,10 +209,8 @@ class HomeDashboard:
                 needed=max(1,int(q['required']))
                 self.label(item,f'{min(count,needed)}/{needed} lượt',10,fg=TOKEN_COLORS['muted']).pack(anchor='w')
                 progress = min(1, count / needed)
-                bar=ProgressBar(item,value=progress if self.preparing_slide else 0,
+                bar=ProgressBar(item,value=progress,
                                 width=265,height=8,bg=TOKEN_COLORS['surface']);bar.pack(anchor='w',pady=(3,5))
-                if not self.preparing_slide:
-                    W['hooks'][bar]=lambda b=bar,v=progress:self.animate_bar(b,v)
                 ready=count>=needed
                 claim=self.button(item,f"Nhận thưởng · +{q['gems']} ngọc",lambda item=q:self.claim(item),True)
                 claim.configure(state='normal' if ready else 'disabled');claim.pack(anchor='w')

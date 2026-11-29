@@ -1550,7 +1550,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             action=getattr(self,'_teaching_shortcuts',{}).get(key)
             if action:action();return 'break'
 
-    def layout(self,title):
+    def layout(self,title, *, page_entrance=True):
         """Reusable shell around untouched legacy page builders."""
         if getattr(self,'_reading_focus_active',False):self._reading_focus(False)
         changed=getattr(self,'_admin_page',None)!=str(title) or self._shell is None
@@ -1576,37 +1576,47 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         body=tk.Frame(canvas,bg=background,padx=24,pady=16)
         window=canvas.create_window((0,0),window=body,anchor='nw')
         self._sidebar_slide_window=window
-        body.bind('<Configure>',lambda e=None:canvas.configure(scrollregion=canvas.bbox('all')) if getattr(self, '_sidebar_slide_job', None) is None else None)
+        body.bind('<Configure>', lambda event: canvas.configure(
+            scrollregion=(0, 0, event.width, event.height)))
         canvas.bind('<Configure>',lambda e=None:canvas.itemconfigure(window,width=e.width if e else canvas.winfo_width()))
         self._page_heading=self.label(body,title,20,True)
         self._page_heading.pack(anchor='w',fill='x',pady=(0,12))
         self._page_transition_ready=False
         canvas.coords(window, 0, 0)
         canvas.configure(bg=background)
-        self.after_idle(lambda c=canvas,w=window:self._slide_page_content(c,w,500))
+        if page_entrance:
+            self.after_idle(lambda c=canvas,w=window:self._slide_page_content(c,w,500))
         self.after_idle(lambda:focus_first(body) if body.winfo_exists() and
                         getattr(self,'active_scroll_canvas',None) is canvas else None)
         return body
 
-    def _slide_page_content(self, canvas, window, duration=500):
+    def _slide_page_content(self, canvas, window, duration=500, *, viewport=False):
         """Reveal a fully-built page from the right in the same 500 ms rhythm."""
-        if not canvas.winfo_exists() or getattr(self, 'reduce_motion', False):
-            if canvas.winfo_exists(): canvas.coords(window, 0, 0)
+        def position(x):
+            if viewport:
+                canvas.place_configure(x=x)
+            else:
+                canvas.coords(window, x, 0)
+
+        if not canvas.winfo_exists():
+            return
+        if getattr(self, 'reduce_motion', False):
+            position(0)
             return
         canvas.update_idletasks()
         start = max(80, canvas.winfo_width() // 5)
-        canvas.coords(window, start, 0)
+        position(start)
         started = time.monotonic()
         def tick():
             if not canvas.winfo_exists(): return
             progress = min(1., (time.monotonic() - started) / (duration / 1000))
             eased = 1 - (1 - progress) ** 3
-            canvas.coords(window, round(start * (1 - eased)), 0)
+            position(round(start * (1 - eased)))
             if progress < 1:
                 self._sidebar_slide_job = self.after(16, tick)
             else:
                 self._sidebar_slide_job = None
-                canvas.coords(window, 0, 0)
+                position(0)
         tick()
 
     def play_learning_audio(self,path):
@@ -2892,10 +2902,18 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
     def home(self):
         """Dashboard UI using existing progress, quest and navigation APIs."""
         from tuhoc.ui.home_ui import HomeDashboard
-        body=self.layout(t('home'))
+        body=self.layout(t('home'), page_entrance=False)
+        canvas=self.active_scroll_canvas
+        window=self._sidebar_slide_window
+        canvas.pack_forget()
+        canvas.place(x=self.winfo_screenwidth()+1, y=0, relwidth=1, relheight=1)
         self._navigation_current = self.home
         self._navigation_page_title = self._admin_page
         self._home_dashboard=HomeDashboard(self,body)
+        if getattr(self, '_handoff_layer', None) is None:
+            self._slide_page_content(canvas, window, viewport=True)
+        else:
+            canvas.place_configure(x=0)
         self._shell.animate_home_entry()
 
     def exam_page(self):

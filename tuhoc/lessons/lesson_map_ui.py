@@ -96,9 +96,17 @@ class LessonMap:
         self.theme=getattr(app,'_lesson_map_theme',None)
         if self.theme not in [x[0] for x in self.themes]: self.theme=self.themes[0][0] if self.themes else None
         self.level=getattr(app,'_lesson_map_level',1)
-        self.body=app.layout('Bản đồ Level' if map_mode else 'Bài học')
+        self.body=app.layout('Bản đồ Level') if map_mode else app.layout('Bài học', page_entrance=False)
         self.body.bind('<Destroy>',self._destroy,add='+')
-        self.build()
+        veil = None
+        if not map_mode and self.themes:
+            veil = tk.Frame(self.body.master, bg=C['background'])
+            veil.place(x=0,y=0,relwidth=1,relheight=1)
+        try:
+            self.build()
+        finally:
+            if veil is not None:
+                veil.destroy()
 
     def _destroy(self,event):
         if event.widget is self.body:
@@ -212,27 +220,108 @@ class LessonMap:
         self.level_grid=tk.Frame(left,bg=C['background']);self.level_grid.pack(fill='both',expand=True)
         foot_lbl=self.label(left,'Công Cha Nghĩa Mẹ. Con mãi khắc ghi.',10,fg=C['background']);foot_lbl.pack(anchor='w',pady=6)
         self._foot_lbl=foot_lbl
-        # Intro choreography (ms): topic text -> +100 chips -> +150 level text ->
-        # +100 level cards slide (50 apart) -> +150 lesson field -> +100 lesson
-        # text -> +100 lesson rows slide (100 apart).
-        bg0=C['background'];FADE=100
-        t=0
-        if title_lbl is not None:
-            self.fade_text(title_lbl,title_fg,title_bg,t,FADE);t+=FADE+100
-            self.fade_text(topic_lbl,C['text'],bg0,t,FADE);t+=FADE+100
-        t=self.animate_topics(topic_chips,t)+150
-        self.fade_text(level_lbl,C['text'],bg0,t,FADE);t+=FADE
-        self.fade_field(self.details,t,FADE);t+=FADE
-        text_start=t;t+=FADE+100
-        cards_end=self.draw_levels(delay=t)
-        rows_end=self.draw_detail(intro=(text_start,t))
-        self.fade_text(foot_lbl,C['muted'],bg0,max(cards_end,rows_end)+100,FADE)
+        if self.map_mode:
+            # Intro choreography (ms): topic text -> +100 chips -> +150 level text ->
+            # +100 level cards slide (50 apart) -> +150 lesson field -> +100 lesson
+            # text -> +100 lesson rows slide (100 apart).
+            bg0=C['background'];FADE=100
+            t=0
+            if title_lbl is not None:
+                self.fade_text(title_lbl,title_fg,title_bg,t,FADE);t+=FADE+100
+                self.fade_text(topic_lbl,C['text'],bg0,t,FADE);t+=FADE+100
+            t=self.animate_topics(topic_chips,t)+150
+            self.fade_text(level_lbl,C['text'],bg0,t,FADE);t+=FADE
+            self.fade_field(self.details,t,FADE);t+=FADE
+            text_start=t;t+=FADE+100
+            cards_end=self.draw_levels(delay=t)
+            rows_end=self.draw_detail(intro=(text_start,t))
+            self.fade_text(foot_lbl,C['muted'],bg0,max(cards_end,rows_end)+100,FADE)
+        else:
+            topic_lbl.configure(fg=C['text'])
+            level_lbl.configure(fg=C['text'])
+            foot_lbl.configure(fg=C['muted'])
+            right.configure(bg=self._field_final[0], highlightbackground=self._field_final[1])
+            self.draw_levels(animate=False)
+            self.draw_detail()
+            if title_lbl is not None:
+                title_lbl.configure(fg=title_fg)
+            self._lesson_entrance(title_lbl, head, strip, columns, topic_chips)
         self.body.bind('<Left>',lambda e:self.move(-1),add='+')
         self.body.bind('<Right>',lambda e:self.move(1),add='+')
         self.body.bind('<Up>',lambda e:self.move(-5),add='+')
         self.body.bind('<Down>',lambda e:self.move(5),add='+')
         self.body.bind('<Return>',lambda e:self.select(self.level),add='+')
         self.body.bind('<Escape>',lambda e:self.app.home(),add='+')
+
+    def _lesson_entrance(self, title, head, strip, columns, chips):
+        if getattr(self.app, 'reduce_motion', False):
+            for chip in chips:
+                bg, fg = chip._target
+                chip.configure(bg=bg, fg=fg)
+            return
+
+        # Fixed slots preserve the final width and height while each group moves.
+        self.body.update_idletasks()
+        def stage(widget):
+            if widget is None:
+                return None
+            slot = tk.Frame(self.body, bg=C['background'], height=widget.winfo_reqheight())
+            options = widget.pack_info()
+            options.pop('in')
+            slot.pack(before=widget, **options)
+            widget.pack_forget()
+            def position(x):
+                widget.place(in_=slot, x=x, y=0, relwidth=1, relheight=1)
+                widget.lift()
+            def finish():
+                widget.place_forget()
+                widget.pack(before=slot, **options)
+                slot.destroy()
+            return position, finish
+
+        title_stage, head_stage, strip_stage, lower_stage = map(stage, (title, head, strip, columns))
+        colors = {}
+        pending = [columns]
+        while pending:
+            widget = pending.pop()
+            pending.extend(widget.winfo_children())
+            opts = widget.keys()
+            colors[widget] = {key: widget.cget(key) for key in
+                              ('background','foreground','disabledforeground','highlightbackground')
+                              if key in opts}
+        self._entrance_finishes = []
+        def reveal(group, start, duration, distance, fade=False):
+            if group is None:
+                return
+            position, finish = group
+            def frame(i):
+                if finish not in self._entrance_finishes:
+                    return
+                fraction = 1 - (1 - i/8)**2
+                if fade:
+                    palette = {}
+                    for widget, options in colors.items():
+                        if not widget.winfo_exists():
+                            continue
+                        for color in options.values():
+                            if color not in palette:
+                                palette[color] = self._blend_color(C['background'], color, .2+.8*fraction)
+                        widget.configure(**{k: palette[v] for k,v in options.items()})
+                if i == 8:
+                    finish()
+                    self._entrance_finishes.remove(finish)
+                else:
+                    position(round(distance*(1-fraction)))
+            self._entrance_finishes.append(finish)
+            for i in range(9):
+                if duration or i == 8:
+                    self.later(start + round(duration*i/8), lambda i=i: frame(i))
+
+        reveal(title_stage, 0, 100, 80)
+        reveal(head_stage, 100, 100, 80)
+        reveal(strip_stage, 200, 0, 0)
+        self.animate_topics(chips, 200, compact=True)
+        reveal(lower_stage, 200, 300, 150, fade=True)
 
     def _scroll_topics(self,event):
         canvas=self._topic_canvas
@@ -282,7 +371,7 @@ class LessonMap:
         for i in range(steps+1):
             self.later(start+int(dur*i/steps),lambda w=widget,f=i/steps:w.configure(bg=self._blend_color(bg,fill,f),highlightbackground=self._blend_color(bg,edge,f)) if w.winfo_exists() else None)
 
-    def animate_topics(self, chips, delay=0):
+    def animate_topics(self, chips, delay=0, compact=False):
         # Each topic fades in only as its single travelling wave reaches it.
         # Animate the original widget, without copies or repeated bounce cycles.
         offsets=(0, -2, -5, -8, -5, -2, 0)
@@ -291,18 +380,24 @@ class LessonMap:
         for index, chip in enumerate(chips):
             target_bg,target_fg=chip._target
             chip.configure(bg=background, fg=background)
+            edge = chip.cget('highlightbackground')
+            if compact:
+                chip.configure(highlightbackground=background)
             for frame, offset in enumerate(offsets):
                 fraction=frame/steps
                 def update(widget=chip, dy=offset, t=fraction,
-                           bg=target_bg, fg=target_fg):
+                           bg=target_bg, fg=target_fg, edge=edge):
                     if not widget.winfo_exists(): return
                     if not widget._hover_active:
                         widget.configure(
                             bg=self._blend_color(background,bg,t),
                             fg=self._blend_color(background,fg,t))
+                    if compact:
+                        widget.configure(highlightbackground=self._blend_color(background,edge,t))
                     # Wave and hover share the same fixed coordinate system.
                     widget.place_configure(y=(6 if widget._hover_active else 12+dy))
-                self.later(delay+min(index,5)*60+frame*38,update)
+                stagger = round(180*index/max(1,len(chips)-1)) if compact else min(index,5)*60
+                self.later(delay+stagger+frame*(20 if compact else 38),update)
         return delay+min(max(0,len(chips)-1),5)*60+steps*38
 
     def _blend_color(self, start, end, fraction):
@@ -438,7 +533,16 @@ class LessonMap:
         self.body.update_idletasks()
         for (slot,_title),(card,*_rest) in zip(self._titles,cards):
             slot.configure(height=card.winfo_reqheight()+9)
-        end=self.animate_levels(cards,generation,delay)
+        if animate:
+            end=self.animate_levels(cards,generation,delay)
+        else:
+            end=0
+            for card, color, n, _ in cards:
+                card.configure(bg=color, highlightbackground=self._edge(n))
+                card.place_configure(x=0)
+                card._ready=True
+                for child in card.winfo_children():
+                    child.configure(bg=color, fg=child._fade_fg)
         # Fit names once, while the cards are still at 0% opacity.
         self.body.update_idletasks()
         self.fit_titles()
@@ -489,7 +593,9 @@ class LessonMap:
             try:self.app.after_cancel(job)
             except (tk.TclError,RuntimeError):pass
         self.jobs.clear()
-        self._tip_hide()
+        for finish in getattr(self, '_entrance_finishes', ()):
+            finish()
+        self._entrance_finishes = []
         bg0=C['background'];FADE=240
         # Hide the old panels before anything can repaint.
         for w in self.details.winfo_children():w.destroy()

@@ -162,6 +162,25 @@ def open_dictation(app, store, article, back, next_article=None):
     actions.pack(anchor='w', pady=10)
     app.action_button(actions, '✓ Kiểm tra đáp án', check).pack(side='left', padx=(0, 6))
     app.button(actions, '← Về danh sách', back).pack(side='left', padx=(0, 6))
+    picture_window = None
+
+    def open_picture_tools():
+        nonlocal picture_window
+        if picture_window is not None and picture_window.winfo_exists():
+            picture_window.lift()
+            return
+        from tuhoc.lessons.pygame_embedded_reader import EmbeddedReader, available
+        if not available():
+            messagebox.showerror('Công cụ hình', 'Cần Pygame và Pillow.', parent=app)
+            return
+        picture_window = tk.Toplevel(body)
+        picture_window.title('Hình ghi chú · Chép chính tả')
+        picture_window.geometry('800x540')
+        reader = EmbeddedReader(picture_window, {'title': 'Hình ghi chú', 'content': ''})
+        app.button(picture_window, 'Thêm hình', reader.add_picture).pack(anchor='w', padx=8, pady=6)
+        reader.pack(fill='both', expand=True)
+
+    app.button(actions, 'Công cụ hình', open_picture_tools).pack(side='left', padx=(0, 6))
     if next_article:
         app.button(actions, 'Bài tiếp theo →', next_article).pack(side='left')
     return body

@@ -22,6 +22,7 @@ Rules that keep it from fighting the exercise itself:
 from __future__ import annotations
 
 import math
+from tuhoc.exercises.pygame_media_support import choose_annotation_picture, load_image
 
 VIEW_TOP, VIEW_BOTTOM, VIEW_RIGHT = 90, 565, 934   # matches the click guard in pygame_exercises
 WIDTH, HEIGHT = 960, 640
@@ -40,6 +41,7 @@ ERASER_RADIUS = 14
 MIN_POINT_GAP = 2.0
 MAX_POINTS = 4000          # per stroke; a runaway drag cannot grow without bound
 MAX_STROKES = 400
+MAX_HISTORY = 80
 
 
 # --------------------------------------------------------------------------
@@ -58,7 +60,7 @@ def _seg_distance(p, a, b):
 def stroke_hit(stroke, point, radius):
     """True when `point` (document coords) touches the stroke within `radius`."""
     pts = stroke['pts']
-    if stroke['tool'] == 'text':
+    if stroke['tool'] in ('text', 'picture'):
         w, h = stroke.get('box') or (len(stroke.get('text', '')) * 11 + 10, 26)
         x, y = pts[0]
         return x - radius <= point[0] <= x + w + radius and y - radius <= point[1] <= y + h + radius
@@ -159,6 +161,7 @@ class AnnotationStore:
             self._undo.clear()
         self.items.append(stroke)
         self._undo.append(('add', stroke))
+        del self._undo[:-MAX_HISTORY]
         self._redo.clear()
 
     def begin_erase(self):
@@ -182,11 +185,13 @@ class AnnotationStore:
         removed = [(i, s) for i, s in enumerate(snapshot) if id(s) not in alive]
         if removed:
             self._undo.append(('del', removed))   # ascending original indices
+            del self._undo[:-MAX_HISTORY]
             self._redo.clear()
 
     def clear(self):
         if self.items:
             self._undo.append(('clear', list(self.items)))
+            del self._undo[:-MAX_HISTORY]
             self._redo.clear()
             self.items.clear()
 
@@ -227,12 +232,13 @@ class AnnotationStore:
 # --------------------------------------------------------------------------
 # Bottom-to-top order of the vertical dock (index 0 sits at the bottom-left).
 BUTTONS = ('toggle', 'pen', 'highlight', 'rect', 'text', 'strike', 'eraser',
-           'undo', 'redo', 'clear', 'color', 'scratch')
+           'undo', 'redo', 'clear', 'color', 'scratch', 'picture')
 TOOL_BUTTONS = ('pen', 'highlight', 'rect', 'text', 'strike', 'eraser')
 TIPS = {'toggle': 'Công cụ', 'pen': 'Bút (Alt+P)', 'highlight': 'Highlight (Alt+H)',
         'rect': 'Khung (Alt+R)', 'text': 'Ghi chú (Alt+T)', 'strike': 'Gạch đáp án (Alt+X)',
         'eraser': 'Tẩy (Alt+E)', 'undo': 'Hoàn tác (Ctrl+Z)', 'redo': 'Làm lại (Ctrl+Y)',
-        'clear': 'Xóa hết ghi chú', 'color': 'Màu', 'scratch': 'Giấy nháp (Alt+N)'}
+        'clear': 'Xóa hết ghi chú', 'color': 'Màu', 'scratch': 'Giấy nháp (Alt+N)',
+        'picture': 'Thêm hình'}
 ALT_KEYS = {'p': 'pen', 'h': 'highlight', 'r': 'rect', 't': 'text', 'x': 'strike', 'e': 'eraser'}
 PANEL, PANEL_EDGE = (33, 52, 79), (60, 84, 118)
 ACTIVE, HOVER, INK, DIM = (30, 146, 110), (58, 84, 120), (255, 255, 255), (120, 136, 160)
@@ -328,6 +334,7 @@ class ExerciseTools:
         self._drawing = None
         self._erasing = False
         self._editing = None
+        self._pending_picture = None
         self._pressed = None
         self._s_drawing = None
         self._s_erasing = False
@@ -395,6 +402,7 @@ class ExerciseTools:
 
     def _set_tool(self, name):
         self._finish_stroke()
+        self._pending_picture = None
         self.tool = 'select' if self.tool == name else name
         self.color_open = False
 
@@ -435,7 +443,15 @@ class ExerciseTools:
             self.store.redo()
         elif name == 'clear':
             self._finish_stroke()
+            self._pending_picture = None
             self.store.clear()
+            self._aa.clear()
+            self._chunks.clear()
+        elif name == 'picture':
+            self._set_tool('select')
+            self._pending_picture = load_image(self.pg, choose_annotation_picture(), (280, 200))
+            if self._pending_picture is not None:
+                self.tool = 'picture'
         elif name == 'color':
             self.color_open = not self.color_open
         elif name == 'scratch':
@@ -525,6 +541,11 @@ class ExerciseTools:
     def handle_event(self, ev, scroll):
         """Return True when the event was consumed (the caller must `continue`)."""
         pg = self.pg
+        if ev.type == pg.DROPFILE:
+            self._finish_stroke()
+            self._pending_picture = load_image(pg, ev.file, (280, 200))
+            self.tool = 'picture' if self._pending_picture is not None else 'select'
+            return True
         if self.screen_space:
             scroll = 0
         if self.scratch_open and self._scratch_event(ev):
@@ -606,7 +627,13 @@ class ExerciseTools:
         if self.tool == 'select' or not self._in_viewport(pos):
             return False
         doc = (pos[0], pos[1] + scroll)
-        if self.tool == 'eraser':
+        if self.tool == 'picture':
+            picture, self._pending_picture = self._pending_picture, None
+            self.tool = 'select'
+            if picture is not None:
+                self.store.add({'tool': 'picture', 'pts': [doc], 'box': picture.get_size(),
+                                'surface': picture})
+        elif self.tool == 'eraser':
             self._erasing = True
             self.store.begin_erase()
             self.store.erase_at(doc)
@@ -809,6 +836,10 @@ class ExerciseTools:
         surface.set_clip(pg.Rect(0, VIEW_TOP, VIEW_RIGHT, VIEW_BOTTOM - VIEW_TOP))
         # Highlighter first so ink and notes are never hidden beneath it.
         for stroke in sorted(strokes, key=lambda s: s['tool'] != 'highlight'):
+            if stroke['tool'] == 'picture':
+                x, y = stroke['pts'][0]
+                surface.blit(stroke['surface'], (x, y-scroll))
+                continue
             live = stroke is self._drawing
             if live and stroke['tool'] == 'pen' and len(stroke['pts']) > LIVE_CHUNK:
                 parts = self._live_parts(stroke)
@@ -965,6 +996,9 @@ class ExerciseTools:
         elif name == 'text':
             d.line(s, c, (cx - 8, cy - 8), (cx + 8, cy - 8), 3)
             d.line(s, c, (cx, cy - 8), (cx, cy + 9), 3)
+        elif name == 'picture':
+            d.rect(s, c, (cx-10, cy-8, 20, 16), 2, 2)
+            d.lines(s, c, False, [(cx-8,cy+5),(cx-3,cy-1),(cx+1,cy+3),(cx+6,cy-3),(cx+9,cy+4)], 2)
         elif name == 'strike':
             faint = DIM if c == DIM else (150, 160, 180)
             d.line(s, faint, (cx - 9, cy - 6), (cx + 9, cy - 6), 2)

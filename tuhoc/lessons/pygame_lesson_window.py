@@ -22,7 +22,7 @@ def _run(title, lesson, blocks, data_dir, settings):
     import pygame
     import math
     from pathlib import Path
-    from tuhoc.exercises.pygame_media_support import GifAnimation, resolve_media, load_image
+    from tuhoc.exercises.pygame_media_support import GifAnimation, choose_annotation_picture, resolve_media, load_image
     from tuhoc.exercises.pygame_window_utils import vietnamese_font
     import re
     from tuhoc.lessons import lesson_canvas_math as cmath
@@ -179,7 +179,7 @@ def _run(title, lesson, blocks, data_dir, settings):
             draw_selectable(line, font, color, rect.centerx - surf.get_width() // 2, top + j * line_h, src)
         return len(lines) * line_h
     toolbar = [('select','Chon'), ('highlight','Highlight'), ('pen','But'),
-               ('eraser','Tay'), ('clear',''), ('text','Ghi chu'), ('rect','Khung'),
+               ('eraser','Tay'), ('clear',''), ('text','Ghi chu'), ('picture','Thêm hình'), ('rect','Khung'),
                ('undo','Undo'), ('redo','Redo'), ('zoomout','-'),
                ('zoomin','+'), ('dark','Sang/Toi'), ('color','Mau'), ('exit','Dong / ESC')]
     # Keyboard shortcuts (plain keys, no Ctrl/Alt); Ctrl+Z / Ctrl+Y / Ctrl+C stay as before.
@@ -327,9 +327,14 @@ def _run(title, lesson, blocks, data_dir, settings):
         selecting = selection_committed = False
         selection_menu.clear()
 
+    pending_picture = None
+
     def clear_all():
         """The X tool: remove every pen/highlighter/box/note mark and text highlight."""
         nonlocal drawing, selection_start, selection_end, selection_committed, selecting
+        nonlocal pending_picture, selected_note, note_drag
+        pending_picture = selected_note = note_drag = None
+        note_hits.clear()
         annotations.clear()
         redo.clear()
         text_highlights.clear()
@@ -369,6 +374,8 @@ def _run(title, lesson, blocks, data_dir, settings):
 
     def annotation_near(annotation, p):
         pts = annotation_doc_points(annotation)
+        if pts and annotation['tool'] == 'picture':
+            return annotation['surface'].get_rect(topleft=pts[0]).collidepoint(p)
         return bool(pts) and cmath.near_any(pts, p, 19)
 
     def do_nav(action):
@@ -559,6 +566,10 @@ def _run(title, lesson, blocks, data_dir, settings):
                     palette_buttons.append((color, pygame.Rect(palette_x + i * 39, 10, 31, 31)))
         for ev in pygame.event.get():
             if ev.type == pygame.QUIT: closing_started = closing_started or pygame.time.get_ticks()
+            elif ev.type == pygame.DROPFILE:
+                pending_picture = load_image(pygame, ev.file, (340, 260))
+                if pending_picture is not None:
+                    tool = 'picture'
             elif ev.type == pygame.KEYDOWN:
                 if ev.key in (pygame.K_ESCAPE, pygame.K_F11): closing_started = closing_started or pygame.time.get_ticks()
                 elif drawing and drawing['tool'] == 'text':
@@ -645,6 +656,10 @@ def _run(title, lesson, blocks, data_dir, settings):
                     elif hit == 'undo' and annotations: redo.append(annotations.pop())
                     elif hit == 'redo' and redo: annotations.append(redo.pop())
                     elif hit == 'clear': clear_all()
+                    elif hit == 'picture':
+                        pending_picture = load_image(pygame, choose_annotation_picture(), (340, 260))
+                        if pending_picture is not None:
+                            tool = 'picture'
                     else:
                         if tool != hit: selected_tool_at = pygame.time.get_ticks()
                         tool = hit
@@ -670,10 +685,23 @@ def _run(title, lesson, blocks, data_dir, settings):
                         selecting = selection_start is not None
                         continue
                     p = (pos[0],pos[1]+int(scroll))
-                    if tool == 'eraser':
+                    if tool == 'picture':
+                        if pending_picture is not None:
+                            annotation = new_annotation('picture', p, None)
+                            annotation['surface'] = pending_picture
+                            annotations.append(annotation)
+                            pictures = [item for item in annotations if item['tool'] == 'picture']
+                            if len(pictures) > 32:
+                                annotations.remove(pictures[0])
+                            redo.clear()
+                        pending_picture = None
+                        tool = 'select'
+                    elif tool == 'eraser':
                         for i in range(len(annotations)-1,-1,-1):
                             if annotation_near(annotations[i], p):
-                                redo.append(annotations.pop(i));break
+                                redo.append(annotations.pop(i))
+                                del redo[:-80]
+                                break
                     elif tool in ('pen','highlight','rect'):
                         drawing=new_annotation(tool,p,rect_color if tool=='rect' else pen_color);redo.clear()
                     elif tool == 'text':
@@ -847,6 +875,8 @@ def _run(title, lesson, blocks, data_dir, settings):
                         grip = pygame.Rect(0,0,0,0)
                     clip = screen.get_clip()
                     note_hits.append((a, bounds.clip(clip), grip.clip(clip)))
+            elif a['tool']=='picture':
+                screen.blit(a['surface'], pts[0])
         screen.set_clip(None)
         selection_menu.clear()
         if tool == 'select' and not selecting and selection_committed and selection_start != selection_end and selected_text():

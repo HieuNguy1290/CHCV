@@ -3,6 +3,36 @@ from pathlib import Path
 from bisect import bisect_right
 
 
+def choose_annotation_picture():
+    """Run the native file dialog outside the SDL and application Tk threads."""
+    import json
+    import subprocess
+    import sys
+
+    if getattr(sys, 'frozen', False):
+        return ''
+    script = """
+import json
+import tkinter as tk
+from tkinter import filedialog
+with_root = tk.Tk()
+with_root.withdraw()
+with_root.attributes('-topmost', True)
+try:
+    path = filedialog.askopenfilename(parent=with_root, title='Chọn hình',
+        filetypes=[('Hình ảnh', '*.png *.jpg *.jpeg *.gif *.webp *.bmp')])
+    print(json.dumps(path))
+finally:
+    with_root.destroy()
+"""
+    try:
+        result = subprocess.run([sys.executable, '-c', script], capture_output=True,
+                                check=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        return json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return ''
+
+
 class GifAnimation:
     def __init__(self, pygame, path, max_size):
         from PIL import Image, ImageSequence

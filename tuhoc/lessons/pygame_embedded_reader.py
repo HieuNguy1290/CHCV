@@ -180,7 +180,6 @@ class EmbeddedReader(tk.Frame):
                 self.canvas.bind(key, lambda event, n=units, s=step: self.canvas.yview_scroll(n, s))
             self.apply_reading_palette(reading_palette)
         self._initial_render_job=self.after(50,self.render)
-        self._picture_job=self.after(45,self._animate_pictures)
         if not external_dock:self._dock_lift_job=self.after(70,self._dock.lift)
 
     def add_picture(self):
@@ -191,10 +190,14 @@ class EmbeddedReader(tk.Frame):
         try:
             frames=[];durations=[]
             with Image.open(path) as image:
+                size = image.copy()
+                size.thumbnail((680, 520))
+                frame_size = size.size
+                limit = min(120, max(1, (4*1024*1024)//(frame_size[0]*frame_size[1]*4)))
                 for frame in ImageSequence.Iterator(image):
-                    frames.append(frame.convert('RGBA').copy())
+                    frames.append(frame.convert('RGBA').resize(frame_size, Image.Resampling.BILINEAR))
                     durations.append(max(30,int(frame.info.get('duration',image.info.get('duration',100)) or 100)))
-                    if len(frames)>=300:break
+                    if len(frames)>=limit:break
             if not frames:return
             width,height=frames[0].size
             factor=min(1.0,340/max(1,width),260/max(1,height))
@@ -206,7 +209,11 @@ class EmbeddedReader(tk.Frame):
             messagebox.showerror('Add Picture',f'Không thể mở ảnh: {exc}',parent=self)
 
     def _clear_pictures(self):
+        if self._picture_job is not None:
+            self.after_cancel(self._picture_job)
+            self._picture_job=None
         self._pending_picture=None
+        self._picture_drag=None
         for pic in self._pictures:
             self._destroy_picture_widgets(pic)
         self._pictures.clear();self._picture_selected=None
@@ -319,11 +326,15 @@ class EmbeddedReader(tk.Frame):
         canvas.tag_raise('overlay_picture_handle')
         for action,pic,old in self._picture_history+self._picture_future:
             if pic not in self._pictures and pic.get('item') is not None:self._destroy_picture_widgets(pic)
+        del self._picture_history[:-16]
+        if self._picture_job is None and any(len(pic['frames'])>1 for pic in self._pictures):
+            self._picture_last_tick = None
+            self._picture_job = self.after(45,self._animate_pictures)
 
     def _animate_pictures(self):
         import time
         now=time.monotonic()*1000
-        previous=getattr(self,'_picture_last_tick',now)
+        previous=self._picture_last_tick or now
         elapsed=min(200,max(0,now-previous));self._picture_last_tick=now
         for pic in self._pictures:
             if len(pic['frames'])<2:continue
@@ -337,7 +348,9 @@ class EmbeddedReader(tk.Frame):
                 resized=pic['frames'][pic['frame']].resize((pic['w'],pic['h']),self.Image.Resampling.BILINEAR)
                 pic['photo']=self.ImageTk.PhotoImage(resized,master=self.canvas)
                 if pic.get('item') is not None:self.canvas.itemconfigure(pic['item'],image=pic['photo'])
-        if self.winfo_exists():self._picture_job=self.after(45,self._animate_pictures)
+        self._picture_job = None
+        if self.winfo_exists() and any(len(pic['frames'])>1 for pic in self._pictures):
+            self._picture_job=self.after(45,self._animate_pictures)
 
     def _toggle_dock(self):
         self._dock_open=not self._dock_open
@@ -792,6 +805,10 @@ class EmbeddedReader(tk.Frame):
 
     def _draw_box_controls(self):
         self.canvas.delete('box_controls')
+        previous = getattr(self, '_box_toolbar', None)
+        if previous is not None:
+            previous.destroy()
+            self._box_toolbar = None
         i=self._selected_box
         if i is None or i>=len(self._annotations):return
         a=self._annotations[i]
@@ -804,6 +821,7 @@ class EmbeddedReader(tk.Frame):
         x1,y1,x2,y2=bounds
         self.canvas.create_rectangle(x2-5,y2-5,x2+5,y2+5,fill='#2686DB',outline='white',tags='box_controls')
         bar=tk.Frame(self.canvas,bg='white',highlightbackground='#9FC7E8',highlightthickness=1)
+        self._box_toolbar = bar
         for name,cmd in [('✎ Sửa',self.edit_selected_box),('✕ Xóa',self.delete_selected_box)]:
             tk.Button(bar,text=name,command=cmd,bd=0,bg='#EDF5FF',fg='#185587',cursor='hand2').pack(side='left',padx=3,pady=3)
         self.canvas.create_window(x1,max(0,y1-35),window=bar,anchor='nw',tags='box_controls')
@@ -1021,6 +1039,9 @@ class EmbeddedReader(tk.Frame):
             pic=self._pending_picture;self._pending_picture=None
             pic['x'],pic['y']=self.canvas.canvasx(event.x),self.canvas.canvasy(event.y)
             self._pictures.append(pic);self._picture_history.append(('add',pic,None));self._picture_future.clear()
+            if len(self._pictures)>16:
+                self._destroy_picture_widgets(self._pictures.pop(0))
+                self._picture_history.clear()
             self._picture_selected=pic;self._refresh_pictures();self.set_mode('read');self._picture_selected=pic;self._refresh_pictures();return
         if self._picture_selected is not None:
             self._picture_selected=None;self._refresh_pictures()

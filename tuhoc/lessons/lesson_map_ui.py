@@ -177,6 +177,8 @@ class LessonMap:
             def topic_hover(active, widget=chip, tcode=code):
                 try:
                     if not widget.winfo_exists(): return
+                    if getattr(self, '_topics_waving', False):
+                        return
                     # Selection is read live so changing topic never rebuilds the strip.
                     is_selected=(tcode==self.theme)
                     normal_bg=C['primary'] if is_selected else C['tint']
@@ -289,6 +291,7 @@ class LessonMap:
             colors[widget] = {key: widget.cget(key) for key in
                               ('background','foreground','disabledforeground','highlightbackground')
                               if key in opts}
+        self._entrance_colors = colors
         self._entrance_finishes = []
         def reveal(group, start, duration, distance, fade=False):
             if group is None:
@@ -320,7 +323,9 @@ class LessonMap:
         reveal(title_stage, 0, 100, 80)
         reveal(head_stage, 100, 100, 80)
         reveal(strip_stage, 200, 0, 0)
+        self._topics_waving = True
         self.animate_topics(chips, 200, compact=True)
+        self.later(500, lambda: setattr(self, '_topics_waving', False))
         reveal(lower_stage, 200, 300, 150, fade=True)
 
     def _scroll_topics(self,event):
@@ -586,7 +591,27 @@ class LessonMap:
             selected=chip._code==code
             chip.configure(bg=C['primary'] if selected else C['tint'],fg='white' if selected else C['text'])
             if chip._hover_active:chip._hover_fn(True)
-        self._play_level_flow()
+        if self.map_mode:
+            self._play_level_flow()
+            return
+        # A topic change replaces the entrance with the selected topic immediately.
+        for job in self.jobs:
+            try:self.app.after_cancel(job)
+            except (tk.TclError,RuntimeError):pass
+        self.jobs.clear()
+        self._topics_waving = False
+        for finish in getattr(self, '_entrance_finishes', ()):
+            finish()
+        self._entrance_finishes = []
+        for widget, options in getattr(self, '_entrance_colors', {}).items():
+            if widget.winfo_exists():
+                widget.configure(**options)
+        self._entrance_colors = {}
+        self._level_lbl.configure(fg=C['text'])
+        self._foot_lbl.configure(fg=C['muted'])
+        self.details.configure(bg=self._field_final[0], highlightbackground=self._field_final[1])
+        self.draw_levels(animate=False)
+        self.draw_detail()
 
     def _play_level_flow(self):
         for job in self.jobs:

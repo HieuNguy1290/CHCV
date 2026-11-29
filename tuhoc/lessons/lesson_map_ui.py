@@ -747,12 +747,19 @@ class LessonMap:
             canvas.yview_scroll(direction * max(1, abs(delta) // 120), 'units')
             return 'break'
 
-        pending = [self.details]
+        for sequence, binding in getattr(self, '_detail_wheel_bindings', ()):
+            self.details.unbind(sequence, binding)
+        sequences = ('<MouseWheel>', '<Button-4>', '<Button-5>')
+        self._detail_wheel_bindings = [
+            (sequence, self.details.bind(sequence, scroll_lessons, add='+'))
+            for sequence in sequences
+        ]
+        pending = self.details.winfo_children()
         while pending:
             widget = pending.pop()
             pending.extend(widget.winfo_children())
-            for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
-                widget.bind(sequence, scroll_lessons)
+            for sequence in sequences:
+                widget.bind(sequence, scroll_lessons, add='+')
         self.body.update_idletasks()
         for row,slot in items:
             slot.configure(width=row.winfo_reqwidth()+4,height=row.winfo_reqheight())

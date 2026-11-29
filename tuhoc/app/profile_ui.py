@@ -12,11 +12,19 @@ class ProfilePage:
         self.app=app; self.jobs=MotionJobs(app, bool(getattr(app,'reduce_motion',False)))
         self.root=tk.Frame(parent or app,bg=C['background']); self.root.pack(fill='both',expand=True)
         self.popup=None; self.cards=[]
+        self._scroll_job = None
         self.root.bind('<Destroy>',self._destroy,add='+')
         self.draw()
 
     def _destroy(self,e):
-        if e.widget is self.root:self.jobs.cancel_all()
+        if e.widget is self.root:
+            self.jobs.cancel_all()
+            self._cancel_scroll_restore()
+
+    def _cancel_scroll_restore(self):
+        if self._scroll_job is not None:
+            self.root.after_cancel(self._scroll_job)
+            self._scroll_job = None
 
     def later(self,fn,ms=16):
         return self.jobs.schedule(lambda:fn() if self.root.winfo_exists() else None,ms)
@@ -50,6 +58,7 @@ class ProfilePage:
         return b
 
     def draw(self):
+        self._cancel_scroll_restore()
         for w in self.root.winfo_children():w.destroy()
         self.cards=[]
         head=tk.Frame(self.root,bg=C['background']);head.pack(pady=(65,24))
@@ -80,7 +89,10 @@ class ProfilePage:
             scroll=ttk.Scrollbar(holder,orient='horizontal',command=canvas.xview);scroll.pack(fill='x',padx=32)
             canvas.configure(xscrollcommand=scroll.set)
         offset=getattr(self.app,'_profile_scroll',0)
-        self.root.after_idle(lambda:canvas.xview_moveto(offset))
+        def restore_scroll():
+            self._scroll_job = None
+            canvas.xview_moveto(offset)
+        self._scroll_job = self.root.after_idle(restore_scroll)
         self.root.bind('<Delete>',lambda e:self.delete_focused(),add='+')
         self.root.bind('<Escape>',lambda e:self.close_popup(),add='+')
 
@@ -212,7 +224,7 @@ class ProfilePage:
         if s:self.confirm_delete(s)
 
     def enter(self,s):
-        if self.popup:return
+        if self.popup or self.app._page_slide.active:return
         navigator=getattr(self.app,'_stage_navigator',None)
         if navigator is not None and navigator.transitioning:return
         self.jobs.cancel_all()

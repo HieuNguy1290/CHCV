@@ -63,6 +63,58 @@ def reveal(widget, root, duration=DURATION['normal']):
 def smoothstep(t):
     t=max(0.,min(1.,t));return t*t*(3-2*t)
 
+
+class PageSlide:
+    """Slide an incoming full-window Tk frame into place."""
+
+    def __init__(self, root):
+        self.root = root
+        self.jobs = MotionJobs(root)
+        self.widget = None
+        self.on_complete = None
+
+    @property
+    def active(self):
+        return self.widget is not None
+
+    def start(self, widget, direction, on_complete=None):
+        self.finish()
+        if widget.winfo_manager() == 'pack':
+            widget.pack_forget()
+        reduced = (getattr(self.root, 'reduce_motion', False) or
+                   getattr(self.root, 'reduced_motion', False))
+        offset = 0 if reduced else 200 * direction
+        widget.place(x=offset, y=0, relwidth=1, relheight=1)
+        widget.lift()
+        self.widget = widget
+        self.on_complete = on_complete
+        if not offset:
+            self.finish()
+            return
+
+        import time
+        started = time.monotonic()
+
+        def tick():
+            progress = min(1., (time.monotonic() - started) / .5)
+            if progress >= 1 or not widget.winfo_exists():
+                self.finish()
+                return
+            widget.place_configure(x=round(offset * (1 - smoothstep(progress))))
+            self.jobs.schedule(tick)
+
+        self.jobs.schedule(tick)
+
+    def finish(self):
+        self.jobs.cancel_all()
+        widget, callback = self.widget, self.on_complete
+        self.widget = self.on_complete = None
+        if widget is not None and widget.winfo_exists():
+            widget.place_configure(x=0)
+        if callback is not None:
+            callback()
+
+
 def interpolate_color(widget,a,b,t):
     a=widget.winfo_rgb(a);b=widget.winfo_rgb(b)
     return '#%02x%02x%02x'%tuple(round((x+(y-x)*smoothstep(t))/257) for x,y in zip(a,b))

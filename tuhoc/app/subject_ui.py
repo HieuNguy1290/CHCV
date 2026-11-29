@@ -10,37 +10,34 @@ from tuhoc.ui.ui_motion import MotionJobs, smoothstep
 LABELS={'tieng_anh':('Tiếng Anh','English','TA','#DCEEE5'), 'tieng_viet':('Tiếng Việt','Vietnamese','TV','#FFF0C5')}
 
 class SubjectPage:
-    def __init__(self, app, parent=None, *, slide_from_profile=False):
+    def __init__(self, app, parent=None):
         self.app=app
         self.jobs=MotionJobs(app,bool(getattr(app,'reduce_motion',False) or getattr(app,'reduced_motion',False)))
+        self.hover_jobs = MotionJobs(app)
         self.root=tk.Frame(parent or app,bg=C['background'])
-        slide = slide_from_profile and not self.jobs.reduced
-        self._sliding = slide
-        if slide:
-            self.root.place(x=200, y=0, relwidth=1, relheight=1)
-        else:
-            self.root.pack(fill='both',expand=True)
+        self.root.pack(fill='both',expand=True)
         self.root.bind('<Destroy>',self.destroy,add='+')
         self.cards=[];self.index=0;self.leaving=False
         self._hovered_cards=set()
         self.build()
         self.root.bind('<Left>',lambda e:self.select(-1),add='+')
         self.root.bind('<Right>',lambda e:self.select(1),add='+')
+        self.root.bind('<Alt-Left>',lambda e:self.back(),add='+')
         self.root.bind('<Return>',lambda e:self.open_selected(),add='+')
         self.root.bind('<Escape>',lambda e:self.back(),add='+')
         self.root.focus_set()
-        if slide:
-            self.animate(500, lambda progress: self.root.place_configure(
-                x=round(200 * (1 - progress))), done=self._finish_slide)
 
-    def _finish_slide(self):
-        self._sliding = False
+    def finish_slide(self):
+        if not self.root.winfo_exists():
+            return
+        self.root.focus_set()
         for index in range(len(self.cards)):
             self._sync_card_hover(index)
 
     def destroy(self,event):
         if event.widget is self.root:
             self.jobs.cancel_all()
+            self.hover_jobs.cancel_all()
             if getattr(self.app,'active_scroll_canvas',None) is self.canvas:
                 self.app.active_scroll_canvas=None
 
@@ -153,11 +150,11 @@ class SubjectPage:
         card.place_configure(x=8, y=0)
 
     def _queue_card_hover_check(self,index):
-        if not self._sliding and self.root.winfo_exists():
-            self.root.after(15,lambda j=index:self._sync_card_hover(j))
+        if not self.app._page_slide.active and self.root.winfo_exists():
+            self.hover_jobs.schedule(lambda: self._sync_card_hover(index), 15)
 
     def _sync_card_hover(self,index):
-        if self._sliding or self.leaving or not self.root.winfo_exists():return
+        if self.app._page_slide.active or self.leaving or not self.root.winfo_exists():return
         card=self.cards[index][0]
         if not card.winfo_exists():return
         x,y=card.winfo_pointerxy()
@@ -188,7 +185,7 @@ class SubjectPage:
         return 'break'
 
     def open(self,code):
-        if self.leaving:return
+        if self.leaving or self.app._page_slide.active:return
         navigator=getattr(self.app,'_stage_navigator',None)
         if navigator is not None and navigator.transitioning:return
         self.leaving=True
@@ -201,7 +198,7 @@ class SubjectPage:
         finish()
 
     def back(self):
-        if self.leaving:return 'break'
+        if self.leaving or self.app._page_slide.active:return 'break'
         navigator=getattr(self.app,'_stage_navigator',None)
         if navigator is not None and navigator.transitioning:return 'break'
         self.jobs.cancel_all();self.app.show_profiles()

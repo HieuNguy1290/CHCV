@@ -48,7 +48,7 @@ class HomeDashboard:
         normal=TOKEN_COLORS['primary'] if primary else TOKEN_COLORS['surface']
         hover=TOKEN_COLORS['primary_hover'] if primary else TOKEN_COLORS['tint']
         def paint(color):
-            if not self.app._nav_container._home_slide and getattr(button,'_ready',True) and str(button.cget('state')) != 'disabled':button.configure(bg=color)
+            if not self.app._page_slide.active and getattr(button,'_ready',True) and str(button.cget('state')) != 'disabled':button.configure(bg=color)
         button.bind('<Enter>',lambda e:paint(hover),add='+')
         button.bind('<Leave>',lambda e:paint(normal),add='+')
         button.bind('<FocusIn>',lambda e:paint(hover),add='+')
@@ -250,7 +250,7 @@ class HomeDashboard:
         app._home_anchor = None
         for section, button, action, title in anchors:
             def open_page(section=section,action=action,title=title):
-                if app._navigation_busy:return
+                if app._navigation_busy or app._page_slide.active:return
                 app._home_anchor = (action.__name__,title,app.active_scroll_canvas.yview()[0])
                 app.morph.begin(section,'home-forward',title)
                 app._navigate_to(action)
@@ -280,22 +280,7 @@ class HomeDashboard:
             if isinstance(hovered, tk.Button) and str(hovered).startswith(str(container) + '.'):
                 hovered.event_generate('<Enter>')
 
-        if container._home_slide:
-            started = None
-            def frame():
-                nonlocal started
-                if started is None:
-                    started = time.monotonic()
-                progress = min(1, (time.monotonic() - started) / .5)
-                app._shell.frame.place_configure(x=round(200 * (1 - smoothstep(progress))))
-                if progress < 1:
-                    self.schedule(16, frame)
-                else:
-                    container._home_slide = False
-                    self.schedule(1, enable_hover)
-            self.schedule(0, frame)
-        else:
-            enable_hover()
+        enable_hover()
 
     # ---------- entrance choreography ----------
     def _blend(self,a,b,f):

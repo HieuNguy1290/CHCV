@@ -393,24 +393,21 @@ class GameAppMixin:
                 self._subject_loading = False
                 return
             try:
-                self._home_arriving_from_loading = True
                 if getattr(self,'morph',None):
                     self.morph.pending = None
-                # Paint the destination background over the entire client area
-                # before removing the image, including the future sidebar.
-                cover = tk.Frame(self, bg=self.cget('bg'))
-                cover.place(x=0, y=0, relwidth=1, relheight=1)
-                cover.lift()
-                self._handoff_layer = cover
+                # Keep the finished loading frame visible under the arriving shell.
+                self._handoff_layer = screen
                 try:
-                    cover.update_idletasks()
-                    screen.destroy()
                     self.home()
-                    self.update_idletasks()
                 finally:
                     self._handoff_layer = None
-                    cover.destroy()
-                self._subject_loading = False
+
+                def finish():
+                    self._subject_loading = False
+                    if screen.winfo_exists():
+                        screen.destroy()
+
+                self._page_slide.start(self._shell.frame, 1, finish)
             except Exception as exc:
                 fail(exc)
 

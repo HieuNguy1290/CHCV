@@ -50,7 +50,7 @@ from tuhoc.library.ui_mixin import LibraryMixin
 from tuhoc.lessons.level_flow import LevelFlowMixin
 from tuhoc.ui.wheel_scroll import install_wheel_scroll
 from tuhoc.ui.drag_scroll import bind_menu_pan, install_drag_scroll
-from tuhoc.ui.ui_motion import animate_position, add_hover, ease_out_cubic
+from tuhoc.ui.ui_motion import PageSlide, animate_position, add_hover, ease_out_cubic
 from tuhoc.ui.anchor_morph import AnchorMorph
 from tuhoc.ui.panel_animations import animate_magnetic_cascade, animate_reverse_cascade_left
 from tuhoc.ui.icon_animations import micro_rotation
@@ -644,6 +644,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self.option_add('*Font', font_at(11))
         self._shell = None
         self.morph = AnchorMorph(self)
+        self._page_slide = PageSlide(self)
         self._navigation_history = []
         self._navigation_current = None
         self._navigation_busy = False
@@ -728,6 +729,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if getattr(self, '_phase5_shutting_down', False):
             return
         self._phase5_shutting_down = True
+        self._page_slide.finish()
         # Shared-element transitions own an after() callback and an overlay;
         # cancel them before any page/widget teardown starts.
         morph = getattr(self, 'morph', None)
@@ -811,7 +813,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
 
     def _navigate_to(self, callback, *, replace=False):
         """Navigate with bounded history; avoid repeated clicks and duplicate entries."""
-        if getattr(self, '_phase5_shutting_down', False) or self._navigation_busy:
+        if (getattr(self, '_phase5_shutting_down', False) or self._navigation_busy
+                or self._page_slide.active):
             return
         current = self._navigation_current
         target = getattr(callback, '__func__', callback)
@@ -867,12 +870,21 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
     def _navigation_back_key(self, event=None):
         if event is not None and not allow_shell(self,event.widget):
             return
-        if self._navigation_history and not self._navigation_busy:
+        if (self._navigation_history or self._navigation_current == self.choose_language
+                or (self._navigation_current == self.home and self._admin_page == t('home'))):
             self.navigation_back()
             return 'break'
 
     def navigation_back(self):
-        if not self._navigation_history or self._navigation_busy:
+        if (self._navigation_busy or self._page_slide.active
+                or getattr(self, '_subject_loading', False)):
+            return
+        if self._navigation_current == self.choose_language:
+            self._subject_page.back()
+            return
+        if not self._navigation_history:
+            if self._navigation_current == self.home and self._admin_page == t('home'):
+                self.choose_language()
             return
         self._navigation_busy = True
         target = self._navigation_history.pop()
@@ -1115,6 +1127,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self._page_transition_job = self.after(16, tick)
 
     def clear(self):
+        self._page_slide.finish()
         stage = getattr(self, '_stage', None)
         navigator = getattr(self, '_stage_navigator', None)
         if navigator is not None:
@@ -1554,13 +1567,6 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self._shell.active(str(title))
         background=TOKEN_COLORS['background']
         container=tk.Frame(self._shell.content,bg=background)
-        container._home_slide = bool(title == t('home') and
-                                     getattr(self, '_home_arriving_from_loading', False)
-                                     and not self.reduce_motion)
-        if title == t('home'):
-            self._home_arriving_from_loading = False
-        if container._home_slide:
-            self._shell.frame.place_configure(x=200)
         container.pack(fill='both',expand=True)
         self._nav_container=container
         self._setup_teaching_tools(title)
@@ -2466,6 +2472,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         return
 
     def show_profiles(self):
+        from_subject = self._navigation_current == self.choose_language
         navigator = getattr(self, '_stage_navigator', None)
         if navigator is not None:
             if navigator.transitioning:
@@ -2482,6 +2489,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 return self._profile_page
             navigator.motion.reduced=bool(self.reduce_motion)
             navigator.go(lambda stage,motion:PageScene(stage,motion,create))
+            self._navigation_history.clear()
+            self._navigation_current = None
             return
         self._v8_active_reader=None
         self.student=None
@@ -2489,9 +2498,16 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if self._shell is not None:
             self._shell.pack_forget()
         self._profile_page=ProfilePage(self)
+        self._navigation_history.clear()
+        self._navigation_current = None
+        if from_subject:
+            self._page_slide.start(self._profile_page.root, -1)
+            self._profile_page.root.focus_set()
 
     def choose_language(self):
         """Subject selection without the study sidebar; loading remains in switch_language."""
+        if self._page_slide.active or getattr(self, '_subject_loading', False):
+            return
         from tuhoc.app.subject_ui import SubjectPage
         from tuhoc.app.subject_loading_screen import preload_async
         preload_async((self.winfo_width(),self.winfo_height()))
@@ -2509,6 +2525,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 return self._subject_page
             navigator.motion.reduced=bool(self.reduce_motion)
             navigator.go(lambda stage,motion:PageScene(stage,motion,create))
+            self._navigation_history.clear()
+            self._navigation_current = self.choose_language
             return
         profile = getattr(self, '_profile_page', None)
         from_profile = profile is not None and profile.root.winfo_exists()
@@ -2525,16 +2543,22 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 self._subject_page = page
                 self.active_scroll_canvas = page.canvas
                 page.root.focus_set()
+                self._page_slide.start(host, -1, page.finish_slide)
             except Exception:
                 host.destroy()
                 raise
             finally:
                 self._handoff_layer = None
-            return
-        self.clear()
-        if self._shell is not None:
-            self._shell.pack_forget()
-        self._subject_page=SubjectPage(self, slide_from_profile=from_profile)
+        else:
+            self.clear()
+            if self._shell is not None:
+                self._shell.pack_forget()
+            self._subject_page = SubjectPage(self)
+            if from_profile:
+                self._page_slide.start(self._subject_page.root, 1, self._subject_page.finish_slide)
+                self._subject_page.root.focus_set()
+        self._navigation_history.clear()
+        self._navigation_current = self.choose_language
 
     def _resize_page_stage(self, event):
         navigator = self._stage_navigator

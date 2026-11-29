@@ -760,7 +760,7 @@ class EmbeddedReader(tk.Frame):
                 self.canvas.create_line(x1,y2,x2,y2,fill=a['color'],width=3,tags='annotation')
         elif a['kind']=='textbox':
             a['_canvas_id']=self.canvas.create_text(x1,y1,text=a['text'],anchor='nw',fill=('#F0F0F0' if self.reading_dark and a['color']=='#202020' else a['color']),
-                                    font=('Segoe UI',self._annotation_font_size()),tags='annotation')
+                                    font=('Segoe UI',max(6, round(self._annotation_font_size()*a.get('text_scale',1)))),tags='annotation')
 
     def _draw_selection(self):
         # Selection is drawn on top of the page, followed by white selected glyphs.
@@ -1024,13 +1024,23 @@ class EmbeddedReader(tk.Frame):
             self._picture_selected=pic;self._refresh_pictures();self.set_mode('read');self._picture_selected=pic;self._refresh_pictures();return
         if self._picture_selected is not None:
             self._picture_selected=None;self._refresh_pictures()
-        if self.mode in ('select','read'):
+        if self.mode in ('select','read','textbox'):
             self.canvas.focus_set()
             box=self._box_at(event)
             if box is not None:
-                self._selected_box=box;self._box_drag=(event.x_root,event.y_root,copy.deepcopy(self._annotations[box]['start']),False)
+                annotation = self._annotations[box]
+                x1, y1, x2, y2 = self.canvas.bbox(annotation['_canvas_id'])
+                resize = (box == self._selected_box
+                          and abs(self.canvas.canvasx(event.x)-x2)<=5
+                          and abs(self.canvas.canvasy(event.y)-y2)<=5)
+                self._selected_box=box
+                self._box_drag=(event.x_root,event.y_root,annotation['start'],False,
+                                resize, annotation.get('text_scale',1), x2-x1, y2-y1)
                 self._draw_box_controls();return
             self._selected_box=None;self._draw_box_controls()
+            if self.mode=='textbox':
+                self._start_inline_text(event)
+                return
             self._hide_selection_popup()
             self._selection_range=None
             self._select_start=self._text_hit(event)
@@ -1041,8 +1051,6 @@ class EmbeddedReader(tk.Frame):
             self._annotation_start=self._pos(event)
             self._highlight_start=self._text_hit(event) if self.mode=='highlight' or (
                 self.reading_palette and self.mode=='underline') else None
-        elif self.mode=='textbox':
-            self._start_inline_text(event)
         elif self.mode=='note':
             note=simpledialog.askstring('Ghi chú','Nhập nội dung ghi chú:',parent=self)
             if note:self.notes.append((*self._pos(event),note));self.render()
@@ -1094,11 +1102,19 @@ class EmbeddedReader(tk.Frame):
             self._picture_move(event)
             return 'break'
         if self._box_drag is not None and self._selected_box is not None:
-            sx,sy,orig,moved=self._box_drag
+            sx,sy,orig,moved,resize,scale,width,height=self._box_drag
             dx=event.x_root-sx;dy=event.y_root-sy
             if abs(dx)+abs(dy)>4:moved=True
-            self._box_drag=(sx,sy,orig,moved)
+            self._box_drag=(sx,sy,orig,moved,resize,scale,width,height)
             if moved:
+                a=self._annotations[self._selected_box]
+                if resize:
+                    factor = 1 + (dx*width + dy*height) / max(1, width**2 + height**2)
+                    a['text_scale'] = max(.5, min(5, scale*factor))
+                    self.canvas.itemconfigure(a['_canvas_id'], font=(
+                        'Segoe UI', max(6, round(self._annotation_font_size()*a['text_scale']))))
+                    self._draw_box_controls()
+                    return
                 w=max(240,self.canvas.winfo_width()-28);h=max(1,int(self.canvas.cget('scrollregion').split()[-1]))
                 pos=(max(0,min(1,orig[0]+dx/w)),max(0,min(1,orig[1]+dy/h)))
                 a=self._annotations[self._selected_box];a['start']=pos;a['end']=pos
@@ -1127,12 +1143,14 @@ class EmbeddedReader(tk.Frame):
             self._picture_release(event)
             return 'break'
         if self._box_drag is not None:
-            sx,sy,orig,moved=self._box_drag
+            _,_,orig,moved,resize,scale,_,_=self._box_drag
             self._box_drag=None
             if moved:
                 before=copy.deepcopy(self._annotations)
                 before[self._selected_box]['start']=orig
                 before[self._selected_box]['end']=orig
+                if resize:
+                    before[self._selected_box]['text_scale']=scale
                 self._history.append((before,copy.deepcopy(self.strokes)))
                 self._future.clear()
                 self.render()

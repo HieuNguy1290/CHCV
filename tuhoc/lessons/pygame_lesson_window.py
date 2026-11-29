@@ -363,6 +363,10 @@ def _run(title, lesson, blocks, data_dir, settings):
             return None
         return [cmath.decode(info[0], info[1], zoom, uv) for uv in annotation['points']]
 
+    selected_note = None
+    note_drag = None
+    note_hits = []
+
     def annotation_near(annotation, p):
         pts = annotation_doc_points(annotation)
         return bool(pts) and cmath.near_any(pts, p, 19)
@@ -648,6 +652,16 @@ def _run(title, lesson, blocks, data_dir, settings):
                     do_nav(nav)
                     continue
                 elif viewport.collidepoint(pos):
+                    if tool in ('text', 'select'):
+                        hit_note = next(((note, bounds, grip) for note, bounds, grip in reversed(note_hits)
+                                         if any(note is item for item in annotations)
+                                         and (bounds.collidepoint(pos) or grip.collidepoint(pos))), None)
+                        if hit_note:
+                            selected_note, bounds, grip = hit_note
+                            note_drag = (pos, bounds.copy(), grip.collidepoint(pos),
+                                         selected_note.get('text_scale', 1))
+                            continue
+                        selected_note = None
                     if tool == 'select':
                         selection_committed = False
                         selection_menu.clear()
@@ -667,6 +681,19 @@ def _run(title, lesson, blocks, data_dir, settings):
                         drawing=new_annotation('text',p,None);drawing['text']=''
             elif ev.type == pygame.TEXTINPUT and drawing and drawing['tool']=='text':
                 drawing['text'] += ev.text
+            elif ev.type == pygame.MOUSEMOTION and note_drag is not None:
+                start, bounds, resizing, scale = note_drag
+                dx, dy = ev.pos[0] - start[0], ev.pos[1] - start[1]
+                if resizing:
+                    factor = 1 + (dx*bounds.width + dy*bounds.height) / max(1, bounds.width**2 + bounds.height**2)
+                    selected_note['text_scale'] = max(.5, min(5, scale*factor))
+                else:
+                    point = (bounds.x+dx, bounds.y+dy+int(scroll))
+                    anchor = pick_anchor(point)
+                    kind, rect, _ = anchor_rects[anchor]
+                    selected_note.update(anchor=anchor, points=[cmath.encode(kind, rect, zoom, point)])
+            elif ev.type == pygame.MOUSEBUTTONUP and ev.button == 1 and note_drag is not None:
+                note_drag = None
             elif ev.type == pygame.MOUSEMOTION and selecting:
                 selection_end = hit_text(ev.pos) or selection_end
             elif ev.type == pygame.MOUSEMOTION and drawing and drawing['tool']!='text':
@@ -788,6 +815,7 @@ def _run(title, lesson, blocks, data_dir, settings):
             ty+=draw_text_center(block.get('title') or '',heading,ink,text_rect,ty,f'b{bi}:title')+13
             draw_text_center(block.get('content') or '',body,ink,text_rect,ty,f'b{bi}:content')
         lw = max(1, round(3 * zoom))
+        note_hits.clear()
         for a in annotations+([drawing] if drawing else []):
             if not a:continue
             doc_pts = annotation_doc_points(a)
@@ -804,8 +832,21 @@ def _run(title, lesson, blocks, data_dir, settings):
                 p1,p2=pts[0],pts[-1]
                 pygame.draw.rect(screen,a.get('color',(235,78,136)),pygame.Rect(min(p1[0],p2[0]),min(p1[1],p2[1]),abs(p2[0]-p1[0]),abs(p2[1]-p1[1])),lw)
             elif a['tool']=='text':
-                label=small.render(a.get('text','')+'|' if a is drawing else a.get('text',''),True,(222,70,120))
+                scale = a.get('text_scale', 1)
+                font = small if scale == 1 else vietnamese_font(pygame, max(8, round(17*scale)))
+                label=font.render(a.get('text','')+'|' if a is drawing else a.get('text',''),True,(222,70,120))
                 screen.blit(label,pts[0])
+                if a is not drawing and tool in ('text', 'select'):
+                    bounds = label.get_rect(topleft=pts[0])
+                    grip = pygame.Rect(0, 0, 12, 12)
+                    grip.center = bounds.bottomright
+                    if a is selected_note:
+                        pygame.draw.rect(screen, (38,134,219), bounds.inflate(4,4), 1)
+                        pygame.draw.rect(screen, (38,134,219), grip)
+                    else:
+                        grip = pygame.Rect(0,0,0,0)
+                    clip = screen.get_clip()
+                    note_hits.append((a, bounds.clip(clip), grip.clip(clip)))
         screen.set_clip(None)
         selection_menu.clear()
         if tool == 'select' and not selecting and selection_committed and selection_start != selection_end and selected_text():

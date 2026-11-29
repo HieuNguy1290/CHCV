@@ -131,7 +131,7 @@ class AppShell:
             self._nav_selection_job = None
         current = float(marker.place_info().get('y', target[0]))
         current_h = float(marker.place_info().get('height', target[1]))
-        marker.lift()
+        tk.Misc.lift(marker)
         button.lift()
         for _title, item in self.buttons:
             item.lift()
@@ -170,6 +170,7 @@ class AppShell:
         if narrow == self._width:
             return
         self._width = narrow
+        self._nav_selection_ready = False
         self.sidebar.configure(width=64 if narrow else 244)
         self.sidebar.pack_propagate(False)
         for child in self.sidebar.winfo_children():

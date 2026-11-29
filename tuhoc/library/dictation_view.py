@@ -9,6 +9,7 @@ from tuhoc.lessons.dictation_vi import ModernAudioControls, WaveformSeek
 from tuhoc.library.audio import MP3Player, speak_article, waveform_peaks
 from tuhoc.library.dictation_check import check_dictation
 from tuhoc.library.models import LibraryError
+from tuhoc.ui.ui_components import RoundedButton, RoundedCard
 from tuhoc.ui.ui_tokens import COLORS, font_at
 
 
@@ -18,16 +19,29 @@ class AudioPanel(tk.Frame):
         self.player = app.dictation_audio = MP3Player(allow_ogg=True)
         self.path = path
         self.repeat = 'once'
-        self.controls = ModernAudioControls(self, lambda: self.skip(-5000), self.toggle,
-                                            lambda: self.skip(5000), self.set_repeat)
-        self.controls.configure(width=300, height=106)
-        self.controls.grid(row=0, column=0, rowspan=2, sticky='ns')
         self.wave = WaveformSeek(self, self.seek_fraction, bg=self.cget('bg'))
-        self.wave.configure(width=120, height=72)
-        self.wave.grid(row=0, column=1, sticky='ew', padx=(6, 0))
-        self.columnconfigure(1, weight=1)
-        self.clock = app.label(self, '00:00 / 00:00', 10)
-        self.clock.grid(row=1, column=1, sticky='e')
+        self.wave.configure(height=62)
+        self.wave.pack(fill='x', padx=8)
+        controls_row = tk.Frame(self, bg=self.cget('bg'))
+        controls_row.pack(fill='x')
+        self.controls = ModernAudioControls(
+            controls_row, lambda: self.skip(-5000), self.toggle,
+            lambda: self.skip(5000), self.set_repeat, horizontal=True)
+        self.controls.pack(fill='x')
+        self.clock = app.label(controls_row, '00:00 / 00:00', 10)
+        self.clock.place(relx=1, x=-8, rely=.5, anchor='e')
+
+        def layout_controls(event):
+            horizontal = event.width >= 565
+            if self.controls.horizontal != horizontal:
+                self.controls.horizontal = horizontal
+                self.controls.configure(height=52 if horizontal else 108)
+                self.controls.redraw()
+            self.clock.place_configure(rely=.5 if horizontal else 1,
+                                       y=0 if horizontal else -6,
+                                       anchor='e' if horizontal else 'se')
+
+        controls_row.bind('<Configure>', layout_controls, add='+')
         self.peaks = queue.SimpleQueue()
         threading.Thread(target=self.load_waveform, daemon=True).start()
         self.waiting_for_wave = True
@@ -118,14 +132,22 @@ def open_dictation(app, store, article, back, next_article=None):
     if morph:
         morph.arrive(f"practice:{article['id']}",app._page_heading)
     app.label(body, 'Nghe và chép lại nội dung bài.', 12).pack(anchor='w', pady=(0, 8))
+    audio_card = RoundedCard(body, padx=8, pady=4)
+    audio_card.pack(fill='x', pady=(0, 12))
     if path:
-        AudioPanel(body, app, path).pack(fill='x', pady=6)
+        AudioPanel(audio_card.content, app, path).pack(fill='x')
     else:
-        app.action_button(body, '🔊 Đọc bài bằng giọng máy',
+        app.action_button(audio_card.content, '🔊 Đọc bài bằng giọng máy',
                           lambda: speak_article(app, article)).pack(anchor='w', pady=6)
-    app.label(body, 'Bài chép của em', 13, True).pack(anchor='w', pady=(10, 5))
-    paper = tk.Frame(body, bg='#FFFDF5', highlightthickness=1, highlightbackground='#D6CDB7')
-    paper.pack(fill='x')
+    writing_card = RoundedCard(body)
+    writing_card.pack(fill='x')
+    writing = writing_card.content
+    app.label(writing, 'Bài chép của em', 13, True).pack(anchor='w', pady=(10, 5))
+    paper_card = RoundedCard(writing, padx=0, pady=0)
+    paper_card.itemconfigure(paper_card.shape, fill='#FFFDF5', outline='#D6CDB7')
+    paper_card.pack(fill='x')
+    paper = paper_card.content
+    paper.configure(bg='#FFFDF5')
     margin = tk.Frame(paper, bg='#FFFDF5', width=31)
     margin.pack(side='left', fill='y')
     tk.Frame(margin, bg='#E49A91', width=1).pack(side='right', fill='y')
@@ -203,9 +225,9 @@ def open_dictation(app, store, article, back, next_article=None):
             except (LibraryError, sqlite3.Error) as exc:
                 messagebox.showerror(title='Không lưu được tiến trình', message=str(exc), parent=app)
 
-    actions = tk.Frame(body, bg=body.cget('bg'))
-    actions.pack(anchor='w', pady=10)
-    app.action_button(actions, '✓ Kiểm tra đáp án', check).pack(side='left', padx=(0, 6))
+    actions = tk.Frame(writing, bg=writing.cget('bg'))
+    actions.pack(fill='x', pady=(10, 0))
+    RoundedButton(actions, 'Kiểm tra đáp án', check, width=178).pack(side='right')
     app.button(actions, '← Về danh sách', back).pack(side='left', padx=(0, 6))
     picture_window = None
 

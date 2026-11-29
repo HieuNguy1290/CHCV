@@ -162,9 +162,10 @@ class ModernAudioControls(tk.Canvas):
     Tk Canvas has no per-pixel alpha background; using the parent color gives
     the desired transparent appearance without an opaque black panel.
     """
-    def __init__(self, parent, on_back, on_play, on_forward, on_repeat, **kwargs):
-        super().__init__(parent, height=116, bg=parent.cget('bg'), bd=0,
+    def __init__(self, parent, on_back, on_play, on_forward, on_repeat, *, horizontal=False, **kwargs):
+        super().__init__(parent, height=52 if horizontal else 116, bg=parent.cget('bg'), bd=0,
                          highlightthickness=0, cursor='hand2', **kwargs)
+        self.horizontal = horizontal
         self.on_back=on_back
         self.on_play=on_play
         self.on_forward=on_forward
@@ -190,13 +191,15 @@ class ModernAudioControls(tk.Canvas):
         self.delete('all')
         w=max(300,self.winfo_width())
         cx=w/2
+        repeat_left = 8 if self.horizontal else cx - 92
+        repeat_top = 7 if self.horizontal else 67
         # Icon row: back five seconds / play-pause / forward five seconds.
         self.targets={
             'back':(cx-86,6,cx-48,46),
             'play':(cx-22,3,cx+22,47),
             'forward':(cx+48,6,cx+86,46),
-            'once':(cx-92,67,cx,103),
-            'loop':(cx,67,cx+92,103),
+            'once':(repeat_left, repeat_top, repeat_left+92, repeat_top+36),
+            'loop':(repeat_left+92, repeat_top, repeat_left+184, repeat_top+36),
         }
         self.create_oval(cx-22,3,cx+22,47,fill='#F2F3F4',outline='')
         self.create_text(cx-67,25,text='↶',fill='#285B48',font=('Segoe UI Symbol',22))
@@ -205,13 +208,13 @@ class ModernAudioControls(tk.Canvas):
                          fill='#111214',font=('Segoe UI Symbol',19,'bold'))
         # segmented repeat selector
         if self.mode=='once':
-            self._round_rect(cx-92,67,cx,103,18,'#DDECE3')
+            self._round_rect(*self.targets['once'],18,'#DDECE3')
         else:
-            self._round_rect(cx,67,cx+92,103,18,'#DDECE3')
-        self.create_text(cx-46,85,text='Phát 1 lần',
+            self._round_rect(*self.targets['loop'],18,'#DDECE3')
+        self.create_text(repeat_left+46, repeat_top+18,text='Phát 1 lần',
                          fill='#185E43' if self.mode=='once' else '#4D6357',
                          font=('Segoe UI',10,'bold' if self.mode=='once' else 'normal'))
-        self.create_text(cx+46,85,text='Lặp liên tục',
+        self.create_text(repeat_left+138, repeat_top+18,text='Lặp liên tục',
                          fill='#185E43' if self.mode=='loop' else '#4D6357',
                          font=('Segoe UI',10,'bold' if self.mode=='loop' else 'normal'))
 

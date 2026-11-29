@@ -1,4 +1,5 @@
 """Safe Tkinter micro-interactions and cancellable easing animations."""
+import time
 import tkinter as tk
 
 from tuhoc.ui.ui_tokens import DURATION
@@ -64,6 +65,41 @@ def smoothstep(t):
     t=max(0.,min(1.,t));return t*t*(3-2*t)
 
 
+def _double_buffer_windows(root):
+    """Compose the client area's child HWNDs together during the slide."""
+    if root.tk.call('tk', 'windowingsystem') != 'win32':
+        return None
+
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL('user32', use_last_error=True)
+    get_style = user32.GetWindowLongW
+    set_style = user32.SetWindowLongW
+    get_style.argtypes = (wintypes.HWND, ctypes.c_int)
+    get_style.restype = wintypes.LONG
+    set_style.argtypes = (wintypes.HWND, ctypes.c_int, wintypes.LONG)
+    set_style.restype = wintypes.LONG
+    hwnd = root.winfo_id()
+    style_index = -20  # GWL_EXSTYLE
+    composited = 0x02000000  # WS_EX_COMPOSITED
+    ctypes.set_last_error(0)
+    style = get_style(hwnd, style_index)
+    if (not style and ctypes.get_last_error()) or style & composited:
+        return None
+    ctypes.set_last_error(0)
+    if not set_style(hwnd, style_index, style | composited) and ctypes.get_last_error():
+        return None
+
+    def restore():
+        # Preserve any other style flags changed since the slide began.
+        current_style = get_style(hwnd, style_index)
+        if current_style & composited:
+            set_style(hwnd, style_index, current_style & ~composited)
+
+    return restore
+
+
 class PageSlide:
     """Slide an incoming full-window frame over an optional stationary backdrop."""
 
@@ -73,6 +109,7 @@ class PageSlide:
         self.widget = None
         self.backdrop = None
         self.on_complete = None
+        self.restore_paint = None
 
     @property
     def active(self):
@@ -93,21 +130,41 @@ class PageSlide:
         reduced = (getattr(self.root, 'reduce_motion', False) or
                    getattr(self.root, 'reduced_motion', False))
         offset = 0 if reduced else 200 * direction
-        widget.place(x=offset, y=0, relwidth=1, relheight=1)
-        widget.lift()
         self.widget = widget
         self.backdrop = backdrop
         self.on_complete = on_complete
         if not offset:
+            widget.place(x=0, y=0, relwidth=1, relheight=1)
+            widget.lift()
             self.finish()
             return
 
-        import time
-        started = time.monotonic()
+        if backdrop is None:
+            widget.place(x=offset, y=0, relwidth=1, relheight=1)
+            widget.lift()
+        else:
+            # Build and lay out at full size while the stationary cover is on top.
+            widget.place(x=0, y=0, relwidth=1, relheight=1)
+            widget.lower(backdrop)
+            widget.update_idletasks()
+
+        started = time.monotonic() if backdrop is None else None
 
         def tick():
+            nonlocal started
+            if not widget.winfo_exists():
+                self.finish()
+                return
+            if started is None:
+                self.restore_paint = _double_buffer_windows(self.root)
+                widget.place_configure(x=offset)
+                widget.update_idletasks()
+                widget.lift()
+                started = time.monotonic()
+                self.jobs.schedule(tick)
+                return
             progress = min(1., (time.monotonic() - started) / .5)
-            if progress >= 1 or not widget.winfo_exists():
+            if progress >= 1:
                 self.finish()
                 return
             widget.place_configure(x=round(offset * (1 - smoothstep(progress))))
@@ -118,11 +175,14 @@ class PageSlide:
     def finish(self):
         self.jobs.cancel_all()
         widget, backdrop, callback = self.widget, self.backdrop, self.on_complete
+        restore_paint, self.restore_paint = self.restore_paint, None
         self.widget = self.backdrop = self.on_complete = None
         if widget is not None and widget.winfo_exists():
             widget.place_configure(x=0)
         if backdrop is not None and backdrop.winfo_exists():
             backdrop.destroy()
+        if restore_paint is not None:
+            restore_paint()
         if callback is not None:
             callback()
 

@@ -12,6 +12,7 @@ LABELS={'tieng_anh':('Tiếng Anh','English','TA','#DCEEE5'), 'tieng_viet':('Ti�
 class SubjectPage:
     def __init__(self, app, parent=None):
         self.app=app
+        self.preparing_slide = getattr(app, '_handoff_layer', None) is not None
         self.jobs=MotionJobs(app,bool(getattr(app,'reduce_motion',False) or getattr(app,'reduced_motion',False)))
         self.hover_jobs = MotionJobs(app)
         self.root=tk.Frame(parent or app,bg=C['background'])
@@ -132,7 +133,10 @@ class SubjectPage:
         bar.pack(fill='x');fill=bar.create_rectangle(0,0,0,8,fill=C['primary'],outline='')
         def draw(t):
             if bar.winfo_exists():bar.coords(fill,0,0,round(max(0,bar.winfo_width())*pct*t/100),8)
-        self.animate(400,draw,delay=200+i*60)
+        if self.preparing_slide:
+            bar.bind('<Configure>', lambda _event: draw(1), add='+')
+        else:
+            self.animate(400,draw,delay=200+i*60)
         btn=tk.Button(inner,text='Chọn',font=('Segoe UI',12,'bold'),fg='white',bg=C['primary'],activebackground=C['primary_dark'],activeforeground='white',bd=0,cursor='hand2',takefocus=True,command=lambda:self.open(code))
         btn.pack(fill='x',ipady=10,pady=(18,0))
         # Track pointer over the entire card, including nested text and buttons.

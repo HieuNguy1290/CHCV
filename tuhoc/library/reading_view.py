@@ -148,7 +148,6 @@ class ReadingPage(tk.Frame):
         self.reader.zoom = self.number_setting('zoom', 1.0, .7, 1.7)
         self.reader.line_spacing = self.number_setting('spacing', 1.65, 1.35, 2.25)
         self.reader.pack(fill='both', expand=True, padx=TOOL_RAIL_WIDTH + 4)
-        self.reader._read_label.configure(text='▶ Nghe bài')
         self.create_tool_rail()
         for bar in (self.header, self.footer):
             bar.bind('<Configure>', lambda event: self.layout_tool_rail(), add='+')

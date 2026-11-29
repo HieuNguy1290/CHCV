@@ -239,10 +239,10 @@ class LibraryMixin:
                                      canvas.configure(cursor=''))
                         read_button = self._rounded_action(row, 'Đọc', lambda key=article['id']:
                                                            self.library_practice(key, 'read'),
-                                                           0, 20, width=72, height=36)
+                                                           0, 20, width=72, height=44)
                         dictation_button = self._rounded_action(
                             row, 'Chính tả', lambda key=article['id']:
-                            self.library_practice(key, 'dictation'), 0, 20, width=88, height=36)
+                            self.library_practice(key, 'dictation'), 0, 20, width=88, height=44)
                         def layout_row(event, title=title_window,
                                        read=read_button, dictation=dictation_button, canvas=row):
                             width = max(340, event.width)
@@ -250,8 +250,8 @@ class LibraryMixin:
                             dictation_x = width - 94
                             canvas.coords(title, 132, 12)
                             canvas.itemconfigure(title, width=max(120, read_x - 146))
-                            canvas.coords(read, read_x, 20)
-                            canvas.coords(dictation, dictation_x, 20)
+                            canvas.coords(read, read_x, 16)
+                            canvas.coords(dictation, dictation_x, 16)
                         row.bind('<Configure>', layout_row, add='+')
                     for child in pager.winfo_children():
                         child.destroy()
@@ -304,15 +304,15 @@ class LibraryMixin:
             card.pack(side='left', padx=5, pady=5)
             card.configure(width=210, height=220)
             card.pack_propagate(False)
-            image_host = tk.Canvas(card, bg=topic['color'], width=208, height=112,
-                                   highlightthickness=0, bd=0)
-            if topic.get('image'):
-                try:
-                    self._topic_card_image(image_host, store.resolve_media(topic['image'], 'image'))
-                except (LibraryError, OSError, ValueError):
-                    image_host.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
-            else:
-                image_host.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
+            image_host = card
+            card.create_round_rect(1, 1, 209, 113, 14, fill=topic['color'], outline='')
+            try:
+                if topic.get('image'):
+                    self._topic_card_image(card, store.resolve_media(topic['image'], 'image'))
+                else:
+                    card.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
+            except (LibraryError, OSError, ValueError):
+                card.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
             title_row = tk.Frame(card, bg=COLORS['surface'])
             menu_tag = f'topic-menu-{topic_id}'
             menu_shadow = image_host.create_text(185, 20, text='···', fill='#1A211E',
@@ -328,7 +328,6 @@ class LibraryMixin:
             count_label = self.label(card, f"{counts[topic_id]} bài", 11, color=COLORS['muted'])
             open_button = self.button(card, 'Mở chủ đề', lambda key=topic_id: select_topic(key)
                                       if select_topic else self.library_topic(key, mode))
-            card.create_window(1, 1, anchor='nw', window=image_host, width=208, height=112)
             card.create_window(10, 120, anchor='nw', window=title_row, width=190, height=28)
             card.create_window(10, 148, anchor='nw', window=count_label, width=190, height=20)
             card.create_window(10, 176, anchor='nw', window=open_button, width=190, height=34)
@@ -363,9 +362,8 @@ class LibraryMixin:
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), radius, fill=255)
             canvas.putalpha(ImageChops.multiply(canvas.getchannel('A'), mask))
         photo = ImageTk.PhotoImage(canvas, master=parent)
-        item = parent.create_image(0, 0, image=photo, anchor='nw', tags=('topic-image',))
+        parent.create_image(1, 1, image=photo, anchor='nw', tags=('topic-image',))
         parent._topic_image_photo = photo
-        parent.tag_lower(item)
 
     @staticmethod
     def _article_thumbnail(parent, path):
@@ -399,7 +397,7 @@ class LibraryMixin:
         from tuhoc.ui.ui_components import RoundedButton
 
         button = RoundedButton(parent, text, command, variant='primary' if primary else 'outline',
-                               width=width, height=height)
+                               width=width, height=height, highlightthickness=0)
         return parent.create_window(x, y, anchor='nw', window=button, width=width, height=height)
 
     def _library_article_menu(self, store, article, refresh, mode):

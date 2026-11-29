@@ -642,7 +642,7 @@ class LessonMap:
         if not self.app.learning.unlocked(self.app.student['id'],self.theme,n):
             Toast(self.app,'Level đang khóa');return
         morph=getattr(self.app,'morph',None)
-        animate=morph is not None and n!=self.level
+        animate=self.map_mode and morph is not None and n!=self.level
         if animate:
             morph.begin(self._cards[n][0],'level-detail',f'Level {n}')
         self.level=n;self.app._lesson_map_level=n;self.app._lesson_map_theme=self.theme

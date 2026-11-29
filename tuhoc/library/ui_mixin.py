@@ -227,28 +227,32 @@ class LibraryMixin:
                         self.label(title_frame, topic_name, 10, color=COLORS['muted']).pack(anchor='w')
                         title_window = row.create_window(132, 12, anchor='nw', window=title_frame,
                                                          width=300, height=48)
-                        menu_button = tk.Button(row, text='⋯', command=lambda entry=article:
-                                                self._library_article_menu(store, entry,
-                                                    lambda: render(search_value.get()), mode),
-                                                bg=COLORS['surface'], fg=COLORS['text_muted'],
-                                                activebackground=COLORS['tint'], bd=0, relief='flat',
-                                                padx=4, pady=3, cursor='hand2')
-                        menu_window = row.create_window(96, 24, anchor='nw', window=menu_button,
-                                                        width=28, height=28)
+                        menu_tag = f'article-menu-{article["id"]}'
+                        menu_shape = row.create_round_rect(
+                            92, 23, 124, 51, 10, fill=COLORS['tint'], outline='',
+                            stipple='gray50', tags=(menu_tag,))
+                        row.create_text(108, 37, text='···', fill=COLORS['text_muted'],
+                                        font=font_at(14, 'bold'), tags=(menu_tag,))
+                        row.tag_bind(menu_tag, '<Button-1>', lambda event, entry=article:
+                                     self._library_article_menu(store, entry,
+                                         lambda: render(search_value.get()), mode))
+                        row.tag_bind(menu_tag, '<Enter>', lambda event, canvas=row:
+                                     canvas.configure(cursor='hand2'))
+                        row.tag_bind(menu_tag, '<Leave>', lambda event, canvas=row:
+                                     canvas.configure(cursor=''))
                         read_button = self._rounded_action(row, 'Đọc', lambda key=article['id']:
                                                            self.library_practice(key, 'read'),
                                                            0, 20, width=72, height=36)
                         dictation_button = self._rounded_action(
                             row, 'Chính tả', lambda key=article['id']:
                             self.library_practice(key, 'dictation'), 0, 20, width=88, height=36)
-                        def layout_row(event, title=title_window, menu=menu_window,
+                        def layout_row(event, title=title_window,
                                        read=read_button, dictation=dictation_button, canvas=row):
                             width = max(340, event.width)
                             read_x = width - 174
                             dictation_x = width - 94
                             canvas.coords(title, 132, 12)
                             canvas.itemconfigure(title, width=max(120, read_x - 146))
-                            canvas.coords(menu, 96, 24)
                             canvas.coords(read, read_x, 20)
                             canvas.coords(dictation, dictation_x, 20)
                         row.bind('<Configure>', layout_row, add='+')
@@ -302,28 +306,35 @@ class LibraryMixin:
             card.pack(side='left', padx=5, pady=5)
             card.configure(width=210, height=220)
             card.pack_propagate(False)
-            image_host = tk.Canvas(card, bg=topic['color'], height=112, highlightthickness=0, bd=0)
-            image_host.configure(width=190)
-            image_host.create_rectangle(0, 0, 190, 112, fill=topic['color'], outline='')
+            image_host = tk.Canvas(card, bg=topic['color'], width=208, height=112,
+                                   highlightthickness=0, bd=0)
             if topic.get('image'):
                 try:
                     self._topic_card_image(image_host, store.resolve_media(topic['image'], 'image'))
                 except (LibraryError, OSError, ValueError):
-                    image_host.create_text(95, 56, text=topic['icon'], font=font_at(34, 'bold'))
+                    image_host.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
             else:
-                image_host.create_text(95, 56, text=topic['icon'], font=font_at(34, 'bold'))
+                image_host.create_text(104, 56, text=topic['icon'], font=font_at(34, 'bold'))
             title_row = tk.Frame(card, bg=COLORS['surface'])
-            menu_button = tk.Button(image_host, text='...',
-                                    command=lambda entry=topic: self._library_topic_menu(store, entry, mode),
-                                    bg=topic['color'], fg='#FFFFFF', activebackground=topic['color'],
-                                    activeforeground=COLORS['text'], bd=0, relief='flat',
-                                    padx=5, pady=2, cursor='hand2')
-            image_host.create_window(154, 8, anchor='nw', window=menu_button, width=30, height=26)
+            menu_tag = f'topic-menu-{topic_id}'
+            menu_shape = image_host.create_round_rect(
+                168, 7, 201, 34, 10, fill='#16231D', outline='', stipple='gray50',
+                tags=(menu_tag,))
+            menu_shadow = image_host.create_text(185, 20, text='···', fill='#1A211E',
+                                                 font=font_at(15, 'bold'), tags=(menu_tag,))
+            menu_text = image_host.create_text(184, 19, text='···', fill='#FFFFFF',
+                                               font=font_at(15, 'bold'), tags=(menu_tag,))
+            image_host.tag_raise(menu_shadow, menu_shape)
+            image_host.tag_raise(menu_text, menu_shadow)
+            image_host.tag_bind(menu_tag, '<Button-1>',
+                                lambda event, entry=topic: self._library_topic_menu(store, entry, mode))
+            image_host.tag_bind(menu_tag, '<Enter>', lambda event: image_host.configure(cursor='hand2'))
+            image_host.tag_bind(menu_tag, '<Leave>', lambda event: image_host.configure(cursor=''))
             self.label(title_row, topic['name'], 15, True).pack(fill='x', expand=True)
             count_label = self.label(card, f"{counts[topic_id]} bài", 11, color=COLORS['muted'])
             open_button = self.button(card, 'Mở chủ đề', lambda key=topic_id: select_topic(key)
                                       if select_topic else self.library_topic(key, mode))
-            card.create_window(0, 0, anchor='nw', window=image_host, width=190, height=112)
+            card.create_window(1, 1, anchor='nw', window=image_host, width=208, height=112)
             card.create_window(10, 120, anchor='nw', window=title_row, width=190, height=28)
             card.create_window(10, 148, anchor='nw', window=count_label, width=190, height=20)
             card.create_window(10, 176, anchor='nw', window=open_button, width=190, height=34)
@@ -345,7 +356,7 @@ class LibraryMixin:
     def _topic_card_image(parent, path):
         from PIL import Image, ImageTk, ImageDraw
 
-        width, height, radius = 190, 112, 14
+        width, height, radius = 208, 112, 14
         with Image.open(path) as source:
             source = source.convert('RGBA')
             scale = max(width / source.width, height / source.height)
@@ -358,9 +369,9 @@ class LibraryMixin:
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, width-1, height-1), radius, fill=255)
             canvas.putalpha(mask)
         photo = ImageTk.PhotoImage(canvas, master=parent)
-        widget = tk.Label(parent, image=photo, bg=parent.cget('bg'), bd=0)
-        widget.image = photo
-        parent.create_window(95, 56, window=widget, width=190, height=112)
+        item = parent.create_image(0, 0, image=photo, anchor='nw', tags=('topic-image',))
+        parent._topic_image_photo = photo
+        parent.tag_lower(item)
 
     @staticmethod
     def _article_thumbnail(parent, path):
@@ -391,14 +402,11 @@ class LibraryMixin:
         parent.create_text(50, 38, text=icon, font=font_at(20, 'bold'))
 
     def _rounded_action(self, parent, text, command, x, y, *, width=70, height=34, primary=True):
-        button = tk.Button(parent, text=text, command=command, bd=0, relief='flat',
-                           bg=COLORS['primary'] if primary else COLORS['surface'],
-                           fg='white' if primary else COLORS['text'],
-                           activebackground=COLORS['primary_hover'] if primary else COLORS['tint'],
-                           activeforeground='white' if primary else COLORS['text'],
-                           font=font_at(10, 'bold'), cursor='hand2')
-        parent.create_window(x, y, anchor='nw', window=button, width=width, height=height)
-        return button
+        from tuhoc.ui.ui_components import RoundedButton
+
+        button = RoundedButton(parent, text, command, variant='primary' if primary else 'outline',
+                               width=width, height=height)
+        return parent.create_window(x, y, anchor='nw', window=button, width=width, height=height)
 
     def _library_article_menu(self, store, article, refresh, mode):
         menu = tk.Menu(self, tearoff=False)

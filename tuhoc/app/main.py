@@ -3066,39 +3066,125 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 attach(child)
         attach(card)
 
+    def _flashcard_list(self, parent, state, size, unit, get_rows, draw_row, *filters):
+        table = tk.Frame(parent, bg=TOKEN_COLORS['background'])
+        table.pack(fill='x')
+        footer = tk.Frame(parent, bg=TOKEN_COLORS['background'])
+        footer.pack(fill='x', pady=8)
+
+        def render():
+            rows = get_rows()
+            total = len(rows)
+            pages = max(1, (total + size - 1) // size)
+            page = state['page'] = max(1, min(state['page'], pages))
+            start = (page - 1) * size
+            for frame in (table, footer):
+                for child in frame.winfo_children():
+                    child.destroy()
+            if not rows:
+                self.label(table, f'Không có {unit} phù hợp.', 11).pack(anchor='w', pady=8)
+            for row in rows[start:start + size]:
+                draw_row(table, row)
+            self.label(footer, f'{start + 1 if total else 0}–{min(start + size, total)} / {total} {unit}',
+                       10).pack(side='left')
+            if pages <= 1:
+                return
+            buttons = tk.Frame(footer, bg=footer.cget('bg'))
+            buttons.pack(side='right')
+
+            def go(number):
+                state['page'] = number
+                render()
+
+            ttk.Button(buttons, text='‹', width=3, command=lambda: go(page - 1),
+                       state='normal' if page > 1 else 'disabled').pack(side='left')
+            visible = sorted({1, pages, *range(max(1, page - 2), min(pages, page + 2) + 1)})
+            previous = 0
+            for number in visible:
+                if number > previous + 1:
+                    self.label(buttons, '…', 10).pack(side='left')
+                ttk.Button(buttons, text=str(number), width=4, command=lambda n=number: go(n),
+                           state='disabled' if number == page else 'normal').pack(side='left', padx=2)
+                previous = number
+            ttk.Button(buttons, text='›', width=3, command=lambda: go(page + 1),
+                       state='normal' if page < pages else 'disabled').pack(side='left')
+
+        def filter_changed(*_):
+            state.update(page=1, filters=tuple(var.get() for var in filters))
+            render()
+
+        for var in filters:
+            var.trace_add('write', filter_changed)
+        render()
+
+    @staticmethod
+    def _flashcard_menu(parent, *actions):
+        menu = tk.Menu(parent, tearoff=False)
+        for title, command in actions:
+            menu.add_command(label=title, command=command)
+        button = ttk.Menubutton(parent, text='⋯', menu=menu, width=3)
+        button.pack(side='right', padx=(4, 0))
+
+    def _flashcard_row(self, parent):
+        from tuhoc.ui.ui_components import RoundedCard
+        outer = RoundedCard(parent, padx=8, pady=1)
+        outer.pack(fill='x', pady=2)
+        return outer.content
+
+    def _flashcard_view_state(self, key, defaults):
+        states = self.__dict__.setdefault('_flashcard_views', {})
+        return states.setdefault((self.student['id'], self.lang, key),
+                                 {'page': 1, 'filters': defaults})
+
     def flashcards(self):
-        body=self.layout('🃏 Flashcard · Thư viện ôn từ')
-        words=self._language_words()
-        groups=[g for g in self.db.vocabulary_groups(self.student['id']) if g['source_type']!='custom' or g.get('lang') in ('',self.lang)]
-        self.label(body,f'{len(words)} từ đã lưu · {len(groups)} bộ thẻ · Chọn bài để ôn riêng.',12).pack(anchor='w',pady=(0,12))
-        top_row=tk.Frame(body,bg=TOKEN_COLORS['background']);top_row.pack(anchor='w',pady=(0,12))
-        self.button(top_row,'＋ Thêm từ thủ công',self.add_word_manual).pack(side='left',padx=(0,10))
-        self.button(top_row,'🗂 Tạo bộ thẻ mới',self.create_custom_deck).pack(side='left')
-        if not groups and not words:
-            self.label(body,'Chưa có từ nào. Bôi đen từ trong bài học hoặc bài đọc, sau đó nhấn + để lưu.',12).pack(anchor='w',pady=12)
-            return
-        sections=[('custom','🗂 BỘ THẺ CỦA EM'),('lesson','📘 BÀI HỌC'),('reading','📖 BÀI ĐỌC'),('topic','📚 CHỦ ĐỀ KHÁC'),('manual','✍ TỪ LƯU THỦ CÔNG')]
-        for kind,heading in sections:
-            rows=[g for g in groups if g['source_type']==kind]
-            if not rows:continue
-            self.label(body,heading,14,True).pack(anchor='w',pady=(17,7))
-            for g in rows:
-                from tuhoc.ui.ui_components import RoundedCard
-                outer=RoundedCard(body,padx=17,pady=13);outer.pack(fill='x',pady=5)
-                card=outer.content;card._rounded_card=outer
-                self.label(card,self._flashcard_source_name(g),13,True).pack(side='left',fill='x',expand=True)
-                self.button(card,'Ôn bài →',lambda a=g:self.flashcard_deck(a)).pack(side='right')
-                tk.Button(card,text='🗑 Xóa',command=lambda a=g:self.delete_flashcard_deck(a),
-                          bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
-                tk.Button(card,text='✎ Sửa tên',command=lambda a=g:self.rename_flashcard_deck(a),
-                          bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=10,pady=8,cursor='hand2').pack(side='right',padx=4)
-                self.label(card,f"{g['total']} từ · {g['due']} đến hạn",10,color=TOKEN_COLORS['muted']).pack(side='right',padx=14)
-                self._ux_hover_flashcard(card)
-        linked={w['id'] for g in groups for w in self.db.words_in_source(self.student['id'],g['source_type'],g['theme'],g['level'],g['source_title'])}
-        legacy=[w for w in words if w['id'] not in linked]
+        body = self.layout('🃏 Flashcard · Thư viện ôn từ')
+        words = self._language_words()
+        groups = [g for g in self.db.vocabulary_groups(self.student['id'])
+                  if g['source_type'] != 'custom' or g.get('lang') in ('', self.lang)]
+        linked = {w['id'] for g in groups for w in self.db.words_in_source(
+            self.student['id'], g['source_type'], g['theme'], g['level'], g['source_title'])}
+        legacy = [w for w in words if w['id'] not in linked]
+        sources = {'custom': 'Bộ thẻ của em', 'lesson': 'Bài học', 'reading': 'Bài đọc',
+                   'topic': 'Chủ đề khác', 'manual': 'Từ lưu thủ công',
+                   'legacy': 'Từ đã lưu trước đây'}
+        all_sources = 'Tất cả nguồn'
+        state = self._flashcard_view_state('library', ('', all_sources))
+        query, source = (tk.StringVar(body, value=value) for value in state['filters'])
+        self.label(body, f'{len(words)} từ đã lưu · {len(groups)} bộ thẻ', 12).pack(anchor='w')
+        bar = tk.Frame(body, bg=body.cget('bg'))
+        bar.pack(fill='x', pady=8)
+        self.action_button(bar, '＋ Thêm từ', self.add_word_manual).pack(side='right')
+        self.action_button(bar, '＋ Tạo bộ', self.create_custom_deck).pack(side='right', padx=6)
+        ttk.Combobox(bar, textvariable=source, values=(all_sources, *sources.values()),
+                     state='readonly', width=18).pack(side='right', padx=6)
+        self.label(bar, 'Tìm bộ', 10).pack(side='left', padx=(0, 4))
+        ttk.Entry(bar, textvariable=query, width=8).pack(side='left', fill='x', expand=True)
+        entries = [(self._flashcard_source_name(g), g['source_type'], g) for g in groups]
         if legacy:
-            self.label(body,'📦 TỪ ĐÃ LƯU TRƯỚC ĐÂY',14,True).pack(anchor='w',pady=(18,7))
-            self.button(body,f'Ôn {len(legacy)} từ chưa phân loại →',lambda:self.flashcard_deck(None)).pack(anchor='w',pady=5)
+            entries.append(('Từ chưa phân loại', 'legacy', None))
+
+        def rows():
+            needle = query.get().strip().casefold()
+            return [entry for entry in entries if needle in entry[0].casefold()
+                    and source.get() in (all_sources, sources.get(entry[1], entry[1]))]
+
+        def draw(parent, entry):
+            name, kind, group = entry
+            row = self._flashcard_row(parent)
+            if group is not None:
+                self._flashcard_menu(row, ('Sửa tên', lambda: self.rename_flashcard_deck(group)),
+                                     ('Xóa bộ', lambda: self.delete_flashcard_deck(group)))
+            self.action_button(row, 'Mở bộ', lambda: self.flashcard_deck(group)).pack(side='right')
+            summary = (f"{group['total']} từ · {group['due']} đến hạn" if group is not None
+                       else f'{len(legacy)} từ')
+            self.label(row, summary, 10).pack(side='right', padx=8)
+            title = tk.Frame(row, bg=row.cget('bg'))
+            title.pack(side='left', fill='x', expand=True)
+            self.label(title, name, 12, True).pack(anchor='w')
+            if source.get() == all_sources:
+                self.label(title, sources.get(kind, kind), 9).pack(anchor='w')
+
+        self._flashcard_list(body, state, 12, 'bộ', rows, draw, query, source)
 
     def _deck_words(self,group,due=False):
         if group is None:
@@ -3106,39 +3192,52 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             return [w for w in self._language_words(due=due) if w['id'] not in linked]
         return self.db.words_in_source(self.student['id'],group['source_type'],group['theme'],group['level'],group['source_title'],due=due)
 
-    def flashcard_deck(self,group):
-        words=self._deck_words(group)
-        name=self._flashcard_source_name(group) if group is not None else 'Từ chưa phân loại'
-        body=self.layout('🃏 '+name)
-        self.button(body,'← Trở về thư viện Flashcard',self.flashcards).pack(anchor='w',pady=(0,15))
+    def flashcard_deck(self, group):
+        words = self._deck_words(group)
+        due = self._deck_words(group, due=True)
+        name = self._flashcard_source_name(group) if group is not None else 'Từ chưa phân loại'
+        body = self.layout('🃏 ' + name)
+        bar = tk.Frame(body, bg=body.cget('bg'))
+        bar.pack(fill='x', pady=(0, 8))
+        self.action_button(bar, '← Thư viện', self.flashcards).pack(side='left')
         if group is not None:
-            controls=tk.Frame(body,bg=TOKEN_COLORS['background']);controls.pack(anchor='w',pady=(0,10))
-            tk.Button(controls,text='✎ Đổi tên bộ thẻ',command=lambda:self.rename_flashcard_deck(group),
-                      bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=12,pady=8,cursor='hand2').pack(side='left',padx=(0,8))
-            tk.Button(controls,text='🗑 Xóa bộ thẻ',command=lambda:self.delete_flashcard_deck(group),
-                      bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=12,pady=8,cursor='hand2').pack(side='left')
-        due=self._deck_words(group,due=True)
-        self.label(body,f'{len(words)} từ trong bộ · {len(due)} từ đến hạn ôn',13,True).pack(anchor='w',pady=6)
-        if group is not None:
-            self.button(body,'＋ Thêm từ vào bộ',lambda g=group:self.add_words_to_deck_dialog(g)).pack(anchor='w',pady=6)
-        if not words:
-            self.label(body,'Bộ thẻ chưa có từ nào.',12,color=TOKEN_COLORS['muted']).pack(anchor='w',pady=8)
+            self.action_button(bar, '＋ Thêm từ', lambda: self.add_words_to_deck_dialog(group)).pack(
+                side='left', padx=6)
+            self._flashcard_menu(bar, ('Sửa tên', lambda: self.rename_flashcard_deck(group)),
+                                 ('Xóa bộ', lambda: self.delete_flashcard_deck(group)))
         if words:
-            self.button(body,'▶ Ôn bộ thẻ này',lambda g=group:self.start_flashcard_session(g,False)).pack(anchor='w',pady=9)
-            if due:self.button(body,'⏰ Chỉ ôn từ đến hạn',lambda g=group:self.start_flashcard_session(g,True)).pack(anchor='w',pady=6)
-        for w in words:
-            from tuhoc.ui.ui_components import RoundedCard
-            outer=RoundedCard(body,padx=15,pady=10);outer.pack(fill='x',pady=4)
-            card=outer.content;card._rounded_card=outer
-            clean=str(w['word']).removeprefix('[VI] ')
-            self.label(card,clean,12,True).pack(side='left',padx=(0,15))
-            if w['meaning']:self.label(card,w['meaning'],11,color=TOKEN_COLORS['muted']).pack(side='left')
+            self.action_button(bar, '▶ Ôn cả bộ', lambda: self.start_flashcard_session(group, False)).pack(
+                side='right', padx=4)
+        if due:
+            self.action_button(bar, 'Ôn từ đến hạn', lambda: self.start_flashcard_session(group, True)).pack(
+                side='right', padx=4)
+        self.label(body, f'{len(words)} từ trong bộ · {len(due)} từ đến hạn ôn', 12).pack(anchor='w')
+        key = (tuple(group.get(k) for k in ('source_type', 'theme', 'level', 'source_title'))
+               if group is not None else None)
+        state = self._flashcard_view_state(key, ('',))
+        query = tk.StringVar(body, value=state['filters'][0])
+        self.label(body, 'Tìm theo từ hoặc nghĩa', 10).pack(anchor='w', pady=(6, 0))
+        ttk.Entry(body, textvariable=query).pack(fill='x', pady=(0, 8))
+
+        def rows():
+            needle = query.get().strip().casefold()
+            return [word for word in words if needle in str(word['word']).removeprefix('[VI] ').casefold()
+                    or needle in str(word['meaning'] or '').casefold()]
+
+        def draw(parent, word):
+            row = self._flashcard_row(parent)
             if group is not None:
-                tk.Button(card,text='✕ Bỏ khỏi bộ',command=lambda wid=w['id'],g=group:self.remove_word_from_deck(g,wid),
-                          bg=TOKEN_COLORS['surface'],fg=TOKEN_COLORS['error'],activebackground=TOKEN_COLORS['tint'],activeforeground=TOKEN_COLORS['error'],bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
-            tk.Button(card,text='✎ Sửa',command=lambda row=w,g=group:self.edit_flashcard_word(row,g),
-                      bg=TOKEN_COLORS['tint'],fg=TOKEN_COLORS['text'],activebackground=TOKEN_COLORS['border'],activeforeground=TOKEN_COLORS['text'],bd=0,padx=10,pady=6,cursor='hand2').pack(side='right',padx=4)
-            self._ux_hover_flashcard(card)
+                self._flashcard_menu(row, ('Bỏ khỏi bộ', lambda: self.remove_word_from_deck(group, word['id'])))
+            self.action_button(row, 'Sửa', lambda: self.edit_flashcard_word(word, group)).pack(side='right')
+            text = tk.Frame(row, bg=row.cget('bg'))
+            text.pack(side='left', fill='x', expand=True)
+            text.columnconfigure(0, weight=1, uniform='word')
+            text.columnconfigure(1, weight=2, uniform='word')
+            self.label(text, str(word['word']).removeprefix('[VI] '), 12, True).grid(
+                row=0, column=0, sticky='w', padx=(0, 8))
+            self.label(text, word['meaning'] or '', 11).grid(row=0, column=1, sticky='w')
+
+        self._flashcard_list(body, state, 25, 'từ', rows, draw, query)
 
     def create_custom_deck(self):
         from tkinter import simpledialog

@@ -422,6 +422,20 @@ class Storage:
                 added+=cursor.rowcount
         return added
 
+    def delete_unclassified_word(self, student, word_id):
+        with self.conn:
+            deleted = self.conn.execute(
+                """DELETE FROM vocabulary WHERE student_id=? AND id=?
+                   AND NOT EXISTS (
+                       SELECT 1 FROM vocabulary_sources
+                       WHERE student_id=? AND vocabulary_id=?
+                   )""", (student, word_id, student, word_id))
+            if not deleted.rowcount:
+                return False
+            self.conn.execute('DELETE FROM reviews WHERE student_id=? AND vocabulary_id=?',
+                              (student, word_id))
+        return True
+
     def remove_word_from_deck(self, student, group, word_id):
         """Unlink only; the word and its review history stay in the library."""
         with self.conn:
@@ -3228,6 +3242,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             row = self._flashcard_row(parent)
             if group is not None:
                 self._flashcard_menu(row, ('Bỏ khỏi bộ', lambda: self.remove_word_from_deck(group, word['id'])))
+            else:
+                self._flashcard_menu(row, ('Xóa từ', lambda: self.delete_unclassified_flashcard_word(word)))
             self.action_button(row, 'Sửa', lambda: self.edit_flashcard_word(word, group)).pack(side='right')
             text = tk.Frame(row, bg=row.cget('bg'))
             text.pack(side='left', fill='x', expand=True)
@@ -3252,6 +3268,21 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if not messagebox.askyesno('Bỏ khỏi bộ','Bỏ từ này khỏi bộ thẻ?\n\nTừ vẫn còn trong thư viện và các bộ khác của em.',parent=self):return
         self.db.remove_word_from_deck(self.student['id'],group,word_id)
         self.flashcard_deck(group)
+
+    def delete_unclassified_flashcard_word(self, word):
+        name = str(word['word']).removeprefix('[VI] ')
+        if not messagebox.askyesno(
+            'Xóa từ', f'Xóa vĩnh viễn từ “{name}” và lịch sử ôn của từ này?',
+            icon='warning', parent=self,
+        ):
+            return
+        if not self.db.delete_unclassified_word(self.student['id'], word['id']):
+            messagebox.showwarning('Không xóa được', 'Từ này đã thay đổi hoặc đã thuộc một bộ thẻ.',
+                                   parent=self)
+        if self._deck_words(None):
+            self.flashcard_deck(None)
+        else:
+            self.flashcards()
 
     def _modal_dialog(self,title,width,height):
         dialog=tk.Toplevel(self)

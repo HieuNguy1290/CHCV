@@ -1,0 +1,561 @@
+{
+  "version": 2,
+  "common": {
+    "radius": {
+      "panel": 28,
+      "field": 18,
+      "button": 18,
+      "small": 12
+    },
+    "button_size": [
+      480,
+      144
+    ],
+    "surface": {
+      "file": "surface.png",
+      "size": [
+        720,
+        480
+      ],
+      "nine_slice": 56
+    },
+    "button_states": {
+      "hover": "sáng hơn khoảng 15%, nâng lên 1px, chuyển 0.12s",
+      "pressed": "tối hơn 15%, hạ xuống 1px",
+      "disabled": "không hoạt ảnh",
+      "focus": "viền 3px màu focus, cách 2px"
+    },
+    "respect_reduced_motion": "Nếu hệ điều hành bật giảm chuyển động thì tắt toàn bộ mục trong animations, hiển thị ảnh tĩnh."
+  },
+  "how_to_build": [
+    "1. Vẽ lớp nền: background.png phủ kín màn hình (cover).",
+    "2. Chồng lớp hiệu ứng nền lên trên: các sprite sao (Dark) hoặc bánh xe lịch (Light) và hệ hành tinh/kim tự tháp ở góc, theo mục animations.",
+    "3. Panel, thẻ: dùng surface.png dạng 9-slice (cắt 56px mỗi cạnh); đặt orbit_frame.png chồng lên mép nếu cần khung trang trí.",
+    "4. Ô nhập chữ: dùng surface.png, nền gần đặc để chữ rõ.",
+    "5. Nút: dùng ảnh trong buttons_plain/ làm nền theo trạng thái, đặt chữ lên trên, rồi chồng sprite trang trí và chạy hoạt ảnh tương ứng.",
+    "6. Nếu không cần chuyển động, dùng button_*.png ở thư mục gốc của chủ đề: ngôi sao hoặc kim tự tháp đã nằm sẵn trong ảnh."
+  ],
+  "themes": {
+    "dark": {
+      "name": "Dark · Không gian vũ trụ",
+      "assets": {
+        "background": "dark/background.png",
+        "surface": "dark/surface.png",
+        "buttons_baked": {
+          "primary": "dark/button_primary.png",
+          "secondary": "dark/button_secondary.png",
+          "hover": "dark/button_hover.png",
+          "pressed": "dark/button_pressed.png",
+          "disabled": "dark/button_disabled.png"
+        },
+        "buttons_plain": {
+          "primary": "dark/button_primary_plain.png",
+          "secondary": "dark/button_secondary_plain.png",
+          "hover": "dark/button_hover_plain.png",
+          "pressed": "dark/button_pressed_plain.png",
+          "disabled": "dark/button_disabled_plain.png"
+        },
+        "sparkle_corner": "dark/sparkle_corner.png",
+        "planet_system_corner": "dark/planet_system_corner.png",
+        "orbit_frame": "dark/orbit_frame.png",
+        "sprites": {
+          "primary": "dark/deco_primary.png",
+          "secondary": "dark/deco_secondary.png",
+          "glow": "dark/deco_shadow.png"
+        }
+      },
+      "colors": {
+        "bg": "#070d1f",
+        "surface": "#0e1a33",
+        "edge": "#2c4b7a",
+        "text": "#e6efff",
+        "muted": "#8ea6cf",
+        "primary": "#3b7bff",
+        "secondary": "#13233f",
+        "focus": "#6aa0ff"
+      },
+      "animations": [
+        {
+          "id": "twinkle_stars",
+          "target": "nền: rải ngẫu nhiên 90 sprite sprites/star_dot.png",
+          "spawn": {
+            "count": 90,
+            "size_px": [
+              1,
+              2.8
+            ],
+            "region": "hai mép màn hình, vùng giữa (x 22–78%, y 12–88%) chỉ giữ khoảng 20% số sao"
+          },
+          "keyframes": {
+            "0%,100%": {
+              "opacity": 0.12,
+              "scale": 0.6
+            },
+            "50%": {
+              "opacity": 1,
+              "scale": 1.25
+            }
+          },
+          "duration_s": [
+            2,
+            5
+          ],
+          "delay_s": "ngẫu nhiên âm 0–5",
+          "easing": "ease-in-out",
+          "loop": true
+        },
+        {
+          "id": "twinkle_sparkles",
+          "target": "nền: 14 sprite sprites/sparkle_star.png, đặt ở mép",
+          "spawn": {
+            "count": 14,
+            "size_px": [
+              10,
+              24
+            ],
+            "glow": "bóng sáng xanh nhạt #8fb4ff bán kính 5px"
+          },
+          "keyframes": {
+            "0%,100%": {
+              "opacity": 0.12,
+              "scale": 0.6
+            },
+            "50%": {
+              "opacity": 1,
+              "scale": 1.25
+            }
+          },
+          "duration_s": [
+            2.5,
+            5.5
+          ],
+          "easing": "ease-in-out",
+          "loop": true
+        },
+        {
+          "id": "solar_orbit",
+          "target": "planet_system_corner.png đặt góc trên trái, tâm mặt trời tại (150,150) trong ảnh 512x512, lệch ra ngoài màn hình khoảng -120px",
+          "keyframes": {
+            "to": {
+              "rotate_deg": 360
+            }
+          },
+          "pivot_px": [
+            150,
+            150
+          ],
+          "duration_s": 90,
+          "easing": "linear",
+          "loop": true,
+          "note": "Ảnh gộp nên cả hệ quay đều một tốc độ. Bản web quay từng hành tinh riêng (14s, 26s, 40s, 62s, 90s); muốn giống hệt thì cần tách từng hành tinh thành lớp riêng."
+        },
+        {
+          "id": "button_star_twinkle",
+          "target": "sprites/button_star.png đặt trên buttons_plain/button_*.png, trừ trạng thái disabled",
+          "position_px": {
+            "center": [
+              432,
+              36
+            ],
+            "size": 30
+          },
+          "keyframes": {
+            "0%,100%": {
+              "opacity": 0.12,
+              "scale": 0.6
+            },
+            "50%": {
+              "opacity": 1,
+              "scale": 1.25
+            }
+          },
+          "duration_s": 3,
+          "easing": "ease-in-out",
+          "loop": true,
+          "states": [
+            "primary",
+            "secondary",
+            "hover",
+            "pressed"
+          ]
+        }
+      ]
+    },
+    "light": {
+      "name": "Light · Văn minh Maya",
+      "assets": {
+        "background": "light/background.png",
+        "surface": "light/surface.png",
+        "buttons_baked": {
+          "primary": "light/button_primary.png",
+          "secondary": "light/button_secondary.png",
+          "hover": "light/button_hover.png",
+          "pressed": "light/button_pressed.png",
+          "disabled": "light/button_disabled.png"
+        },
+        "buttons_plain": {
+          "primary": "light/button_primary_plain.png",
+          "secondary": "light/button_secondary_plain.png",
+          "hover": "light/button_hover_plain.png",
+          "pressed": "light/button_pressed_plain.png",
+          "disabled": "light/button_disabled_plain.png"
+        },
+        "sparkle_corner": "light/sparkle_corner.png",
+        "planet_system_corner": "light/planet_system_corner.png",
+        "orbit_frame": "light/orbit_frame.png",
+        "sprites": {
+          "primary": "light/deco_primary.png",
+          "secondary": "light/deco_secondary.png",
+          "shadow": "light/deco_shadow.png"
+        }
+      },
+      "colors": {
+        "bg": "#fbf5e4",
+        "surface": "#fffdf6",
+        "edge": "#e2d4ac",
+        "text": "#3a2f1c",
+        "muted": "#7a6a46",
+        "primary": "#2f8f7e",
+        "secondary": "#f3e9cb",
+        "focus": "#2f8f7e"
+      },
+      "animations": [
+        {
+          "id": "calendar_wheel_spin",
+          "target": "sparkle_corner.png (bánh xe lịch Maya) đặt góc trên phải, lệch ra ngoài màn hình khoảng -80px",
+          "keyframes": {
+            "to": {
+              "rotate_deg": 360
+            }
+          },
+          "pivot": "tâm ảnh",
+          "duration_s": 240,
+          "easing": "linear",
+          "loop": true
+        },
+        {
+          "id": "button_pyramid_float",
+          "target": "sprites/button_pyramid_primary.png hoặc _secondary.png đặt trên buttons_plain/button_*.png, trừ trạng thái disabled",
+          "position_px": {
+            "left": 28,
+            "top": 28,
+            "size": [
+              40,
+              36
+            ]
+          },
+          "pressed_top_px": 37,
+          "keyframes": {
+            "0%,100%": {
+              "translate_y_px": 0
+            },
+            "50%": {
+              "translate_y_px": -4
+            }
+          },
+          "duration_s": 3,
+          "easing": "ease-in-out",
+          "loop": true,
+          "states": [
+            "primary",
+            "secondary",
+            "hover",
+            "pressed"
+          ]
+        },
+        {
+          "id": "button_pyramid_shadow",
+          "target": "sprites/button_pyramid_shadow.png đứng yên dưới kim tự tháp",
+          "position_px": {
+            "left": 26,
+            "top": 98,
+            "size": [
+              40,
+              8
+            ]
+          },
+          "animated": false
+        }
+      ]
+    }
+  },
+  "motion": {
+    "reduced_motion": "Nếu hệ thống bật giảm chuyển động: tắt MỌI hoạt ảnh bên dưới, chỉ hiển thị sprite ở trạng thái đứng yên.",
+    "button_coordinate_space": [
+      480,
+      144
+    ],
+    "dark": {
+      "button_deco": {
+        "sprite": {
+          "primary": "dark/deco_primary.png",
+          "secondary": "dark/deco_secondary.png",
+          "glow": "dark/deco_shadow.png"
+        },
+        "star": {
+          "center": [
+            432,
+            36
+          ],
+          "size": [
+            45,
+            45
+          ]
+        },
+        "glow": {
+          "center": [
+            432,
+            36
+          ],
+          "size": [
+            60,
+            60
+          ]
+        },
+        "base_images": "dark/button_{state}_plain.png",
+        "states": {
+          "idle": {
+            "loop": true,
+            "reverse": true,
+            "duration_ms": 3000,
+            "easing": "easeInOut",
+            "star": {
+              "opacity": [
+                0.12,
+                1.0
+              ],
+              "scale": [
+                0.6,
+                1.25
+              ]
+            },
+            "glow": {
+              "opacity": [
+                0,
+                0.5
+              ]
+            }
+          },
+          "hover": {
+            "enter_ms": 350,
+            "easing": "easeOut",
+            "star": {
+              "rotate_deg": 90,
+              "scale_to": 1.7,
+              "opacity_to": 1.0
+            },
+            "glow": {
+              "opacity_to": 1.0
+            },
+            "then_loop": {
+              "duration_ms": 1200,
+              "star": {
+                "opacity": [
+                  0.5,
+                  1.0
+                ],
+                "scale": [
+                  1.5,
+                  1.8
+                ]
+              }
+            },
+            "exit_ms": 250
+          },
+          "pressed": {
+            "star": {
+              "scale_to": 0.8
+            },
+            "duration_ms": 100
+          },
+          "disabled": {
+            "hide_deco": true
+          }
+        }
+      },
+      "scene": {
+        "twinkle_stars": {
+          "count": 90,
+          "size_px": [
+            1,
+            2.8
+          ],
+          "period_s": [
+            2,
+            5
+          ],
+          "random_delay": true,
+          "opacity": [
+            0.12,
+            1.0
+          ],
+          "scale": [
+            0.6,
+            1.3
+          ],
+          "avoid_center": {
+            "x": [
+              0.22,
+              0.78
+            ],
+            "y": [
+              0.12,
+              0.88
+            ],
+            "skip_chance": 0.8
+          }
+        },
+        "sparkles": {
+          "count": 14,
+          "size_px": [
+            10,
+            24
+          ],
+          "period_s": [
+            2.5,
+            5.5
+          ],
+          "asset": "dark/sparkle_corner.png (hoặc vẽ 4 cánh)"
+        },
+        "solar_system": {
+          "asset": "dark/planet_system_corner.png",
+          "anchor": "top-left",
+          "offset": [
+            -120,
+            -120
+          ],
+          "orbit_rotation_s": [
+            14,
+            26,
+            40,
+            62,
+            90
+          ],
+          "pivot": "tâm mặt trời [150,150] trong ảnh",
+          "easing": "linear",
+          "loop": true,
+          "note": "Ảnh PNG là một khối; muốn quay từng hành tinh hãy tách lớp, hoặc chỉ quay nhẹ cả ảnh 120s."
+        },
+        "gas_giant_moons_s": [
+          34,
+          70
+        ]
+      }
+    },
+    "light": {
+      "button_deco": {
+        "sprite": {
+          "primary": "light/deco_primary.png",
+          "secondary": "light/deco_secondary.png",
+          "shadow": "light/deco_shadow.png"
+        },
+        "pyramid": {
+          "center": [
+            48,
+            46
+          ],
+          "size": [
+            40,
+            36
+          ]
+        },
+        "shadow": {
+          "center": [
+            46,
+            104
+          ],
+          "size": [
+            40,
+            8
+          ]
+        },
+        "base_images": "light/button_{state}_plain.png",
+        "states": {
+          "idle": {
+            "loop": true,
+            "reverse": true,
+            "duration_ms": 3000,
+            "easing": "easeInOut",
+            "pyramid": {
+              "translate_y_px": [
+                0,
+                -4
+              ]
+            },
+            "shadow": {
+              "scale_x": [
+                1.0,
+                0.9
+              ],
+              "opacity": [
+                0.35,
+                0.28
+              ]
+            }
+          },
+          "hover": {
+            "enter_ms": 300,
+            "easing": "easeOut",
+            "pyramid": {
+              "translate_y_to_px": -10
+            },
+            "shadow": {
+              "scale_x_to": 0.65,
+              "opacity_to": 0.5
+            },
+            "then_loop": {
+              "duration_ms": 1200,
+              "pyramid": {
+                "translate_y_px": [
+                  -10,
+                  -6
+                ]
+              }
+            },
+            "exit_ms": 250
+          },
+          "pressed": {
+            "pyramid": {
+              "translate_y_to_px": 3
+            },
+            "shadow": {
+              "scale_x_to": 1.1
+            },
+            "duration_ms": 100
+          },
+          "disabled": {
+            "hide_deco": true
+          }
+        }
+      },
+      "scene": {
+        "calendar_wheel": {
+          "asset": "light/sparkle_corner.png",
+          "anchor": "top-right",
+          "offset": [
+            -80,
+            -80
+          ],
+          "size": 320,
+          "rotate_deg_per_loop": 360,
+          "duration_s": 240,
+          "easing": "linear",
+          "loop": true
+        },
+        "pyramids": "đứng yên",
+        "jungle": "đứng yên (có thể thêm đung đưa ±2° chu kỳ 6s)"
+      }
+    }
+  },
+  "guide": [
+    "1. Chép thư mục dark/ và light/ vào assets của app.",
+    "2. Đọc theme.json, chọn theme theo hệ thống hoặc nút chuyển.",
+    "3. Vẽ nền: background.png full màn, rồi đặt sparkle_corner / planet_system_corner theo motion.<theme>.scene.",
+    "4. Panel/card: dùng surface.png dạng 9-slice (nine_slice=56), thêm orbit_frame.png đè lên nếu cần.",
+    "5. Nút: dùng button_{state}_plain.png làm nền, chồng sprite deco_*.png theo button_deco; tọa độ tính trên khung 480x144 rồi nhân tỉ lệ theo chiều rộng nút thật.",
+    "6. Hover/pressed/disabled: đổi ảnh nền theo state và chạy hoạt ảnh tương ứng trong button_deco.states.",
+    "7. Dự phòng tĩnh: button_{state}.png (không _plain) đã vẽ sẵn sao/kim tự tháp, dùng khi không cần hoạt ảnh.",
+    "8. Tôn trọng reduced_motion.",
+    "9. Chữ trên nút Maya căn lệch phải ~12px để tránh kim tự tháp."
+  ]
+}

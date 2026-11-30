@@ -4,6 +4,9 @@ from tuhoc.ui.ui_tokens import COLORS as TOKEN_COLORS, font_at
 import datetime
 import time
 import tkinter as tk
+from PIL import Image, ImageEnhance, ImageOps, ImageTk
+from tuhoc.ui.app_theme import asset, button_motion, resolve_image, surface_inset
+from tuhoc.ui.theme_images import button_frame, nine_slice
 from tuhoc.ui.ui_components import Card, ProgressRing, ProgressBar, Toast, bind_hover
 from tuhoc.ui.ui_motion import smoothstep, MotionJobs
 from tuhoc.ui.theme_config import UI_COLORS
@@ -91,6 +94,188 @@ class HomeDashboard:
             self._title_lbl.configure(fg=self._title_bg)
         self._populate()
 
+    def _theme_hero(self, hero, button):
+        theme = self.app._display_settings.get('ui_appearance')
+        if theme not in ('dark', 'light'):
+            return
+        background = asset(theme, 'background')
+        corner = asset(theme, 'planet_system_corner' if theme == 'dark' else 'sparkle_corner')
+        photos = {}
+        def photo(image, state):
+            image = image.resize((220, 66), Image.Resampling.LANCZOS)
+            if state == 'hover':
+                image = ImageEnhance.Brightness(image).enhance(.82)
+            return ImageTk.PhotoImage(image, master=button)
+
+        for state in ('primary', 'hover', 'pressed'):
+            path = asset(theme, 'buttons_baked', state)
+            if path:
+                try:
+                    with Image.open(path) as source:
+                        photos[state] = photo(source.convert('RGBA'), state)
+                except OSError:
+                    continue
+        if 'primary' in photos:
+            button._theme_photos = photos
+            button.configure(image=photos['primary'], compound='center', padx=0, pady=0,
+                             fg='#ffffff', activeforeground='#ffffff', bg=hero.cget('bg'),
+                             activebackground=hero.cget('bg'),
+                             highlightcolor=TOKEN_COLORS['focus'])
+            def activate(_event):
+                button.invoke()
+                return 'break'
+            button.bind('<space>', activate)
+            button.bind('<Return>', activate)
+            self._theme_button_motion(button, theme, photos, photo)
+        if background is None:
+            return
+        try:
+            with Image.open(background) as source:
+                scene = source.convert('RGB')
+                scene.thumbnail((720, 1280))
+            decoration = None
+            if corner:
+                with Image.open(corner) as source:
+                    decoration = source.convert('RGBA')
+                    decoration.thumbnail((148, 148))
+        except OSError:
+            return
+        backdrop = tk.Label(hero, bd=0, highlightthickness=0)
+        backdrop.place(x=0, y=0, relwidth=1, relheight=1, bordermode='outside')
+        backdrop.lower()
+        last_size = None
+        cover = None
+        job = None
+        start = time.monotonic()
+
+        def paint_scene():
+            if cover is None:
+                return
+            frame = cover.copy()
+            if decoration is not None and frame.width >= 520:
+                sprite = decoration
+                if not getattr(self.app, 'reduce_motion', False):
+                    period = 120 if theme == 'dark' else 240
+                    angle = (time.monotonic() - start) * 360 / period
+                    pivot = None if theme == 'light' else tuple(edge * 150 / 512 for edge in sprite.size)
+                    sprite = sprite.rotate(-angle, Image.Resampling.BICUBIC, center=pivot)
+                frame.alpha_composite(sprite, (frame.width - sprite.width - 100, 0))
+            backdrop._theme_photo = ImageTk.PhotoImage(frame, master=backdrop)
+            backdrop.configure(image=backdrop._theme_photo)
+
+        def stop(_event=None):
+            nonlocal job
+            if job is not None:
+                hero.after_cancel(job)
+                job = None
+
+        def tick():
+            nonlocal job
+            job = None
+            if hero.winfo_ismapped() and not getattr(self.app, 'reduce_motion', False):
+                paint_scene()
+                job = hero.after(250, tick)
+
+        def paint(event):
+            nonlocal last_size, cover
+            if event.widget is not hero:
+                return
+            size = event.width, event.height
+            if size != last_size and min(size) >= 2:
+                last_size = size
+                cover = ImageOps.fit(scene, size, Image.Resampling.LANCZOS).convert('RGBA')
+                paint_scene()
+
+        hero.bind('<Configure>', paint, add='+')
+        if decoration is not None and not getattr(self.app, 'reduce_motion', False):
+            hero.bind('<Map>', lambda _e: tick() if job is None else None, add='+')
+            hero.bind('<Unmap>', stop, add='+')
+            hero.bind('<Destroy>', stop, add='+')
+
+    def _theme_button_motion(self, button, theme, photos, photo):
+        motion = button_motion(theme)
+        frames = {}
+        deco = ()
+        if motion and not getattr(self.app, 'reduce_motion', False):
+            try:
+                for state in photos:
+                    with Image.open(asset(theme, 'buttons_plain', state)) as source:
+                        frames[state] = source.convert('RGBA')
+                sprites = motion['sprite']
+                layers = []
+                for role in ('primary', 'glow' if theme == 'dark' else 'shadow'):
+                    with Image.open(resolve_image(sprites[role])) as source:
+                        layers.append(source.convert('RGBA'))
+                deco = tuple(layers)
+            except (OSError, KeyError, AttributeError, TypeError):
+                frames.clear()
+
+        state = 'primary'
+        job = None
+        started = time.monotonic()
+
+        def stop(_event=None):
+            nonlocal job
+            if job is not None:
+                button.after_cancel(job)
+                job = None
+
+        def tick():
+            nonlocal job
+            job = None
+            if not button.winfo_ismapped() or button.cget('state') == 'disabled':
+                return
+            elapsed = (time.monotonic() - started) * 1000
+            try:
+                image = button_frame(frames[state], theme, state, motion, deco, elapsed)
+                button._theme_frame = photo(image, state)
+                button.configure(image=button._theme_frame)
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):
+                frames.clear()
+                button.configure(image=photos.get(state, photos['primary']))
+                return
+            job = button.after(50, tick)
+
+        def change(new_state):
+            nonlocal state, started
+            stop()
+            state, started = new_state, time.monotonic()
+            button.configure(image=photos.get(state, photos['primary']))
+            if state in frames:
+                tick()
+
+        for event, value in (('<Enter>', 'hover'), ('<Leave>', 'primary'),
+                             ('<ButtonPress-1>', 'pressed'), ('<ButtonRelease-1>', 'hover'),
+                             ('<Map>', 'primary')):
+            button.bind(event, lambda _e, s=value: change(s), add='+')
+        button.bind('<Unmap>', stop, add='+')
+        button.bind('<Destroy>', stop, add='+')
+
+    def _theme_panel(self, panel):
+        path = asset(self.app._display_settings.get('ui_appearance'), 'surface')
+        if path is None:
+            return
+        try:
+            with Image.open(path) as source:
+                surface = source.convert('RGBA')
+        except OSError:
+            return
+        backdrop = tk.Label(panel, bd=0, highlightthickness=0, bg=panel.cget('bg'))
+        backdrop.place(x=0, y=0, relwidth=1, relheight=1, bordermode='outside')
+        backdrop.lower()
+        last_size = None
+
+        def paint(event):
+            nonlocal last_size
+            size = event.width, event.height
+            if size != last_size and min(size) > 2:
+                last_size = size
+                backdrop._theme_photo = ImageTk.PhotoImage(
+                    nine_slice(surface, size, surface_inset()), master=backdrop)
+                backdrop.configure(image=backdrop._theme_photo)
+
+        panel.bind('<Configure>', paint, add='+')
+
     def _populate(self):
         if not self.alive:return
         # Cover the grid while widgets are built: any redraw (e.g. update_idletasks used
@@ -156,23 +341,28 @@ class HomeDashboard:
         W={'hooks':{},'cards':[]}
         def stage_0():
             if not self.alive:return
-            hero=tk.Frame(left,bg=TOKEN_COLORS['primary'],padx=22,pady=20);hero.pack(fill='x',pady=(0,18))
+            themed = app._display_settings.get('ui_appearance') in ('dark', 'light')
+            hero_bg = TOKEN_COLORS['surface' if themed else 'primary']
+            hero_fg = TOKEN_COLORS['text'] if themed else 'white'
+            hero=tk.Frame(left,bg=hero_bg,padx=22,pady=20);hero.pack(fill='x',pady=(0,18))
             hero.grid_columnconfigure(0,weight=1)
-            self.label(hero,f"Chào {app.student['name']} · Welcome back",12,fg='white',bg=TOKEN_COLORS['primary']).grid(row=0,column=0,sticky='w')
+            self.label(hero,f"Chào {app.student['name']} · Welcome back",12,fg=hero_fg,bg=hero_bg).grid(row=0,column=0,sticky='w')
             new=not completed
             title='Bắt đầu học · Start' if new else f'Tiếp tục: {next_lesson[0]} · Level {next_lesson[1]}' if next_lesson else 'Bắt đầu học · Start'
-            self.label(hero,title,19,True,'white',TOKEN_COLORS['primary'],wraplength=510,justify='left').grid(row=1,column=0,sticky='w',pady=(9,5))
-            self.label(hero,f'Bài {next_lesson[2]}/{self._lessons(next_lesson[3],next_lesson[1])}' if next_lesson else 'Chọn bài học đầu tiên',11,fg='white',bg=TOKEN_COLORS['primary']).grid(row=2,column=0,sticky='w')
+            self.label(hero,title,19,True,hero_fg,hero_bg,wraplength=510,justify='left').grid(row=1,column=0,sticky='w',pady=(9,5))
+            self.label(hero,f'Bài {next_lesson[2]}/{self._lessons(next_lesson[3],next_lesson[1])}' if next_lesson else 'Chọn bài học đầu tiên',11,fg=hero_fg,bg=hero_bg).grid(row=2,column=0,sticky='w')
             btn=self.button(hero,'Học tiếp · Continue' if not new else 'Bắt đầu học · Start',app.topic_page,False)
             btn.grid(row=3,column=0,sticky='w',pady=(16,0))
             btn.bind('<Return>',lambda e:app.topic_page(),add='+')
             lesson_n=self._lessons(next_lesson[3],next_lesson[1]) if next_lesson else 10
             pct=(sum(1 for i in range(1,lesson_n+1) if next_lesson and f'{next_lesson[3]}:{next_lesson[1]}:{i}' in completed)/lesson_n) if next_lesson else 0
             ring=ProgressRing(hero,value=pct,
-                              size=96,stroke=8,bg=TOKEN_COLORS['primary'],
-                              track=TOKEN_COLORS['progress_track'],progress=TOKEN_COLORS['accent'],
-                              text_color='white',text_font=font_at(16,'bold'))
+                              size=96,stroke=8,bg=hero_bg,
+                              track=TOKEN_COLORS['border' if themed else 'progress_track'],
+                              progress=TOKEN_COLORS['primary' if themed else 'accent'],
+                              text_color=hero_fg,text_font=font_at(16,'bold'))
             ring.grid(row=0,column=1,rowspan=4,padx=(12,0))
+            self._theme_hero(hero, btn)
             W['hero']=hero
         def stage_1():
             if not self.alive:return
@@ -217,6 +407,7 @@ class HomeDashboard:
             if not quest_rows:self.label(quest,'Bạn đã hoàn thành các nhiệm vụ hiện có!',10,fg=TOKEN_COLORS['muted'],wraplength=260).pack(anchor='w')
             self.button(quest,'Xem tất cả nhiệm vụ',app.level_achievements_page,False).pack(anchor='w',pady=(8,0))
             W['quest']=quest
+            self._theme_panel(quest)
         def stage_4():
             if not self.alive:return
             streak_card=Card(right);streak_card.pack(fill='x')
@@ -229,6 +420,7 @@ class HomeDashboard:
                 job=app.after(1000,tick);self._timers.add(job)
             tick()
             W['streak']=streak_card
+            self._theme_panel(streak_card)
             self._enter_binding=None
 
         stage_0();stage_1();stage_2();stage_3();stage_4()
@@ -253,7 +445,8 @@ class HomeDashboard:
                 app._navigate_to(action)
                 app.morph.arrive('home-forward',app._page_heading)
             button.configure(command=open_page)
-            if section is W['hero']:button.unbind('<Return>')
+            if section is W['hero'] and not hasattr(button, '_theme_photos'):
+                button.unbind('<Return>')
             if returning and returning[0] == action.__name__:
                 def restore(section=section,button=button):
                     app.active_scroll_canvas.yview_moveto(returning[2])

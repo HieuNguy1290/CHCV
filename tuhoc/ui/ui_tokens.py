@@ -1,5 +1,6 @@
 """Shared visual values for the TuHoc Tk desktop interface."""
 from collections.abc import Mapping
+from tuhoc.ui.app_theme import palette as asset_palette
 
 _BASE_COLORS = {
     'primary':'#2F7A50', 'primary_dark':'#1F5A3A', 'primary_hover':'#286A45',
@@ -16,9 +17,15 @@ APPEARANCE_NAMES = {
     'forest': 'Xanh lá',
     'ocean': 'Xanh biển',
     'plum': 'Tím mận',
-    'dark': 'Tối',
+    'dark': 'Tối · Không gian vũ trụ',
+    'light': 'Sáng · Văn minh Maya',
 }
 _APPEARANCE_OVERRIDES = {
+    'light': {
+        'background': '#fbf5e4', 'surface': '#fffdf6', 'text': '#3a2f1c',
+        'primary': '#206d5f', 'primary_dark': '#1b5b50', 'primary_hover': '#246e61',
+        'primary_text': '#206d5f', 'disabled': '#eee5ce', 'disabled_text': '#695937',
+    },
     'forest': {},
     'ocean': {
         'primary': '#205C91', 'primary_dark': '#16446D', 'primary_hover': '#194F7E',
@@ -44,7 +51,11 @@ _APPEARANCE_OVERRIDES = {
 def appearance_colors(name):
     if not isinstance(name, str):
         name = 'forest'
-    palette = {**_BASE_COLORS, **_APPEARANCE_OVERRIDES.get(name, {})}
+    colors = asset_palette(name)
+    if colors:
+        # Existing primary buttons use white text. Keep the accessible fill.
+        colors.pop('primary')
+    palette = {**_BASE_COLORS, **_APPEARANCE_OVERRIDES.get(name, {}), **colors}
     if 'primary_text' not in _APPEARANCE_OVERRIDES.get(name, {}):
         palette['primary_text'] = palette['primary']
     palette['progress_track'] = palette['primary_text'] if name == 'dark' else palette['tint']

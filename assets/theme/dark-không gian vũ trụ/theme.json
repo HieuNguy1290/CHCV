@@ -27,7 +27,7 @@
     "disabled": "#46536E"
   },
   "slicing": {
-    "button_corner": 18,
+    "button_corner": 22,
     "surface_corner": 18
   },
   "usage": "Concept crops from ui-assets.png. Replace crops with clean exports before production integration."

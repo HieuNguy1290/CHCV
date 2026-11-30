@@ -1,0 +1,13 @@
+Nuitka>=2.8,<3
+pygame==2.6.1
+Pillow==13.0.0
+numpy==2.4.3
+mutagen==1.47.0
+openpyxl
+reportlab
+soundfile
+soundcard
+mss
+opencv-python
+imageio-ffmpeg
+psutil

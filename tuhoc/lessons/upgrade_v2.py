@@ -206,7 +206,8 @@ class GameAppMixin:
             # One canonical root: TuHoc/mon_hoc/{tieng_anh,tieng_viet}/{level_*.json,images/}.
             # Import old installed files ONCE, never overwrite a student's edits.
             from tuhoc.lessons.unified_subjects import prepare_subject
-            state['data']=prepare_subject(PROJECT_ROOT,self.lang,PROJECT_ROOT,legacy_root=self.data_dir)
+            root = self.data_dir if getattr(sys, 'frozen', False) else PROJECT_ROOT
+            state['data']=prepare_subject(root,self.lang,PROJECT_ROOT,legacy_root=self.data_dir)
         def curriculum():self.curriculum=Curriculum(state['data'])
         def learning():self.learning=LearningService(self.db,self.curriculum)
         def settings():self._display_settings=self._read_display_settings()
@@ -214,7 +215,8 @@ class GameAppMixin:
     def _setup_language(self):
         for step in self._setup_language_steps():step()
     def _read_display_settings(self):
-        p=PROJECT_ROOT/'mon_hoc'/'hien_thi.json'
+        root = self.data_dir if getattr(sys, 'frozen', False) else PROJECT_ROOT
+        p=root/'mon_hoc'/'hien_thi.json'
         defaults={'image_width':350,'image_height':240,'word_size':32,'text_size':18,
                   'title_size':20,'content_size':18,'title_color':'#285D40',
                   'content_color':'#233C2A','auto_next':False, 'dragon_feedback_enabled':False}
@@ -228,7 +230,8 @@ class GameAppMixin:
             defaults['content_size']=int(defaults.get('text_size',18))
         return defaults
     def _save_display_settings(self):
-        p=PROJECT_ROOT/'mon_hoc'/'hien_thi.json';p.parent.mkdir(parents=True,exist_ok=True)
+        root = self.data_dir if getattr(sys, 'frozen', False) else PROJECT_ROOT
+        p=root/'mon_hoc'/'hien_thi.json';p.parent.mkdir(parents=True,exist_ok=True)
         p.write_text(json.dumps(self._display_settings,ensure_ascii=False,indent=2),encoding='utf8')
     def display_settings(self):
         body=self.layout('⚙  Cài đặt hiển thị')
@@ -1245,7 +1248,8 @@ class GameAppMixin:
             subject_dir=self.curriculum.data_dir
             try:
                 from tuhoc.lessons.unified_subjects import prepare_subject
-                subject_dir=prepare_subject(PROJECT_ROOT,lang,PROJECT_ROOT,legacy_root=self.data_dir)
+                root = self.data_dir if getattr(sys, 'frozen', False) else PROJECT_ROOT
+                subject_dir=prepare_subject(root,lang,PROJECT_ROOT,legacy_root=self.data_dir)
                 themes=theme_list(subject_dir)
             except Exception:themes=[]
             for theme,title_theme,*_ in themes:

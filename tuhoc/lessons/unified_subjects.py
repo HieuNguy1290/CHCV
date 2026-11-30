@@ -12,6 +12,14 @@ def prepare_subject(data_root,language,bundle_root,legacy_root=None):
     if language not in SUBJECTS:raise ValueError('Unknown language')
     folder=data_root/'mon_hoc'/SUBJECTS[language]
     folder.mkdir(parents=True,exist_ok=True)
+    seed = bundle_root / 'mon_hoc' / SUBJECTS[language]
+    if seed.resolve() != folder.resolve() and seed.is_dir():
+        for source in seed.rglob('*'):
+            if source.is_file():
+                dest = folder / source.relative_to(seed)
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, dest)
     output=folder/'content_library';output.mkdir(exist_ok=True)
     (folder/'images').mkdir(exist_ok=True)
     demo=bundle_root/'DU_LIEU_MAU'/SUBJECTS[language]/'hinh_mau.png'

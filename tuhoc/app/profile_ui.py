@@ -159,12 +159,15 @@ class ProfilePage:
 
     def dialog(self,title):
         if self.popup:self.close_popup()
-        overlay=tk.Frame(self.root,bg=TOKEN_COLORS['tint']);overlay.place(relx=0,rely=0,relwidth=1,relheight=1);overlay.lift()
+        overlay=tk.Frame(self.root,bg=C['tint']);overlay.place(relx=0,rely=0,relwidth=1,relheight=1);overlay.lift()
         panel=tk.Frame(overlay,bg=C['surface'],highlightthickness=2,highlightbackground=C['border'],padx=30,pady=25)
         panel.place(relx=.5,rely=.5,anchor='center',width=420,height=350)
         tk.Label(panel,text=title,font=font_at(20, 'bold'),fg=C['text'],bg=C['surface']).pack(anchor='w',pady=(0,14))
         self.popup=overlay
-        self.animate(180,lambda t:panel.place_configure(width=round(399+21*t),height=round(333+17*t)))
+        def animate_panel(t):
+            if panel.winfo_exists():
+                panel.place_configure(width=round(399+21*t),height=round(333+17*t))
+        self.animate(180,animate_panel)
         return panel
 
     def close_popup(self):
@@ -179,8 +182,11 @@ class ProfilePage:
     def error(self,panel,msg,field):
         tk.Label(panel,text=msg,fg=C['error'],bg=C['surface'],font=font_at(10)).pack(anchor='w')
         if self.jobs.reduced:return
-        x=field.winfo_manager()
-        self.animate(200,lambda t:field.configure(highlightbackground=C['error'] if int(t*10)%2==0 else C['border']))
+        if isinstance(field, tk.Entry):
+            def animate_field(t):
+                if field.winfo_exists():
+                    field.configure(highlightbackground=C['error'] if int(t*10)%2==0 else C['border'])
+            self.animate(200,animate_field)
 
     def create_popup(self):
         p=self.dialog('Tạo tài khoản · New profile')

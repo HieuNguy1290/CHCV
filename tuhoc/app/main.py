@@ -423,18 +423,23 @@ class Storage:
         return added
 
     def delete_unclassified_word(self, student, word_id):
+        return bool(self.delete_unclassified_words(student, (word_id,)))
+
+    def delete_unclassified_words(self, student, word_ids):
+        count = 0
         with self.conn:
-            deleted = self.conn.execute(
-                """DELETE FROM vocabulary WHERE student_id=? AND id=?
-                   AND NOT EXISTS (
-                       SELECT 1 FROM vocabulary_sources
-                       WHERE student_id=? AND vocabulary_id=?
-                   )""", (student, word_id, student, word_id))
-            if not deleted.rowcount:
-                return False
-            self.conn.execute('DELETE FROM reviews WHERE student_id=? AND vocabulary_id=?',
-                              (student, word_id))
-        return True
+            for word_id in word_ids:
+                deleted = self.conn.execute(
+                    """DELETE FROM vocabulary WHERE student_id=? AND id=?
+                       AND NOT EXISTS (
+                           SELECT 1 FROM vocabulary_sources
+                           WHERE student_id=? AND vocabulary_id=?
+                       )""", (student, word_id, student, word_id))
+                if deleted.rowcount:
+                    self.conn.execute('DELETE FROM reviews WHERE student_id=? AND vocabulary_id=?',
+                                      (student, word_id))
+                    count += 1
+        return count
 
     def remove_word_from_deck(self, student, group, word_id):
         """Unlink only; the word and its review history stay in the library."""
@@ -3219,6 +3224,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 side='left', padx=6)
             self._flashcard_menu(bar, ('Sửa tên', lambda: self.rename_flashcard_deck(group)),
                                  ('Xóa bộ', lambda: self.delete_flashcard_deck(group)))
+        if group is None and words:
+            self.action_button(bar, 'Xóa tất cả', self.delete_all_unclassified_flashcard_words).pack(
+                side='left', padx=6)
         if words:
             self.action_button(bar, '▶ Ôn cả bộ', lambda: self.start_flashcard_session(group, False)).pack(
                 side='right', padx=4)
@@ -3268,6 +3276,20 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if not messagebox.askyesno('Bỏ khỏi bộ','Bỏ từ này khỏi bộ thẻ?\n\nTừ vẫn còn trong thư viện và các bộ khác của em.',parent=self):return
         self.db.remove_word_from_deck(self.student['id'],group,word_id)
         self.flashcard_deck(group)
+
+    def delete_all_unclassified_flashcard_words(self):
+        word_ids = [word['id'] for word in self._deck_words(None)]
+        if not word_ids or not messagebox.askyesno(
+            'Xóa tất cả từ chưa phân loại',
+            f'Xóa vĩnh viễn {len(word_ids)} từ chưa phân loại và lịch sử ôn của chúng?',
+            icon='warning', parent=self,
+        ):
+            return
+        self.db.delete_unclassified_words(self.student['id'], word_ids)
+        if self._deck_words(None):
+            self.flashcard_deck(None)
+        else:
+            self.flashcards()
 
     def delete_unclassified_flashcard_word(self, word):
         name = str(word['word']).removeprefix('[VI] ')

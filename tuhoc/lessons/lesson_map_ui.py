@@ -2,6 +2,7 @@
 from tuhoc.ui.ui_tokens import COLORS as TOKEN_COLORS, font_at
 import tkinter as tk
 import tkinter.font as tkfont
+from tkinter import ttk
 import math
 from tuhoc.ui.theme_config import UI_COLORS as C
 from tuhoc.ui.ui_components import Card, Chip, ProgressBar, Tooltip, Toast, bind_hover
@@ -230,6 +231,8 @@ class LessonMap:
         right.configure(bg=C['background'],highlightbackground=C['background'])
         level_lbl=self.label(left,'Chọn Level · Select a level',14,True,fg=C['background']);level_lbl.pack(anchor='w',pady=(0,8))
         self._level_lbl=level_lbl
+        self.level_pager = tk.Frame(left, bg=C['background'])
+        self.level_pager.pack(side='bottom', fill='x')
         self.level_grid=tk.Frame(left,bg=C['background']);self.level_grid.pack(fill='both',expand=True)
         foot_lbl=self.label(left,'Công Cha Nghĩa Mẹ. Con mãi khắc ghi.',10,fg=C['background']);foot_lbl.pack(anchor='w',pady=6)
         self._foot_lbl=foot_lbl
@@ -556,7 +559,20 @@ class LessonMap:
         else:
             card.place_configure(x=0,y=0,relwidth=1,relheight=1,width=0,height=0)
 
-    def draw_levels(self,animate=True,delay=0):
+    def draw_pager(self, parent, page, total, size, unit, change):
+        for widget in parent.winfo_children():
+            widget.destroy()
+        pages = max(1, (total + size - 1) // size)
+        if pages == 1:
+            return
+        ttk.Button(parent, text='‹', width=3, command=lambda: change(page - 1),
+                   state='normal' if page else 'disabled').pack(side='left')
+        self.label(parent, f'{unit} {page * size + 1}–{min(total, (page + 1) * size)} / {total}',
+                   10, bg=parent.cget('bg')).pack(side='left', padx=6)
+        ttk.Button(parent, text='›', width=3, command=lambda: change(page + 1),
+                   state='normal' if page + 1 < pages else 'disabled').pack(side='left')
+
+    def draw_levels(self,animate=True,delay=0,page=None):
         self._level_animation+=1
         generation=self._level_animation
         cards=[];self._cards={};self._info={};self._titles=[]
@@ -564,13 +580,17 @@ class LessonMap:
         maximum=self.app._max_level(self.theme)
         if self.level>maximum or self.level<1 or not self.app.learning.unlocked(self.app.student['id'],self.theme,self.level):
             self.level=next((n for n in range(1,maximum+1) if self.app.learning.unlocked(self.app.student['id'],self.theme,n) and not self.app.db.lesson_completed(self.app.student['id'],f'{self.theme}_{n}')),1)
+        page = (self.level - 1) // 15 if page is None else page
+        first, last = page * 15 + 1, min(maximum, (page + 1) * 15)
+        self.draw_pager(self.level_pager, page, maximum, 15, 'Level',
+                        lambda target: self.draw_levels(animate=False, page=target))
         for col in range(5):self.level_grid.grid_columnconfigure(col,weight=1)
-        for n in range(1,maximum+1):
+        for n in range(first, last + 1):
             text,done,unlocked=self.status(n)
             bg=C['tint'] if done else C['studying'] if unlocked else C['disabled']
             edge=C['primary'] if n==self.level else '#C99A24' if unlocked and not done else C['border']
             slot=tk.Frame(self.level_grid,bg=C['background'],width=10)
-            slot.grid(row=(n-1)//5,column=(n-1)%5,padx=5,pady=5,sticky='nsew')
+            slot.grid(row=(n-first)//5,column=(n-first)%5,padx=5,pady=5,sticky='nsew')
             card=tk.Frame(self.level_grid,bg=bg,highlightbackground=edge,highlightthickness=2,
                           highlightcolor=C['focus'],takefocus=True,cursor='hand2')
             card._ready=False
@@ -589,7 +609,7 @@ class LessonMap:
             for widget in [card,*card.winfo_children()]:
                 widget.bind('<Button-1>',lambda e,k=n:self.select(k))
             def focus_level(event,origin=n):
-                target=max(1,min(maximum,origin+GRID_MOVES[event.keysym]))
+                target=max(first,min(last,origin+GRID_MOVES[event.keysym]))
                 self._cards[target][0].focus_set()
                 return 'break'
             for key in GRID_MOVES:
@@ -707,9 +727,11 @@ class LessonMap:
             Toast(self.app,'Level đang khóa');return
         morph=getattr(self.app,'morph',None)
         animate=self.map_mode and morph is not None and n!=self.level
-        if animate:
+        if animate and n in self._cards:
             morph.begin(self._cards[n][0],'level-detail',f'Level {n}')
         self.level=n;self.app._lesson_map_level=n;self.app._lesson_map_theme=self.theme
+        if n not in self._cards:
+            self.draw_levels(animate=False)
         # Restyle in place: no widget rebuild, no re-fade, no flicker.
         for k,(card,base) in self._cards.items():
             if not getattr(card,'_hover',False):
@@ -733,7 +755,7 @@ class LessonMap:
         try:return max(1,int(self.app._lesson_count(theme,level)))
         except Exception:return 10
 
-    def draw_detail(self,intro=None):
+    def draw_detail(self,intro=None,page=None):
         """intro=(text_start,rows_start) in ms plays the entrance; None shows instantly."""
         for w in self.details.winfo_children():w.destroy()
         content=tk.Frame(self.details,bg=C['surface'])
@@ -742,6 +764,17 @@ class LessonMap:
         head1.pack(anchor='w')
         head2=self.label(content,'Góc học tập!',10,fg=C['muted'],bg=C['surface'])
         head2.pack(anchor='w',pady=(4,12))
+        lesson_total = self._lesson_total(self.theme, self.level)
+        pages = self.app.__dict__.setdefault('_lesson_map_lesson_pages', {})
+        key = (self.app.student['id'], self.app.lang, self.theme, self.level)
+        previous = pages.get(key, 0)
+        page = previous if page is None else page
+        page = min(page, (lesson_total - 1) // 10)
+        pages[key] = page
+        pager = tk.Frame(content, bg=C['surface'])
+        pager.pack(side='bottom', fill='x', pady=(6, 0))
+        self.draw_pager(pager, page, lesson_total, 10, 'Lesson',
+                        lambda target: self.draw_detail(page=target))
         canvas=tk.Canvas(content,bg=C['surface'],highlightthickness=0,width=360,height=410)
         self._lesson_list_canvas=canvas
         bar = _ScrollIndicator(content, canvas, vertical=True)
@@ -749,7 +782,7 @@ class LessonMap:
         canvas.pack(fill='both',expand=True,side='left')
         canvas.configure(yscrollcommand=bar.set)
         list_frame=tk.Frame(canvas,bg=C['surface']);canvas.create_window((0,0),window=list_frame,anchor='nw')
-        offset=getattr(self.app,'_lesson_list_scroll',None)
+        offset=getattr(self.app,'_lesson_list_scroll',None) if page == previous else None
         def update_region(_event):
             nonlocal offset
             canvas.configure(scrollregion=canvas.bbox('all'))
@@ -760,8 +793,7 @@ class LessonMap:
         completed=self.app.db.lesson_completed(self.app.student['id'],f'{self.theme}_{self.level}')
         unlocked=self.app.learning.unlocked(self.app.student['id'],self.theme,self.level)
         items=[]
-        lesson_total=self._lesson_total(self.theme,self.level)
-        for i in range(1,lesson_total+1):
+        for i in range(page * 10 + 1, min(lesson_total, (page + 1) * 10) + 1):
             slot=tk.Frame(list_frame,bg=C['surface'],width=10)
             slot.pack(fill='x',pady=3,padx=(0,6))
             row=tk.Frame(list_frame,bg=C['surface'],highlightthickness=1,highlightbackground=C['border'],padx=9,pady=7)

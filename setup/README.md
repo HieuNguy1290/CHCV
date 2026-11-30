@@ -4,16 +4,22 @@ Workflow **Windows Setup** tạo `CungHocCungVui-Setup-<phiên-bản>.exe` bằn
 
 ## Tạo bộ cài mới bằng CMD
 
-Cần Windows 64-bit, Python 3.12 x64, Git và Inno Setup 6. Mở CMD trong thư mục `setup` của dự án rồi chạy:
+Cần Windows 64-bit, Python 3.12 x64, Git và Inno Setup 6. Đặt bản checkout dùng để build ở đường dẫn không dấu, ví dụ `E:\Hieu\TuHocBuild`. Nếu sao chép dự án hiện có, giữ thư mục ẩn `.git` và bỏ qua `setup\output`. Đường dẫn có dấu có thể làm linker của Nuitka báo `LNK1104`.
 
 ```cmd
-py -3.12 -m pip install -r requirements.txt
-py -3.12 build_windows.py --version 1.0.0 --iscc "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+cd /d E:\Hieu\TuHocBuild
+dir "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+py -3.12 -m pip install -r .\setup\requirements.txt
+py -3.12 .\setup\build_windows.py --version 1.0.0 --iscc "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 ```
 
 Nếu Inno Setup được cài ở nơi khác, thay đường dẫn sau `--iscc` bằng đường dẫn thực tế đến `ISCC.exe`. Sau khi build thành công, gửi file `setup\output\1.0.0\CungHocCungVui-Setup-1.0.0.exe` cho máy cần cài. Giữ lại thư mục `setup\output\1.0.0\main.dist` để tạo patch về sau.
 
+Nếu build lỗi và cần chạy lại cùng phiên bản, đổi tên thư mục kết quả dở trước, ví dụ `ren setup\output\1.0.0 1.0.0-failed`. Giữ nguyên thư mục của các bản đã phát hành.
+
 ### Nếu dùng PowerShell ở thư mục gốc dự án
+
+Chạy từ checkout có đường dẫn không dấu. Cú pháp `$iscc` dưới đây chỉ dùng trong PowerShell.
 
 ```powershell
 py -3.12 -m pip install -r setup/requirements.txt

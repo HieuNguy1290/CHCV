@@ -13,7 +13,8 @@
       "hover": "button_hover.png",
       "pressed": "button_pressed.png",
       "disabled": "button_disabled.png"
-    }
+    },
+    "field": "field.png"
   },
   "palette": {
     "background": "#020817",
@@ -28,7 +29,8 @@
   },
   "slicing": {
     "button_corner": 22,
-    "surface_corner": 18
+    "surface_corner": 18,
+    "field_corner": 18
   },
   "usage": "Concept crops from ui-assets.png. Replace crops with clean exports before production integration."
 }

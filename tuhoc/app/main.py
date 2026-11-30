@@ -647,7 +647,7 @@ class TeachingTooltip:
 class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlowMixin, LessonFlowMixin, ContentManager, MiniGamesMixin, tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title('Dev by HiHieu (Beta)'); self.geometry('1140x780'); self.minsize(850,590)
+        self.title('by HiHieu (Beta)'); self.geometry('1140x780'); self.minsize(850,590)
         self._load_application_logo()
         # Windows: maximized (not borderless fullscreen); other systems use screen dimensions.
         try:
@@ -1569,7 +1569,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             action=getattr(self,'_teaching_shortcuts',{}).get(key)
             if action:action();return 'break'
 
-    def layout(self,title, *, page_entrance=True):
+    def layout(self,title, *, page_entrance=True, theme_gutter=True):
         """Reusable shell around untouched legacy page builders."""
         # A page may be rebuilt before its previous entrance animation finishes.
         # Invalidate that animation before clearing the old page so a stale tick
@@ -1604,16 +1604,19 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         canvas=tk.Canvas(container,bg=background,highlightthickness=0,bd=0)
         self.active_scroll_canvas=canvas
         canvas.pack(side='left',fill='both',expand=True)
+        from tuhoc.ui.theme_backdrop import install_backdrop
+        gutter = canvas._theme_gutter = install_backdrop(canvas, self, gutter=theme_gutter)
         body=tk.Frame(canvas,bg=background,padx=24,pady=16)
-        window=canvas.create_window((0,0),window=body,anchor='nw')
+        window=canvas.create_window((gutter,gutter),window=body,anchor='nw')
         self._sidebar_slide_window=window
         body.bind('<Configure>', lambda event: canvas.configure(
-            scrollregion=(0, 0, event.width, event.height)))
-        canvas.bind('<Configure>',lambda e=None:canvas.itemconfigure(window,width=e.width if e else canvas.winfo_width()))
+            scrollregion=(0, 0, event.width + 2*gutter, event.height + 2*gutter)))
+        canvas.bind('<Configure>', lambda e: canvas.itemconfigure(
+            window, width=max(1, e.width - 2*gutter)), add='+')
         self._page_heading=self.label(body,title,20,True)
         self._page_heading.pack(anchor='w',fill='x',pady=(0,12))
         self._page_transition_ready=False
-        canvas.coords(window, 0, 0)
+        canvas.coords(window, gutter, gutter)
         canvas.configure(bg=background)
         if page_entrance:
             self.after_idle(lambda c=canvas,w=window,g=page_generation:
@@ -1629,7 +1632,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             if viewport:
                 canvas.place_configure(x=x)
             else:
-                canvas.coords(window, x, 0)
+                gutter = getattr(canvas, '_theme_gutter', 0)
+                canvas.coords(window, x + gutter, gutter)
 
         if generation is None:
             generation = getattr(self, '_page_slide_generation', 0)
@@ -2939,7 +2943,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
     def home(self):
         """Dashboard UI using existing progress, quest and navigation APIs."""
         from tuhoc.ui.home_ui import HomeDashboard
-        body=self.layout(t('home'), page_entrance=False)
+        body=self.layout(t('home'), page_entrance=False, theme_gutter=False)
         canvas=self.active_scroll_canvas
         window=self._sidebar_slide_window
         canvas.pack_forget()

@@ -175,8 +175,9 @@ class RoundedCard(tk.Canvas):
                            width=2 if active else 1)
 
 class ProgressBar(tk.Canvas):
-    def __init__(self,parent,value=0,width=200,height=14,**kw):
+    def __init__(self,parent,value=0,width=200,height=14,*,track=None,**kw):
         super().__init__(parent,width=width,height=height,highlightthickness=0,**kw)
+        self.track = track
         self.value=value;self.draw(width,height)
     def draw(self,w,h):
         scale = _SHAPE_SCALE
@@ -184,7 +185,7 @@ class ProgressBar(tk.Canvas):
         layer = _shape_layer(width, height)
         draw = ImageDraw.Draw(layer)
         draw.rounded_rectangle((0, 0, width * scale - 1, height * scale - 1),
-                               radius=height * scale / 2, fill=UI_COLORS['tint'])
+                               radius=height * scale / 2, fill=self.track or UI_COLORS['tint'])
         if self.value > 0:
             filled = min(width, max(height, width * self.value))
             draw.rounded_rectangle((0, 0, round(filled * scale) - 1, height * scale - 1),

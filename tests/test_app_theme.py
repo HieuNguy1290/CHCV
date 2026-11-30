@@ -6,6 +6,7 @@ from PIL import Image
 
 from tuhoc.ui.app_theme import STATES, asset, palette
 from tuhoc.ui.home_ui import HomeDashboard
+from tuhoc.ui.ui_components import ProgressRing
 from tuhoc.ui.theme_images import nine_slice
 from tuhoc.ui.ui_tokens import appearance_colors, contrast_ratio
 
@@ -48,8 +49,20 @@ class AppThemeTests(unittest.TestCase):
                 calls = []
                 button = tk.Button(hero, text='Học tiếp', command=lambda: calls.append(True))
                 button.place(x=12, y=30)
+                greeting = tk.Label(hero, text='Chào bạn')
+                greeting.place(x=12, y=4)
+                ring = ProgressRing(hero, size=46)
+                ring.place(x=400, y=20)
+                panel = tk.Frame(root, width=300, height=80)
+                panel.pack()
+                title = tk.Label(panel, text='Nhiệm vụ')
+                title.place(x=20, y=20)
                 home._theme_hero(hero, button)
+                home._theme_panel(panel)
                 root.update()
+                self.assertTrue(greeting.cget('image'))
+                self.assertTrue(ring.find_withtag('theme-underlay'))
+                self.assertTrue(title.cget('image'))
                 self.assertEqual(hasattr(button, '_theme_frame'), not reduced)
                 button.event_generate('<Enter>')
                 self.assertEqual(str(button.cget('image')), str(
@@ -60,4 +73,5 @@ class AppThemeTests(unittest.TestCase):
                 button.event_generate('<space>')
                 self.assertEqual(calls, [True, True])
                 hero.destroy()
+                panel.destroy()
                 root.update()

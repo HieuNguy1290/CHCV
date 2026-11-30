@@ -4,9 +4,10 @@ from tuhoc.ui.ui_tokens import COLORS as TOKEN_COLORS, font_at
 import datetime
 import time
 import tkinter as tk
-from PIL import Image, ImageEnhance, ImageOps, ImageTk
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps, ImageTk
 from tuhoc.ui.app_theme import asset, button_motion, resolve_image, surface_inset
 from tuhoc.ui.theme_images import button_frame, nine_slice
+from tuhoc.ui.home_glass import HomeGlass
 from tuhoc.ui.ui_components import Card, ProgressRing, ProgressBar, Toast, bind_hover
 from tuhoc.ui.ui_motion import smoothstep, MotionJobs
 from tuhoc.ui.theme_config import UI_COLORS
@@ -101,10 +102,23 @@ class HomeDashboard:
         background = asset(theme, 'background')
         corner = asset(theme, 'planet_system_corner' if theme == 'dark' else 'sparkle_corner')
         photos = {}
+        artwork = {}
+        scene_frame = None
+        button_state = 'primary'
+
         def photo(image, state):
             image = image.resize((220, 66), Image.Resampling.LANCZOS)
             if state == 'hover':
                 image = ImageEnhance.Brightness(image).enhance(.82)
+            if scene_frame is not None:
+                x, y = button.winfo_x(), button.winfo_y()
+                base = scene_frame.crop((x, y, x + image.width, y + image.height))
+                base.alpha_composite(image)
+                if button.focus_get() is button:
+                    ImageDraw.Draw(base).rounded_rectangle(
+                        (1, 1, base.width - 2, base.height - 2), radius=13,
+                        outline=TOKEN_COLORS['focus'], width=3)
+                image = base
             return ImageTk.PhotoImage(image, master=button)
 
         for state in ('primary', 'hover', 'pressed'):
@@ -112,7 +126,8 @@ class HomeDashboard:
             if path:
                 try:
                     with Image.open(path) as source:
-                        photos[state] = photo(source.convert('RGBA'), state)
+                        artwork[state] = source.convert('RGBA')
+                        photos[state] = photo(artwork[state], state)
                 except OSError:
                     continue
         if 'primary' in photos:
@@ -120,13 +135,20 @@ class HomeDashboard:
             button.configure(image=photos['primary'], compound='center', padx=0, pady=0,
                              fg='#ffffff', activeforeground='#ffffff', bg=hero.cget('bg'),
                              activebackground=hero.cget('bg'),
-                             highlightcolor=TOKEN_COLORS['focus'])
+                             highlightthickness=0)
             def activate(_event):
                 button.invoke()
                 return 'break'
             button.bind('<space>', activate)
             button.bind('<Return>', activate)
-            self._theme_button_motion(button, theme, photos, photo)
+            def refresh_button(state):
+                nonlocal button_state
+                button_state = state
+                selected = state if state in artwork else 'primary'
+                photos[selected] = photo(artwork[selected], selected)
+                button.configure(image=photos[selected])
+
+            animated_button = self._theme_button_motion(button, theme, refresh_button, photo, photos)
         if background is None:
             return
         try:
@@ -141,6 +163,7 @@ class HomeDashboard:
         except OSError:
             return
         backdrop = tk.Label(hero, bd=0, highlightthickness=0)
+        hero._theme_backdrop = backdrop
         backdrop.place(x=0, y=0, relwidth=1, relheight=1, bordermode='outside')
         backdrop.lower()
         last_size = None
@@ -149,6 +172,7 @@ class HomeDashboard:
         start = time.monotonic()
 
         def paint_scene():
+            nonlocal scene_frame
             if cover is None:
                 return
             frame = cover.copy()
@@ -160,8 +184,16 @@ class HomeDashboard:
                     pivot = None if theme == 'light' else tuple(edge * 150 / 512 for edge in sprite.size)
                     sprite = sprite.rotate(-angle, Image.Resampling.BICUBIC, center=pivot)
                 frame.alpha_composite(sprite, (frame.width - sprite.width - 100, 0))
+            scene_frame = frame
+            backdrop._theme_frame = frame
             backdrop._theme_photo = ImageTk.PhotoImage(frame, master=backdrop)
             backdrop.configure(image=backdrop._theme_photo)
+            for child in hero.winfo_children():
+                if child is backdrop or child is button or getattr(child, '_theme_overlay', False):
+                    continue
+                self._blend_widget_background(child, frame)
+            if artwork and 'primary' in photos:
+                refresh_button(button_state)
 
         def stop(_event=None):
             nonlocal job
@@ -187,12 +219,21 @@ class HomeDashboard:
                 paint_scene()
 
         hero.bind('<Configure>', paint, add='+')
+        def set_scene(frame):
+            nonlocal cover
+            cover = frame
+            paint_scene()
+
+        hero._theme_scene = set_scene
+        for child in hero.winfo_children():
+            if child is not backdrop:
+                child.bind('<Configure>', lambda _e: paint_scene(), add='+')
         if decoration is not None and not getattr(self.app, 'reduce_motion', False):
             hero.bind('<Map>', lambda _e: tick() if job is None else None, add='+')
             hero.bind('<Unmap>', stop, add='+')
             hero.bind('<Destroy>', stop, add='+')
 
-    def _theme_button_motion(self, button, theme, photos, photo):
+    def _theme_button_motion(self, button, theme, refresh_button, photo, photos):
         motion = button_motion(theme)
         frames = {}
         deco = ()
@@ -232,15 +273,15 @@ class HomeDashboard:
                 button.configure(image=button._theme_frame)
             except (KeyError, TypeError, ValueError, ZeroDivisionError):
                 frames.clear()
-                button.configure(image=photos.get(state, photos['primary']))
+                refresh_button(state)
                 return
-            job = button.after(50, tick)
+            job = button.after(100, tick)
 
         def change(new_state):
             nonlocal state, started
             stop()
             state, started = new_state, time.monotonic()
-            button.configure(image=photos.get(state, photos['primary']))
+            refresh_button(state)
             if state in frames:
                 tick()
 
@@ -248,8 +289,71 @@ class HomeDashboard:
                              ('<ButtonPress-1>', 'pressed'), ('<ButtonRelease-1>', 'hover'),
                              ('<Map>', 'primary')):
             button.bind(event, lambda _e, s=value: change(s), add='+')
+        for event in ('<FocusIn>', '<FocusOut>'):
+            button.bind(event, lambda _e: change(state), add='+')
         button.bind('<Unmap>', stop, add='+')
         button.bind('<Destroy>', stop, add='+')
+        return bool(frames)
+
+    @staticmethod
+    def _blend_widget_background(widget, frame):
+        """Use the matching pixels underneath an otherwise opaque Tk child."""
+        width, height = widget.winfo_width(), widget.winfo_height()
+        if min(width, height) <= 1:
+            return
+        x, y = widget.winfo_x(), widget.winfo_y()
+        patch = frame.crop((x, y, x + width, y + height))
+        if isinstance(widget, tk.Label):
+            border = int(widget.cget('bd')) + int(widget.cget('highlightthickness'))
+            pad_x = border + int(widget.cget('padx'))
+            pad_y = border + int(widget.cget('pady'))
+            if width <= 2 * pad_x or height <= 2 * pad_y:
+                return
+            edge = patch.getpixel((width // 2, height // 2))
+            patch = patch.crop((pad_x, pad_y, width - pad_x, height - pad_y))
+            widget._theme_underlay = ImageTk.PhotoImage(patch, master=widget)
+            widget.configure(image=widget._theme_underlay, compound='center',
+                             bg='#%02x%02x%02x' % edge[:3])
+        elif isinstance(widget, tk.Button):
+            border = int(widget.cget('bd')) + int(widget.cget('highlightthickness'))
+            if min(width, height) <= 2 * border:
+                return
+            edge = '#%02x%02x%02x' % patch.getpixel((0, 0))[:3]
+            if widget.cget('state') == 'disabled' and getattr(widget, '_glass_text_only', False):
+                # Tk stipples images on disabled buttons. Draw the face separately
+                # while the native button retains its disabled state and geometry.
+                face = getattr(widget, '_glass_face', None)
+                if face is None:
+                    face = widget._glass_face = tk.Label(
+                        widget, text=widget.cget('text'), font=widget.cget('font'),
+                        fg=TOKEN_COLORS['text_muted'], bd=0, highlightthickness=0,
+                        padx=0, pady=0, compound='center')
+                    face.place(x=0, y=0, relwidth=1, relheight=1, bordermode='outside')
+                face._theme_underlay = ImageTk.PhotoImage(patch, master=face)
+                face.configure(image=face._theme_underlay)
+                return
+            if getattr(widget, '_glass_text_only', False) and widget.focus_get() is widget:
+                ImageDraw.Draw(patch).rounded_rectangle(
+                    (1, 1, width - 2, height - 2), radius=6, outline=TOKEN_COLORS['focus'], width=2)
+            if widget.cget('state') == 'disabled' or getattr(widget, '_glass_action', False):
+                fill = ((80, 130, 220, 89) if widget.cget('state') == 'disabled'
+                        else (15, 25, 55, 89))
+                shade = Image.new('RGBA', patch.size)
+                ImageDraw.Draw(shade).rounded_rectangle(
+                    (border, border, width - border - 1, height - border - 1),
+                    radius=9, fill=fill)
+                patch.alpha_composite(shade)
+            patch = patch.crop((border, border, width - border, height - border))
+            widget._theme_underlay = ImageTk.PhotoImage(patch, master=widget)
+            widget.configure(image=widget._theme_underlay, compound='center', padx=0, pady=0,
+                             bg=edge, activebackground=edge, highlightbackground=edge,
+                             disabledforeground='#c5d7fa')
+        elif isinstance(widget, (ProgressRing, ProgressBar)):
+            widget._theme_underlay = ImageTk.PhotoImage(patch, master=widget)
+            widget.delete('theme-underlay')
+            item = widget.create_image(0, 0, image=widget._theme_underlay,
+                                       anchor='nw', tags='theme-underlay')
+            widget.tag_lower(item)
 
     def _theme_panel(self, panel):
         path = asset(self.app._display_settings.get('ui_appearance'), 'surface')
@@ -265,16 +369,27 @@ class HomeDashboard:
         backdrop.lower()
         last_size = None
 
-        def paint(event):
+        def paint(_event):
             nonlocal last_size
-            size = event.width, event.height
+            size = panel.winfo_width(), panel.winfo_height()
             if size != last_size and min(size) > 2:
                 last_size = size
-                backdrop._theme_photo = ImageTk.PhotoImage(
-                    nine_slice(surface, size, surface_inset()), master=backdrop)
+                rgb = tuple(channel // 257 for channel in panel.winfo_rgb(panel.cget('bg')))
+                frame = Image.new('RGBA', size, (*rgb, 255))
+                frame.alpha_composite(nine_slice(surface, size, surface_inset()))
+                backdrop._theme_photo = ImageTk.PhotoImage(frame, master=backdrop)
                 backdrop.configure(image=backdrop._theme_photo)
+                backdrop._theme_frame = frame
+            frame = getattr(backdrop, '_theme_frame', None)
+            if frame is not None:
+                for child in panel.winfo_children():
+                    if child is not backdrop and isinstance(child, tk.Label):
+                        self._blend_widget_background(child, frame)
 
         panel.bind('<Configure>', paint, add='+')
+        for child in panel.winfo_children():
+            if child is not backdrop and isinstance(child, tk.Label):
+                child.bind('<Configure>', paint, add='+')
 
     def _populate(self):
         if not self.alive:return
@@ -338,6 +453,9 @@ class HomeDashboard:
         while day.isoformat() in dates:
             streak+=1;day-=datetime.timedelta(days=1)
         left=self._home_left;right=self._home_right
+        appearance = app._display_settings.get('ui_appearance')
+        dark_glass = appearance == 'dark'
+        themed_glass = appearance in ('dark', 'light')
         W={'hooks':{},'cards':[]}
         def stage_0():
             if not self.alive:return
@@ -387,6 +505,7 @@ class HomeDashboard:
         def stage_2():
             if not self.alive:return
             games=self.button(left,'🎮  Chơi trò chơi · Games',app.games_page,False);games.pack(anchor='w',pady=(16,0))
+            games._glass_action = dark_glass
             W['footer']=self.label(left,'Mỗi ngày một chút, bạn sẽ tiến xa hơn! · Keep going!',11,fg=TOKEN_COLORS['muted']);W['footer'].pack(anchor='w',pady=(22,0))
             W['games']=games
         def stage_3():
@@ -400,14 +519,19 @@ class HomeDashboard:
                 self.label(item,f'{min(count,needed)}/{needed} lượt',10,fg=TOKEN_COLORS['muted']).pack(anchor='w')
                 progress = min(1, count / needed)
                 bar=ProgressBar(item,value=progress,
-                                width=265,height=8,bg=TOKEN_COLORS['surface']);bar.pack(anchor='w',pady=(3,5))
+                                width=265,height=8,bg=TOKEN_COLORS['surface'],
+                                track=(255, 255, 255, 20) if dark_glass else
+                                (142, 110, 63, 42) if appearance == 'light' else None);bar.pack(anchor='w',pady=(3,5))
                 ready=count>=needed
                 claim=self.button(item,f"Nhận thưởng · +{q['gems']} ngọc",lambda item=q:self.claim(item),True)
+                claim._glass_action = dark_glass
+                claim._glass_text_only = appearance == 'light'
                 claim.configure(state='normal' if ready else 'disabled');claim.pack(anchor='w')
             if not quest_rows:self.label(quest,'Bạn đã hoàn thành các nhiệm vụ hiện có!',10,fg=TOKEN_COLORS['muted'],wraplength=260).pack(anchor='w')
             self.button(quest,'Xem tất cả nhiệm vụ',app.level_achievements_page,False).pack(anchor='w',pady=(8,0))
             W['quest']=quest
-            self._theme_panel(quest)
+            if not themed_glass:
+                self._theme_panel(quest)
         def stage_4():
             if not self.alive:return
             streak_card=Card(right);streak_card.pack(fill='x')
@@ -415,12 +539,13 @@ class HomeDashboard:
             self.label(streak_card,f'🔥 {streak} ngày liên tiếp',17,True,fg=TOKEN_COLORS['primary_text']).pack(anchor='w',pady=(12,4))
             clock=self.label(streak_card,'',12,fg=TOKEN_COLORS['muted']);clock.pack(anchor='w')
             def tick():
-                if not self.alive:return
-                clock.configure(text=datetime.datetime.now().strftime('%d/%m/%Y  ·  %H:%M:%S'))
-                job=app.after(1000,tick);self._timers.add(job)
+                now = datetime.datetime.now().strftime('%d/%m/%Y  ·  %H:%M:%S')
+                clock.configure(text=now)
+                self.schedule(1000, tick)
             tick()
             W['streak']=streak_card
-            self._theme_panel(streak_card)
+            if not themed_glass:
+                self._theme_panel(streak_card)
             self._enter_binding=None
 
         stage_0();stage_1();stage_2();stage_3();stage_4()
@@ -471,6 +596,28 @@ class HomeDashboard:
                 hovered.event_generate('<Enter>')
 
         enable_hover()
+        if themed_glass:
+            panels = (*W['cards'], W['hero'], W['quest'], W['streak'])
+            for panel in panels:
+                panel.configure(highlightthickness=0)
+            heading = self._title_lbl
+            if heading is not None:
+                heading.configure(bd=0, relief='flat', highlightthickness=0, padx=0,
+                                  pady=0)
+            if appearance == 'light':
+                widgets = [W['quest'], W['streak']]
+                while widgets:
+                    item = widgets.pop()
+                    widgets.extend(item.winfo_children())
+                    if isinstance(item, tk.Label):
+                        item.configure(bd=0, highlightthickness=0, padx=0, pady=0)
+                    elif isinstance(item, tk.Button):
+                        item._glass_text_only = True
+                        item.configure(highlightthickness=0)
+            self._glass = HomeGlass(self.body, app.active_scroll_canvas, panels,
+                                    W['hero'], self._blend_widget_background,
+                                    appearance=appearance, heading=heading,
+                                    reduced=app.reduce_motion)
 
     # ---------- entrance choreography ----------
     def _blend(self,a,b,f):

@@ -3,8 +3,8 @@
   "image_height": 312,
   "word_size": 38,
   "text_size": 32,
-  "title_size": 17,
-  "content_size": 27,
+  "title_size": 60,
+  "content_size": 36,
   "title_color": "#400040",
   "content_color": "#000000",
   "auto_next": true,
@@ -13,8 +13,8 @@
   "reduce_motion": false,
   "feedback_sound": false,
   "flashcard_theme": {
-    "id": "peach",
-    "image": ""
+    "id": "navy",
+    "image": "9b26761bcb4c.jpg"
   },
   "flashcard_mode_en": "shuffle",
   "library_reading": {

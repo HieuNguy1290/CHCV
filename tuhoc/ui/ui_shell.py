@@ -1,6 +1,8 @@
 """Persistent navigation shell with scrollable, hoverable sidebar."""
 from tuhoc.ui.strings_vi import t
 import time
+from datetime import datetime
+from tuhoc.ui.ui_tokens import font_at
 import tkinter as tk
 from tuhoc.ui.theme_config import UI_COLORS, UI_FONTS
 from tuhoc.ui.ui_components import Tooltip
@@ -514,6 +516,22 @@ class AppShell:
         keyboard_button(self.account)
         self.tools = tk.Frame(self.top, bg=UI_COLORS['surface'])
         self.tools.pack(side='right', padx=4)
+        clock = tk.Label(self.top, bg=UI_COLORS['surface'], fg=UI_COLORS['text'],
+                         font=font_at(16, 'bold'))
+        clock.place(relx=.5, rely=.5, anchor='center')
+        job = None
+
+        def tick():
+            nonlocal job
+            clock.configure(text=datetime.now().strftime('%d/%m/%Y  ·  %H:%M:%S'))
+            job = clock.after(1000, tick)
+
+        def stop(_event):
+            if job is not None:
+                clock.after_cancel(job)
+
+        clock.bind('<Destroy>', stop, add='+')
+        tick()
 
     def _account(self):
         menu = tk.Menu(self.top, tearoff=False)

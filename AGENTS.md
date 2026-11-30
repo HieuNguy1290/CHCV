@@ -1,4 +1,4 @@
-# Quy tắc bắt buộc cho TuHoc
+﻿# Quy tắc bắt buộc cho TuHoc
 
 - Làm việc từ thư mục chứa `main.py`; dùng checkout hiện có, chỉ tạo worktree khi người dùng yêu cầu. Đọc `docs/STATE.md` nếu có.
 - Chạy ứng dụng bằng `python -B main.py`; mục tiêu là Python 3.12, giữ UTF-8 và tiếng Việt có dấu.
@@ -10,7 +10,8 @@
 - Kiểm thử theo phần ảnh hưởng, dùng dữ liệu tạm; báo rõ số ca đạt, lỗi, bỏ qua, xfail và phần chưa kiểm. Các thay đổi DPI, IME, âm thanh và quản lý cửa sổ cần nghiệm thu Windows thực tế.
 - Nếu sửa lỗi có `xfail(strict=True)`, cập nhật đánh dấu sau khi ca đạt. Không thêm phụ thuộc runtime hay dịch vụ mạng chỉ để kiểm thử.
 - Khi cập nhật `docs/STATE.md`, ghi đè và giữ tối đa ba mục ngắn: Đang làm, Quyết định đã chốt, Việc còn lại.
-
+- Khi làm xong việc được giao, sẽ hỏi lại bạn có cần push các file mới lên github không. Nếu người dùng trả lời là có thì sẽ cập nhật các file mới update vào "https://github.com/HieuNguy1290/CHCV".
+- Khi điều chỉnh/nâng cấp có thể tìm kiếm thêm thông tin các vấn đề liên quan công việc để có thể hoàn thành tốt, không được hoàn thành công việc mà làm mất các chức năng tính năng khác khi chưa được sự đồng ý của người dùng.
 ## Hướng dẫn theo tác vụ
 
 - Canvas / Studio / layout: đọc `agents/skills/tuhoc-canvas/SKILL.md`, `docs/canvas-matrix.md` và `docs/canvas-auto-report.md`.

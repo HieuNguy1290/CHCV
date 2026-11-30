@@ -196,7 +196,7 @@ class GameAppMixin:
     def setup_upgrade(self):
         self.lang=getattr(self,'lang','en')
         self._setup_language()
-        self.title('Cùng Học Cùng Vui (Beta) - Dev by HiHieu');self.configure(bg=BG)
+        self.title('Cùng Học Cùng Vui (Beta) - by HiHieu');self.configure(bg=BG)
         self.option_add('*Font',font_at(11))
     def _setup_language_steps(self):
         """Subject preparation split into small steps so the loading animation can

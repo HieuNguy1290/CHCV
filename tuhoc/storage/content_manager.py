@@ -132,8 +132,25 @@ class ContentManager:
         scroll.pack(side='right',fill='y');canvas.pack(side='left',fill='both',expand=True)
         frame=tk.Frame(canvas,bg='#F8FAF5',padx=20,pady=14)
         window=canvas.create_window((0,0),window=frame,anchor='nw')
-        frame.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
+        frame.bind('<Configure>',lambda _e:canvas.configure(scrollregion=canvas.bbox('all')))
         canvas.bind('<Configure>',lambda e:canvas.itemconfigure(window,width=e.width))
+
+        def scroll_form(event):
+            if getattr(event, 'num', None) == 4:
+                direction = -1
+            elif getattr(event, 'num', None) == 5:
+                direction = 1
+            else:
+                delta = getattr(event, 'delta', 0)
+                if not delta:
+                    return None
+                direction = -1 if delta > 0 else 1
+            canvas.yview_scroll(direction * 3, 'units')
+            return 'break'
+
+        win.bind('<MouseWheel>',scroll_form,add='+')
+        win.bind('<Button-4>',scroll_form,add='+')
+        win.bind('<Button-5>',scroll_form,add='+')
         inputs={}
         for key,label in fields:
             tk.Label(frame,text=label,anchor='w',bg='#F8FAF5',fg='#285D40',font=('Segoe UI',10,'bold')).pack(anchor='w',pady=(6,2))
@@ -142,12 +159,16 @@ class ContentManager:
             else:
                 widget=tk.Entry(frame,font=('Segoe UI',11));widget.pack(fill='x',ipady=5);widget.insert(0,str(values.get(key,'')))
             inputs[key]=widget
+            widget.bind('<MouseWheel>',scroll_form,add='+')
+            widget.bind('<Button-4>',scroll_form,add='+')
+            widget.bind('<Button-5>',scroll_form,add='+')
         def submit():
             vals={k:(w.get('1.0','end').strip() if isinstance(w,tk.Text) else w.get().strip()) for k,w in inputs.items()}
             try:callback(vals)
             except (ValueError,OSError) as exc:messagebox.showerror('Không lưu được',str(exc),parent=win);return
             win.destroy();self.exercises=self.reload_exercises();self.manage_page()
         self.action_button(frame,'Lưu thay đổi',submit).pack(pady=15)
+        win.after_idle(lambda:canvas.configure(scrollregion=canvas.bbox('all')))
 
     def edit_lesson(self,index=None):
         items=read_custom_lessons(self.data_dir);ex=items[index] if index is not None else {}

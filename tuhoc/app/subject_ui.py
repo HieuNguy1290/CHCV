@@ -94,9 +94,13 @@ class SubjectPage:
         self.canvas.configure(yscrollcommand=update_scroll)
         self.canvas.pack(side='left',fill='both',expand=True)
         content=tk.Frame(self.canvas,bg=C['background'])
-        window=self.canvas.create_window(0,0,window=content,anchor='nw')
-        content.bind('<Configure>',lambda _e:self.canvas.configure(scrollregion=self.canvas.bbox('all')))
-        self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(window,width=e.width))
+        from tuhoc.ui.theme_backdrop import install_backdrop
+        gutter = install_backdrop(self.canvas, self.app)
+        window=self.canvas.create_window(gutter,gutter,window=content,anchor='nw')
+        content.bind('<Configure>',lambda e:self.canvas.configure(
+            scrollregion=(0, 0, e.width + 2*gutter, e.height + 2*gutter)))
+        self.canvas.bind('<Configure>',lambda e:self.canvas.itemconfigure(
+            window,width=max(1, e.width - 2*gutter)), add='+')
         top=tk.Frame(content,bg=C['background']);top.pack(fill='x',padx=32,pady=(18,0))
         tk.Button(top,text='←  Đổi tài khoản · Switch profile',command=self.back,bg=C['background'],fg=C['primary_text'],bd=0,font=('Segoe UI',12,'bold'),cursor='hand2',takefocus=True).pack(side='left')
         self.profile_badge=None

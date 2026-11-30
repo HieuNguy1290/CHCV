@@ -3,7 +3,7 @@
     "theme": "Family & Friends",
     "level": 1,
     "order": 1,
-    "title": "Red",
+    "title": "",
     "content": "",
     "image": "images/Family & Friends/Level 1/Red.png",
     "title_audio": "",
@@ -13,21 +13,12 @@
     "children": [
       {
         "id": "ch-0f00f558b7",
-        "title": "1",
+        "title": "Red",
         "content": "Màu đỏ",
         "format": {
           "font": "",
-          "bold": false,
-          "italic": false,
-          "underline": false
-        }
-      },
-      {
-        "id": "ch-f889cec6ad",
-        "title": "2",
-        "content": "2",
-        "format": {
-          "font": "",
+          "size": 0,
+          "color": "",
           "bold": false,
           "italic": false,
           "underline": false
@@ -40,67 +31,169 @@
     "theme": "Family & Friends",
     "level": 1,
     "order": 2,
-    "title": "Yellow",
-    "content": "Màu vàng",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Yellow.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-de02db1ac1",
+        "title": "Yellow",
+        "content": "Màu vàng",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-e1299b9e5f"
   },
   {
     "theme": "Family & Friends",
     "level": 1,
     "order": 3,
-    "title": "Pink",
-    "content": "Màu hồng",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Pink.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-5ce9f70f14",
+        "title": "Pink",
+        "content": "Màu hồng",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-d5e942547d"
   },
   {
     "theme": "Family & Friends",
     "level": 1,
     "order": 4,
-    "title": "Green",
-    "content": "Màu xanh lá cây",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Green.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-9e178da5dd",
+        "title": "Green",
+        "content": "Màu xanh lá cây",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-5f7690621b"
   },
   {
     "theme": "Family & Friends",
     "level": 1,
     "order": 5,
-    "title": "Purple",
-    "content": "Màu tím",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Purple.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-7504ab6e22",
+        "title": "Purple",
+        "content": "Màu tím",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-033e3e622e"
   },
   {
     "theme": "Family & Friends",
     "level": 1,
     "order": 6,
-    "title": "Orange",
-    "content": "Màu cam",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Orange.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-182c8747ae",
+        "title": "Orange",
+        "content": "Màu cam",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-bb96949b16"
   },
   {
     "theme": "Family & Friends",
     "level": 1,
     "order": 7,
-    "title": "Blue",
-    "content": "Màu xanh da trời",
+    "title": "",
+    "content": "",
     "image": "images/Family & Friends/Level 1/Blue.png",
     "title_audio": "",
     "content_audio": "",
-    "lesson": 1
+    "lesson": 1,
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-0e30d247ca",
+        "title": "Blue",
+        "content": "Màu xanh da trời",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        }
+      }
+    ],
+    "block_id": "blk-360ba04c57"
   },
   {
     "theme": "Family & Friends",

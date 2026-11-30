@@ -60,6 +60,8 @@ class ProfilePage:
     def draw(self):
         self._cancel_scroll_restore()
         for w in self.root.winfo_children():w.destroy()
+        from tuhoc.ui.theme_backdrop import install_backdrop
+        install_backdrop(self.root, self.app)
         self.cards=[]
         head=tk.Frame(self.root,bg=C['background']);head.pack(pady=(65,24))
         logo=tk.Canvas(head,width=76,height=76,bg=C['background'],highlightthickness=0)
@@ -176,7 +178,9 @@ class ProfilePage:
 
     def field(self,panel,label):
         tk.Label(panel,text=label,bg=C['surface'],fg=C['text'],font=font_at(12)).pack(anchor='w')
-        entry=tk.Entry(panel,font=font_at(13),highlightthickness=1,highlightcolor=C['primary'],relief='solid')
+        entry=tk.Entry(panel,font=font_at(13),bg=C['tint'],fg=C['text'],
+                       insertbackground=C['text'],highlightbackground=C['border'],
+                       highlightthickness=1,highlightcolor=C['focus'],relief='flat')
         entry.pack(fill='x',ipady=7,pady=(4,8));return entry
 
     def error(self,panel,msg,field):

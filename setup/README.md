@@ -2,7 +2,18 @@
 
 Workflow **Windows Setup** tạo `CungHocCungVui-Setup-<phiên-bản>.exe` bằng Python 3.12 x64, Nuitka và Inno Setup 6. Tải file từ mục **Artifacts** của lượt chạy thành công trong GitHub Actions.
 
-Để build trên Windows từ gốc dự án:
+## Tạo bộ cài mới bằng CMD
+
+Cần Windows 64-bit, Python 3.12 x64, Git và Inno Setup 6. Mở CMD trong thư mục `setup` của dự án rồi chạy:
+
+```cmd
+py -3.12 -m pip install -r requirements.txt
+py -3.12 build_windows.py --version 1.0.0 --iscc "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+```
+
+Nếu Inno Setup được cài ở nơi khác, thay đường dẫn sau `--iscc` bằng đường dẫn thực tế đến `ISCC.exe`. Sau khi build thành công, gửi file `setup\output\1.0.0\CungHocCungVui-Setup-1.0.0.exe` cho máy cần cài. Giữ lại thư mục `setup\output\1.0.0\main.dist` để tạo patch về sau.
+
+### Nếu dùng PowerShell ở thư mục gốc dự án
 
 ```powershell
 py -3.12 -m pip install -r setup/requirements.txt
@@ -13,7 +24,8 @@ py -3.12 setup/build_windows.py --version 1.0.0 --iscc $iscc
 Bộ cài xuất ra `setup/output/1.0.0/`. Nuitka biên dịch mã ứng dụng thành mã máy. JSON và media học liệu được đóng gói dưới dạng file thông thường. Hồ sơ và SQLite được tạo khi mở ứng dụng, dưới `%LOCALAPPDATA%\TuHocBeta`.
 
 Để cập nhật, chạy workflow với phiên bản cao hơn rồi cài file EXE mới vào thư mục cài hiện có. Inno Setup dùng cùng AppId. Bản cập nhật là bộ cài đầy đủ, dữ liệu hồ sơ nằm ngoài thư mục cài. Các file học liệu thiếu được bổ sung khi mở môn. Các file học liệu đã có trong hồ sơ được giữ để bảo toàn chỉnh sửa của người dùng.
-# Tạo bộ cập nhật chênh lệch
+
+## Tạo bộ cập nhật chênh lệch
 
 Giữ nguyên hai thư mục `setup/output/1.0.0/main.dist` và `setup/output/1.0.1/main.dist` sau khi build hai bộ cài đầy đủ. Dùng chính thư mục của bản cũ đã phát hành. Build lại cùng số phiên bản có thể tạo file khác với file đã cài trên máy người dùng.
 

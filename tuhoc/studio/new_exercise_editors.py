@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 
 NEW_TYPES = ('image_multi_choice', 'listening_image_choice', 'picture_missing_letters', 'sentence_gaps', 'conversation_gaps', 'passage_gaps', 'image_multi_select', 'text_multi_select', 'audio_multi_select','image_write_answer','image_underline_choice','sentence_underline_words','dropdown_fill_blank','multi_fill_blanks','image_sentence_fill','image_letter_pick','inline_dropdown_fill')
-LABELS = dict(zip(NEW_TYPES, ('Trắc nghiệm đáp án bằng hình (120x80)', 'Nghe – chọn đáp án bằng hình', 'Nhìn hình - điền chữ thiếu', 'Ghép từ vào câu (nhiều chỗ trống)', 'Hoàn thành hội thoại', 'Hoàn thành đoạn văn', 'Nhìn hình – chọn nhiều đáp án', 'Đọc – chọn nhiều đáp án', 'Nghe – chọn nhiều đáp án', 'Nhìn hình – ghi đáp án', 'Nhìn hình – gạch chân đáp án', 'Gạch chân từ trong câu', 'Chọn đáp án từ danh sách thả xuống', 'Điền nhiều ô trống (nhập số/chữ)', 'Nhìn hình – bấm từ điền chỗ chấm', 'Nhìn hình – bấm chọn chữ cái thiếu', 'Chọn đáp án thả xuống ngay trong câu')))
+LABELS = dict(zip(NEW_TYPES, ('Trắc nghiệm đáp án bằng hình (120x80)', 'Nghe – chọn đáp án bằng hình', 'Nhìn hình - điền chữ thiếu', 'Ghép từ vào câu (nhiều chỗ trống)', 'Hoàn thành hội thoại', 'Hoàn thành đoạn văn', 'Nhìn hình – chọn nhiều đáp án', 'Đọc – chọn nhiều đáp án', 'Nghe – chọn nhiều đáp án', 'Nhìn hình – ghi đáp án', 'Nhìn hình – gạch chân đáp án', 'Gạch chân từ trong câu', 'Chọn đáp án từ danh sách thả xuống', 'Điền nhiều ô trống (nhập số/chữ)', 'Nhìn hình – bấm từ điền chỗ chấm', 'Nhìn hình – bấm chọn chữ cái thiếu', 'Chọn từ trong câu hoặc đoạn văn (thả xuống)')))
 TOKEN = re.compile(r'\S+')
 
 

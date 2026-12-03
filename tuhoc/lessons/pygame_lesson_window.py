@@ -19,21 +19,30 @@ def launch(title, lesson, blocks=(), data_dir=None, settings=None, *, finished=N
 
 
 def _run(title, lesson, blocks, data_dir, settings):
+    from contextlib import ExitStack
+    with ExitStack() as cleanup:
+        _run_lesson(title, lesson, blocks, data_dir, settings, cleanup)
+
+
+def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
     import pygame
     import math
     from pathlib import Path
     from tuhoc.exercises.pygame_media_support import (
-        GifAnimation, choose_annotation_picture, draw_picture_controls, load_annotation_picture,
+        AnnotationPicture, choose_annotation_picture, draw_picture_controls, load_annotation_picture,
         load_image, picture_handles, resize_picture, resolve_media,
     )
     from tuhoc.exercises.pygame_window_utils import vietnamese_font
     import re
     from tuhoc.lessons import lesson_canvas_math as cmath
-    from tuhoc.lessons.image_children import Pager, is_image_children, normalize_children, parse_color
+    from tuhoc.lessons.image_children import (
+        CONTENT_IMAGE, SIDE_BY_SIDE_IMAGES, Pager, image_in_content, is_image_children, normalize_children, parse_color,
+    )
     pygame.init()
     pygame.key.start_text_input()
     info = pygame.display.Info()
     screen = pygame.display.set_mode((info.current_w, info.current_h), pygame.FULLSCREEN)
+    cleanup.callback(pygame.key.stop_text_input)
     pygame.display.set_caption('Phòng học')
     clock = pygame.time.Clock()
     # Opening transition: scale the composed frame from the center to fullscreen.
@@ -97,6 +106,14 @@ def _run(title, lesson, blocks, data_dir, settings):
         if str(fallback).strip():
             items[0] = {**items[0], 'content': fallback}
     image_cache = {}
+    next_visible_pictures = set()
+
+    def release_pictures():
+        for picture in visible_picture_assets | next_visible_pictures:
+            picture.pause()
+        image_cache.clear()
+
+    cleanup.callback(release_pictures)
     text_hits = []
     selection_start = None
     selection_end = None
@@ -149,7 +166,11 @@ def _run(title, lesson, blocks, data_dir, settings):
         selection_committed = False
         selection_menu.clear()
 
-    def image(ref, maxsize):
+    def fit_image_size(source_size, max_size):
+        fitted = pygame.Rect(0, 0, *source_size).fit(pygame.Rect(0, 0, *max_size))
+        return max(1, fitted.width), max(1, fitted.height)
+
+    def image(ref, maxsize, *, visible=True):
         if not ref:
             return None
         key = (str(ref), tuple(maxsize))
@@ -174,7 +195,7 @@ def _run(title, lesson, blocks, data_dir, settings):
                                 break
                 if path and path.suffix.lower() == '.gif':
                     try:
-                        image_cache[key] = GifAnimation(pygame, path, maxsize)
+                        image_cache[key] = AnnotationPicture(pygame, path, maxsize, fit=fit_image_size)
                     except (ImportError, OSError, ValueError, pygame.error):
                         image_cache[key] = load_image(pygame, path, maxsize)
                 else:
@@ -182,7 +203,11 @@ def _run(title, lesson, blocks, data_dir, settings):
             except (OSError, ValueError, pygame.error):
                 image_cache[key] = None
         asset = image_cache[key]
-        return asset.frame_at(pygame.time.get_ticks()) if isinstance(asset, GifAnimation) else asset
+        if isinstance(asset, AnnotationPicture):
+            if visible:
+                next_visible_pictures.add(asset)
+            return asset.frame(asset.size, visible=visible)
+        return asset
     def fonts():
         return (vietnamese_font(pygame, max(14, int(settings.get('title_size', 20) * zoom)), bold=True),
                 vietnamese_font(pygame, max(13, int(settings.get('content_size', settings.get('text_size', 18)) * zoom))),
@@ -227,12 +252,12 @@ def _run(title, lesson, blocks, data_dir, settings):
         mode = str(block.get('layout') or 'auto')
         return mode == 'image_wrap_left' or (len(items) == 1 and mode == 'auto')
 
-    def picture_geometry(block, card_width):
+    def picture_geometry(block, card_width, *, visible=True):
         if not block.get('image'):
             return 0, 0, None
         max_w = min(int(settings.get('image_width', 350) * zoom), int(card_width * .40))
         max_h = int(settings.get('image_height', 240) * zoom)
-        surf = image(block.get('image'), (max_w, max_h))
+        surf = image(block.get('image'), (max_w, max_h), visible=visible)
         if surf is None:
             return 0, 0, None
         return surf.get_width(), surf.get_height(), surf
@@ -450,17 +475,20 @@ def _run(title, lesson, blocks, data_dir, settings):
         return font
 
     def draw_children_block(r, block, heading, viewport_rect):
-        """Image pinned top-left; the current child fills the right column."""
+        """Center the image in its own column or in the child's text flow."""
         nonlocal child_col
         bi = block_index.get(id(block), 0)
         pad = 24
         children = block['children']
         count = len(children)
         ci = pager.child
+        child = children[ci] if count else {'id': '', 'title': '', 'content': '', 'format': {}}
+        inline_image = image_in_content(child)
+        position = child.get('image_position')
+        dual_images = position == SIDE_BY_SIDE_IMAGES
         left_w = int((r.width - 3 * pad) * 0.42)
-        right_x = r.x + pad + left_w + pad
+        right_x = r.x + pad if position == CONTENT_IMAGE else r.x + pad + left_w + pad
         right_w = max(120, r.right - pad - right_x)
-        # Block title is centered over the content column (right side); the image starts at the card top.
         image_top = r.y + 16
         top_y = r.y + 16
         title_text = str(block.get('title') or '')
@@ -471,28 +499,46 @@ def _run(title, lesson, blocks, data_dir, settings):
         bottom = r.bottom - 16
         col_h = max(60, bottom - top)
         image_h = max(60, bottom - image_top)
-        ref = block.get('image')
-        surf = image(ref, (max(40, int(left_w * min(1.0, zoom))), max(40, int(image_h * min(1.0, zoom))))) if ref else None
-        if surf is not None:
-            img = surf.get_rect(midtop=(r.x + pad + left_w // 2, image_top))
-            pygame.draw.rect(screen, (49, 57, 75) if dark else (231, 235, 249), img.inflate(4, 4), 2, border_radius=4)
-            screen.blit(surf, img.topleft)
-            doc_img = img.move(0, int(scroll))
-            anchor_rects[('image', bi)] = (cmath.NORM, (doc_img.x, doc_img.y, doc_img.w, doc_img.h), doc_img)
-        child = children[ci] if count else {'id': '', 'title': '', 'content': '', 'format': {}}
-        fmt = child['format']
         cid = child['id']
         dots_h = 30 if count > 1 else 0
         col = pygame.Rect(right_x, top, right_w, max(40, col_h - dots_h))
+        left_area = pygame.Rect(r.x + pad, image_top, left_w, image_h)
+        image_area = col.inflate(-8, -8) if inline_image else left_area
+        parent_ref = block.get('image')
+        child_ref = child.get('image')
+        max_size = tuple(max(1, int(side * min(1.0, zoom))) for side in image_area.size)
+        surf = image(child_ref, max_size)
+        image_anchor = ('image', bi, cid)
+        if not dual_images and (surf is None or child_ref == parent_ref):
+            image_anchor = ('image', bi)
+        if surf is None and not dual_images:
+            surf = image(parent_ref, max_size)
+        def paint_image(picture, img, key, clip):
+            pygame.draw.rect(screen, (49, 57, 75) if dark else (231, 235, 249), img.inflate(4, 4), 2, border_radius=4)
+            screen.blit(picture, img.topleft)
+            doc_img = img.move(0, int(scroll))
+            anchor_rects[key] = (cmath.NORM, tuple(doc_img), img.clip(clip).move(0, int(scroll)))
+            anchor_clips[key] = clip
+
+        if surf is not None and not inline_image:
+            paint_image(surf, surf.get_rect(center=image_area.center), image_anchor, viewport_rect)
+        if dual_images:
+            block_size = tuple(max(1, int(side * min(1.0, zoom))) for side in left_area.size)
+            block_picture = image(parent_ref, block_size)
+            if block_picture is not None:
+                paint_image(block_picture, block_picture.get_rect(center=left_area.center), ('image', bi), viewport_rect)
+        fmt = child['format']
         title_font = child_font(max(14, int(settings.get('title_size', 20) * zoom)), {**fmt, 'bold': True})
         base_size = int(fmt.get('size') or 0) or settings.get('content_size', settings.get('text_size', 18))
         body_font = child_font(max(13, int(base_size * zoom)), fmt)
         body_ink = parse_color(fmt.get('color')) or ink
         text_w = col.width - 16
         t_lines = wrap(child['title'], title_font, text_w) if child['title'].strip() else []
-        b_rows = wrap(child['content'], body_font, text_w)
+        b_rows = wrap(child['content'], body_font, text_w) if child['content'].strip() else []
         t_lh, b_lh = title_font.get_linesize() + 5, body_font.get_linesize() + 5
         total = len(t_lines) * t_lh + (10 if t_lines else 0) + len(b_rows) * b_lh
+        if inline_image and surf is not None:
+            total += surf.get_height() + (16 if b_rows else 0) + 4
         max_s = max(0, total - col.height)
         key = (bi, cid)
         off = max(0, min(max_s, child_scroll.get(key, 0)))
@@ -513,6 +559,9 @@ def _run(title, lesson, blocks, data_dir, settings):
             y += t_lh
         if t_lines:
             y += 10
+        if inline_image and surf is not None:
+            paint_image(surf, surf.get_rect(midtop=(col.centerx, y + 2)), image_anchor, col.clip(viewport_rect))
+            y += surf.get_height() + (16 if b_rows else 0) + 4
         for line in b_rows:
             draw_selectable(line, body_font, body_ink, col.centerx - body_font.size(line)[0] // 2, y, f'c{cid}:content')
             y += b_lh
@@ -525,9 +574,9 @@ def _run(title, lesson, blocks, data_dir, settings):
         screen.set_clip(viewport_rect)
         if count > 1:
             gap = 8
-            bar_w = max(8, min(30, (right_w - (count - 1) * gap) // count))
-            start_x = right_x + (right_w - (count * bar_w + (count - 1) * gap)) // 2
-            row_y = r.bottom - 16 - 12
+            bar_w = max(8, min(30, (viewport_rect.width - 48 - (count - 1) * gap) // count))
+            start_x = viewport_rect.centerx - (count * bar_w + (count - 1) * gap) // 2
+            row_y = viewport_rect.bottom - 92
             for i in range(count):
                 bar = pygame.Rect(start_x + i * (bar_w + gap), row_y, bar_w, 6)
                 alpha = 204 if i == ci else 77       # 80% selected, 30% otherwise
@@ -550,7 +599,7 @@ def _run(title, lesson, blocks, data_dir, settings):
         result.append(('banner', pygame.Rect(margin, y, content_w, header_h), None))
         y += header_h + 22
         for block in shown_items:
-            pic_w, pic_h, _ = picture_geometry(block, content_w)
+            pic_w, pic_h, _ = picture_geometry(block, content_w, visible=False)
             if use_image_wrap(block):
                 has_image = bool(pic_w and pic_h)
                 effective_w = pic_w if has_image else 0
@@ -832,6 +881,7 @@ def _run(title, lesson, blocks, data_dir, settings):
         text_hits.clear()
         nav_hits.clear(); anchor_rects.clear(); anchor_clips.clear(); child_col = None
         anchor_rects[('page',)] = (cmath.FLOW, (0, 0, w, 1), pygame.Rect(0, 0, w, 10**7))
+        next_visible_pictures = set()
         for kind,rect,block in regions:
             r=rect.move(0,-int(scroll))
             if r.bottom<viewport.top or r.top>viewport.bottom:continue
@@ -897,7 +947,6 @@ def _run(title, lesson, blocks, data_dir, settings):
             draw_text_center(block.get('content') or '',body,ink,text_rect,ty,f'b{bi}:content')
         lw = max(1, round(3 * zoom))
         note_hits.clear()
-        next_visible_pictures = set()
         for a in annotations+([drawing] if drawing else []):
             if not a:continue
             doc_pts = annotation_doc_points(a)
@@ -1051,7 +1100,3 @@ def _run(title, lesson, blocks, data_dir, settings):
         if closing_started is not None and pygame.time.get_ticks() - closing_started >= closing_duration_ms:
             running = False
         clock.tick(60)
-
-    for picture in visible_picture_assets:
-        picture.pause()
-    pygame.key.stop_text_input()

@@ -54,7 +54,7 @@ class StudioV3(unittest.TestCase):
                         listing = next(widgets(win, tk.Listbox))
                         self.assertEqual(listing.get('end'), 'Văn bản mới')
                         for cb in widgets(win, ttk.Checkbutton):
-                            if cb.cget('text') in ('Đậm', 'Nghiêng'):
+                            if cb.cget('text').split(' · ')[-1] in ('Đậm', 'Nghiêng'):
                                 cb.invoke()
                         buttons['Hoàn tác'].invoke()
                         buttons['Làm lại'].invoke()
@@ -62,6 +62,7 @@ class StudioV3(unittest.TestCase):
                         listing = next(widgets(win, tk.Listbox))
                         self.assertIn('Văn bản mới', listing.get(0, 'end'))
                     buttons['Lưu bố cục'].invoke()
+                    next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
                 except BaseException as exc:
                     errors.append(exc)
                     win.destroy()
@@ -99,6 +100,7 @@ class StudioV3(unittest.TestCase):
                     buttons['Hoàn tác'].invoke()
                     buttons['Làm lại'].invoke()
                     buttons['Lưu bố cục'].invoke()
+                    next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
                 except BaseException as exc:
                     errors.append(exc)
                     win.destroy()

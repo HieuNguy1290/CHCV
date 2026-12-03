@@ -348,12 +348,8 @@ class LevelFlowMixin:
             lesson = rows[0] if rows else {'title': 'Bai hoc', 'content': ''}
             blocks = self._row('blocks', theme, level)
             # Pass resolved absolute media paths; the SDL thread must not call Tk.
-            resolved = []
-            for block in blocks:
-                b = dict(block)
-                if b.get('image'):
-                    b['image'] = self.media_file(b['image']) or b['image']
-                resolved.append(b)
+            from tuhoc.lessons.image_children import resolve_block_images
+            resolved = [resolve_block_images(block, self.media_file) for block in blocks]
             lesson = dict(lesson)
             if lesson.get('image'):
                 lesson['image'] = self.media_file(lesson['image']) or lesson['image']
@@ -477,13 +473,124 @@ class LevelFlowMixin:
         if not blocks:
             blocks=[{'title':item.get('title','Nội dung bài học'), 'content':item.get('content',''), 'image':item.get('image',''),'audio':item.get('audio','')}]
         single_block = len(blocks) == 1
+        from tuhoc.lessons.image_children import (
+            SIDE_BY_SIDE_IMAGES, flatten_for_legacy, image_in_content, is_image_children, normalize_children,
+        )
+
+        def play_part(value, relative):
+            if relative:
+                file = self.media_file(relative)
+                if file:
+                    self.play_learning_audio(file)
+                    return
+            self._speak(value)
+
+        def show_child_pages(outer, block, children):
+            from tuhoc.ui.animated_media import display_image
+
+            bg = TOKEN_COLORS['surface']
+            heading = str(block.get('title') or '')
+            if heading:
+                tk.Label(outer, text=heading, bg=bg, fg=title_color,
+                         font=('Segoe UI', title_size, 'bold')).pack(fill='x')
+            row = tk.Frame(outer, bg=bg)
+            row.pack(fill='x', pady=8)
+            picture = tk.Frame(row, bg=bg)
+            block_picture = tk.Frame(row, bg=bg)
+            column = tk.Frame(row, bg=bg)
+            column.pack(side='left', fill='both', expand=True)
+            heading_label = tk.Label(column, bg=bg, fg=title_color, font=('Segoe UI', title_size, 'bold'))
+            heading_label.pack(fill='x')
+            text = tk.Text(column, wrap='word', exportselection=False, bg=bg, fg=content_color,
+                           font=('Segoe UI', content_size), relief='flat')
+            text.pack(fill='x')
+            text_widgets.append(text)
+            self.bind_selection_plus(text, lambda w: add_vocabulary())
+            text.bind('<ButtonRelease-1>', lambda e: selected_text.__setitem__(0, text), add='+')
+            text.bind('<KeyRelease>', lambda e: selected_text.__setitem__(0, text), add='+')
+            controls = tk.Frame(outer, bg=bg)
+            page = tk.StringVar(master=outer)
+            index = 0
+            displayed_refs = {}
+
+            if block.get('title_audio'):
+                tk.Button(controls, text='Nghe tiêu đề',
+                          command=lambda: play_part(heading, block['title_audio'])).pack(side='left', padx=6)
+            content_audio = block.get('content_audio') or block.get('audio')
+            if content_audio:
+                tk.Button(controls, text='Nghe bài',
+                          command=lambda: play_part(children[index]['content'], content_audio)).pack(side='left', padx=6)
+
+            def show_picture(frame, refs):
+                for ref in dict.fromkeys(refs):
+                    path = self.media_file(ref)
+                    if path == displayed_refs.get(frame) and frame.winfo_children():
+                        return
+                    if not path:
+                        continue
+                    try:
+                        old_widgets = frame.winfo_children()
+                        display_image(frame, path, max(160, int(settings.get('image_width', 350))),
+                                      max(120, int(settings.get('image_height', 240))), bg=bg, stream=True)
+                    except (ImportError, OSError, ValueError, tk.TclError):
+                        continue
+                    for widget in old_widgets:
+                        widget.destroy()
+                    displayed_refs[frame] = path
+                    return
+                for widget in frame.winfo_children():
+                    widget.destroy()
+                displayed_refs.pop(frame, None)
+
+            def show(delta=0):
+                nonlocal index
+                index = min(max(0, index + delta), len(children) - 1)
+                child = children[index]
+                dual_images = child.get('image_position') == SIDE_BY_SIDE_IMAGES
+                picture.pack_forget()
+                block_picture.pack_forget()
+                if dual_images and block.get('image'):
+                    block_picture.pack(side='left', before=column, padx=(0, 18))
+                    show_picture(block_picture, (block.get('image'),))
+                else:
+                    show_picture(block_picture, ())
+                if image_in_content(child):
+                    picture.pack(in_=column, before=text, pady=6)
+                else:
+                    picture.pack(side='left', before=column, padx=(0, 18))
+                heading_label.configure(text=child['title'])
+                text.configure(state='normal')
+                text.delete('1.0', 'end')
+                text.insert('1.0', child['content'])
+                chars_per_line = max(18, int(550 / max(content_size, 10) * 1.6))
+                lines = sum(max(1, (len(line) + chars_per_line - 1) // chars_per_line)
+                            for line in child['content'].split('\n'))
+                text.configure(state='disabled', height=max(4, min(16, lines + 1)))
+                page.set(f'{index + 1} / {len(children)}')
+                previous.configure(state='normal' if index else 'disabled')
+                following.configure(state='normal' if index + 1 < len(children) else 'disabled')
+                refs = (child.get('image'),) if dual_images else (child.get('image'), block.get('image'))
+                show_picture(picture, refs)
+
+            previous = tk.Button(controls, text='← Mục trước', command=lambda: show(-1))
+            following = tk.Button(controls, text='Mục sau →', command=lambda: show(1))
+            if len(children) > 1:
+                previous.pack(side='left')
+                tk.Label(controls, textvariable=page, bg=bg, padx=12).pack(side='left')
+                following.pack(side='left')
+            if len(children) > 1 or block.get('title_audio') or content_audio:
+                controls.pack()
+            show()
+
         for i,block in enumerate(blocks,1):
-            if str(block.get('layout') or '')=='image_children':
-                # Old Tk page: show the children as plain text; Pygame has the real layout.
-                from tuhoc.lessons.image_children import flatten_for_legacy
-                block=flatten_for_legacy(block)
             outer=tk.Frame(body,bg=TOKEN_COLORS['surface'],padx=20,pady=18,highlightbackground='#DFE5F4',highlightthickness=1)
             outer.pack(fill='x',pady=10)
+            if is_image_children(block):
+                children = normalize_children(block)
+                if any(child.get('image') or image_in_content(child) for child in children):
+                    show_child_pages(outer, block, children)
+                    continue
+                block = flatten_for_legacy(block)
             # Opt-in textbook layout. Existing navigation, data selection, audio,
             # vocabulary, and legacy multi-block layouts remain unchanged.
             layout_mode = str(block.get('layout') or 'auto')
@@ -507,12 +614,6 @@ class LevelFlowMixin:
             content_audio=block.get('content_audio') or block.get('audio','')
             title_value=str(block.get('title') or '').strip()
             content_value=str(block.get('content') or '').strip()
-            def play_part(value,relative):
-                if relative:
-                    file=self.media_file(relative)
-                    if file:self.play_learning_audio(file);return
-                self._speak(value)
-
             w=int(getattr(self,'_display_settings',{}).get('image_width',350));h=int(getattr(self,'_display_settings',{}).get('image_height',240))
             picture=tk.Frame(outer,bg='#F0F3FF',width=w+20,height=h+20)
             picture.pack(side='left',padx=(0,18),anchor='n');picture.pack_propagate(False)
@@ -521,7 +622,7 @@ class LevelFlowMixin:
             if f:
                 try:
                     from tuhoc.ui.animated_media import display_image
-                    display_image(picture,f,w,h,bg='#F0F3FF',expand=True)
+                    display_image(picture,f,w,h,bg='#F0F3FF',expand=True,stream=True)
                     shown=True
                 except (ImportError,OSError,ValueError,tk.TclError):
                     pass
@@ -584,8 +685,12 @@ class LevelFlowMixin:
                 example=str(entry.get('example','')).strip()
                 tk.Label(vocab_panel,text='• '+label+(' — '+example if example else ''),bg='#F0F5FF',fg='#26345E',font=font_at(11),wraplength=740,justify='left').pack(anchor='w',pady=3)
         actions=tk.Frame(body,bg=body['bg']);actions.pack(fill='x',pady=8)
-        for caption,cb in [('✎  Bài tập của bài học',lambda:self.level_quiz(theme,level)),('☆  Từ vựng bài học',lambda:self.level_vocab(theme,level))]:
+        from tuhoc.ui.quiz_order_popup import choose_quiz_order
+        for caption,cb in [('✎  Bài tập của bài học',None),('☆  Từ vựng bài học',lambda:self.level_vocab(theme,level))]:
             tile=tk.Button(actions,text=caption,command=cb,font=font_at(13, 'bold'),bg='#E8EDFF',fg='#354EB5',bd=0,padx=18,pady=18,cursor='hand2');tile.pack(side='left',fill='x',expand=True,padx=8)
+            if cb is None:
+                tile.configure(command=lambda button=tile: choose_quiz_order(
+                    button, lambda order: self.level_quiz(theme,level,order=order)))
         self.button(body,'← Chọn level khác',lambda:self.level_list(theme,'lesson')).pack(anchor='w',pady=12)
     def _v8_open_reading(self,theme,level,item,back=None):
         from tuhoc.lessons.pygame_embedded_reader import EmbeddedReader, available
@@ -1054,11 +1159,14 @@ class LevelFlowMixin:
             self.label(card,str(entry.get('meaning','')),12).pack(side='left',expand=True,fill='x')
             self.action_button(card,'☆ Lưu',lambda e=entry,t=theme,l=level:self._save_vocab(e,t,l)).pack(side='right')
         if not entries:self.label(body,'Chưa có từ vựng. Thêm tại Quản lý levels hoặc Excel.').pack(anchor='w')
-        self.button(body,'→ Bài tập level này',lambda:self.level_quiz(theme,level)).pack(anchor='w',pady=14)
+        from tuhoc.ui.quiz_order_popup import choose_quiz_order
+        quiz_button=self.button(body,'→ Bài tập level này',lambda:choose_quiz_order(
+            quiz_button, lambda order: self.level_quiz(theme,level,order=order)))
+        quiz_button.pack(anchor='w',pady=14)
     def _save_vocab(self,item,theme='',level=0):
         self.db.save_word_in_source(self.student['id'],self.learning.wordkey(item['word']),item.get('meaning',''),'lesson',theme,level)
         dialogs.showinfo(t('vocab'),'Đã lưu vào Flashcard của bài học.')
-    def level_quiz(self,theme,level):
+    def level_quiz(self,theme,level,*,order='shuffle'):
         """Run the unified v2 quiz; do not invoke the removed level_question renderer."""
         # Filter the complete Level question bank BEFORE limiting to 50.
         # Limiting first can hide all questions belonging to a later Lesson.
@@ -1070,7 +1178,9 @@ class LevelFlowMixin:
         items=list(self.curriculum.get('questions',theme,level))
         if selected_lesson is not None:
             items=[q for q in items if str(q.get('lesson') or '1').strip()==str(selected_lesson)]
-        items=sorted(items,key=lambda q:self.learning.mastery(self.student['id'],q.get('answer',''))+random.random()*.15,reverse=True)[:50]
+        items=items[:50]
+        if order == 'shuffle':
+            random.shuffle(items)
         if not items:
             dialogs.showinfo('Chưa có câu hỏi','Chủ đề / level này chưa có câu hỏi. Hãy nhập dữ liệu qua Quản lý levels hoặc Excel.')
             return
@@ -1331,14 +1441,17 @@ class LevelFlowMixin:
         if p:
             try:export_levels(p,self.curriculum.data_dir);messagebox.showinfo('Đã xuất',p)
             except Exception as e:messagebox.showerror('Không xuất được',str(e))
-    def _content_table(self, parent, records, columns, edit, delete, start_number=1, *, duplicate=None):
+    def _content_table(self, parent, records, columns, edit, delete, start_number=1, *, duplicate=None, tree=None):
         """Presentation-only grid; original row indices drive existing actions."""
         from tkinter import ttk
-        shell = tk.Frame(parent, bg=parent['bg'], bd=0, highlightthickness=0)
-        shell.pack(fill='x', pady=(5, 8))
         headings = ['STT'] + [title for title, _ in columns]
         keys = [f'c{i}' for i in range(len(headings))]
-        tree = ttk.Treeview(shell, columns=keys, show='headings', height=max(1, len(records)))
+        fresh = tree is None
+        if fresh:
+            shell = tk.Frame(parent, bg=parent['bg'], bd=0, highlightthickness=0)
+            shell.pack(fill='x', pady=(5, 8))
+            tree = ttk.Treeview(shell, columns=keys, show='headings')
+        tree.configure(height=max(1, len(records)))
         from tkinter import font as tkfont
         body_font = tkfont.Font(family='Segoe UI', size=10)
         header_font = tkfont.Font(family='Segoe UI', size=10, weight='bold')
@@ -1352,17 +1465,31 @@ class LevelFlowMixin:
             widest = max([header_font.measure(heading)] +
                          [body_font.measure(str(row_values[i])) for _, _, row_values in display_rows])
             width = max(48 if i == 0 else 64, min(widest + 24, 70 if i == 0 else 420))
-            tree.heading(key, text=heading)
-            tree.column(key, width=width, minwidth=width, stretch=False, anchor='center')
+            if fresh:
+                tree.heading(key, text=heading)
+                tree.column(key, width=width, minwidth=width, stretch=False, anchor='center')
+            elif width > tree.column(key, 'width'):
+                tree.column(key, width=width, minwidth=width)
+        current_rows = set(tree.get_children())
+        new_rows = {str(index) for _, index, _ in display_rows}
+        if current_rows - new_rows:
+            tree.delete(*(current_rows - new_rows))
+        for position, (number, original_index, values) in enumerate(display_rows):
+            item = str(original_index)
+            tags = ('even' if number % 2 == 0 else 'odd',)
+            if item in current_rows:
+                tree.item(item, values=values, tags=tags)
+                tree.move(item, '', position)
+            else:
+                tree.insert('', position, iid=item, values=values, tags=tags)
+        if not fresh:
+            return tree
         style = ttk.Style(tree)
         style.configure('ContentGrid.Treeview', rowheight=31, font=font_at(10),
                         background=TOKEN_COLORS['surface'], fieldbackground=TOKEN_COLORS['surface'], foreground='#243D50', borderwidth=0, relief='flat')
         style.configure('ContentGrid.Treeview.Heading', font=font_at(10, 'bold'),
                         background='#4E91C8', foreground='#172C3A', borderwidth=0, relief='flat')
         tree.configure(style='ContentGrid.Treeview', selectmode='browse', takefocus=True)
-        for number, original_index, values in display_rows:
-            tree.insert('', 'end', iid=str(original_index), values=values,
-                        tags=('even' if number % 2 == 0 else 'odd',))
         tree.tag_configure('even', background='#E4F0FB')
         tree.tag_configure('odd', background=TOKEN_COLORS['surface'])
         # No embedded scrollbars or visible outer frame; the parent page handles scrolling.
@@ -2170,17 +2297,22 @@ class LevelFlowMixin:
 
             Toast(body,'Đã xóa câu hỏi.',duration=6000,action=('Hoàn tác',restore))
 
+        question_table = None
+        page_label = tk.Label(pager, bg='white', fg='#285D40', font=font_at(10, 'bold'))
+        page_label.pack(side='left', padx=9)
+        previous_page = tk.Button(pager, text='← Trang trước', command=lambda: change_page(-1))
+        next_page = tk.Button(pager, text='Trang sau →', command=lambda: change_page(1))
+        for button in (previous_page, next_page):
+            button.pack(side='left', padx=5)
+
         def render_rows():
-            for child in list_container.winfo_children():
-                child.destroy()
-            for child in pager.winfo_children():
-                child.destroy()
+            nonlocal question_table
             matching = available_rows()
             total = len(matching)
             page_state['offset'] = max(0, min(page_state['offset'], max(0, ((total - 1) // page_size) * page_size)))
             start = page_state['offset']
             status.configure(text=f'Hiển thị {start + 1 if total else 0}–{min(start + page_size, total)} / {total} câu hỏi (tổng {len(question_rows)})')
-            self._content_table(list_container, matching[start:start + page_size],
+            question_table = self._content_table(list_container, matching[start:start + page_size],
                 [('Chủ đề', lambda o: theme_names.get(str(o.get('theme','')), o.get('theme',''))),
                  ('Level', lambda o: self._display_name('level', o.get('theme',''), o.get('level',''))),
                  ('Lesson', lambda o: self._display_name('lesson', o.get('theme',''), o.get('level',''), o.get('lesson') or 1)),
@@ -2188,13 +2320,10 @@ class LevelFlowMixin:
                  ('Nội dung câu hỏi', lambda o: o.get('prompt','')),
                  ('Nguồn chia sẻ', lambda o: (o.get('shared_source') or {}).get('author')
                   or (o.get('shared_source') or {}).get('title', ''))],
-                edit, delete, start + 1,duplicate=lambda i:edit(i,clone=True))
-            tk.Label(pager, text=f'Trang {start // page_size + 1}/{max(1, (total + page_size - 1) // page_size)}',
-                     bg='white', fg='#285D40', font=font_at(10, 'bold')).pack(side='left', padx=9)
-            if start:
-                tk.Button(pager, text='← Trang trước', command=lambda: change_page(-1)).pack(side='left', padx=5)
-            if start + page_size < total:
-                tk.Button(pager, text='Trang sau →', command=lambda: change_page(1)).pack(side='left', padx=5)
+                edit, delete, start + 1, duplicate=lambda i: edit(i, clone=True), tree=question_table)
+            page_label.configure(text=f'Trang {start // page_size + 1}/{max(1, (total + page_size - 1) // page_size)}')
+            previous_page.configure(state='normal' if start else 'disabled')
+            next_page.configure(state='normal' if start + page_size < total else 'disabled')
 
         def change_page(direction):
             page_state['offset'] += direction * page_size

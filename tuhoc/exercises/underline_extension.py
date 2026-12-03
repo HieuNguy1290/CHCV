@@ -152,9 +152,10 @@ def run(question):
     from tuhoc.studio.layout_typography import TextBlock, resolve_font
     prompt = TextBlock(question.get('prompt') or 'Gạch chân đáp án đúng',
                        layout_element(question, 'question_text'), title, 28, (55, 95, 850), 38)
-    prompt_bottom = prompt.bottom
+    prompt_bottom = prompt.flow_bottom
     image_geometry = layout_element(question, 'question_image')
     image_rect = None
+    natural_image_height = picture.get_height() if picture is not None else 0
     if picture is not None and image_geometry:
         from tuhoc.studio.layout_images import pygame_image
         picture, image_rect, _ = pygame_image(question['_pygame_image'], image_geometry,
@@ -181,7 +182,7 @@ def run(question):
             x=answer_left;row_y+=height+12
     answer_height=max((r[1]+r[4] for r in rows),default=42)
     note=image_message(question,picture)
-    image_height=picture.get_height()+22 if picture else 32 if note else 0
+    image_height=natural_image_height+22 if picture else 32 if note else 0
     group_top=block_top(prompt_bottom,image_height+answer_height)
     answer_y=group_top+image_height
     if answer_layout and 'y' in answer_layout:

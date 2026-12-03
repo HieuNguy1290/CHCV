@@ -5,8 +5,31 @@ import math
 import random
 import time
 
+from tuhoc.paths import PROJECT_ROOT
+
+ANIMATION_FOLDERS = {
+    True: PROJECT_ROOT / 'assets' / 'Hoạt cảnh' / 'Làm đúng',
+    False: PROJECT_ROOT / 'assets' / 'Hoạt cảnh' / 'Làm sai',
+}
+
 CLOUD_COLORS = [(255, 223, 113), (149, 211, 255), (255, 172, 202),
                 (202, 177, 255), (161, 232, 201), (255, 243, 202)]
+RAINBOW = ((255, 84, 99), (255, 154, 75), (255, 225, 106),
+           (114, 226, 155), (98, 200, 255), (136, 144, 255), (213, 123, 244))
+RAINBOW_MS = 700
+SHAKE_MS = 300
+
+
+def _celebration(elapsed):
+    position = min(len(RAINBOW) - 1, elapsed * (len(RAINBOW) - 1) / RAINBOW_MS)
+    index = min(int(position), len(RAINBOW) - 2)
+    blend = position - index
+    color = tuple(round(a + (b - a) * blend) for a, b in zip(RAINBOW[index], RAINBOW[index + 1]))
+    alpha = round(48 * math.sin(math.pi * min(1, elapsed / RAINBOW_MS)))
+    strength = 5 * max(0, 1 - elapsed / SHAKE_MS)
+    offset = (round(strength * math.sin(elapsed / 20)),
+              round(strength * .65 * math.sin(elapsed / 27)))
+    return color, alpha, offset
 
 
 def _cloud(surface, pg, x, y, radius, color):
@@ -52,7 +75,75 @@ def _dragon(surface, pg, x, y, scale, phase, correct):
     return point(33,10)
 
 
-def play(correct, duration=1.55):
+def preload(correct):
+    """Prepare the first frame off the UI threads while the question is open."""
+    from tuhoc.ui.streamed_image import _decoders
+    return _decoders.submit(_load_clip, ANIMATION_FOLDERS[correct])
+
+
+def _load_clip(folder):
+    from tuhoc.ui.streamed_image import StreamedImage
+    try:
+        clips = sorted(path for path in folder.iterdir()
+                       if path.is_file() and path.suffix.lower() in {'.webp', '.gif', '.apng'})
+        if not clips:
+            return None
+        animation = StreamedImage(random.choice(clips), (960, 640), loop=False)
+        return animation if animation.animated else None
+    except (OSError, ValueError):
+        return None
+
+
+def _play_asset(pg, screen, pending, stopped, celebrate):
+    base = screen.copy()
+    width, height = screen.get_size()
+    clock = pg.time.Clock()
+    animation = None
+    previous = None
+    tint = pg.Surface(screen.get_size()).convert() if celebrate else None
+    effects_were_active = False
+    try:
+        while not stopped():
+            for event in pg.event.get():
+                if event.type == pg.QUIT or (event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE):
+                    return False
+            if animation is None and pending.done():
+                animation = pending.result()
+                if animation is None:
+                    return None
+                size = pg.Rect((0, 0), animation.size).fit(screen.get_rect()).size
+                started = pg.time.get_ticks()
+            if animation is not None:
+                image = animation.frame()
+                if animation.finished:
+                    return True
+                changed = image is not previous
+                if changed:
+                    frame = pg.image.frombytes(image.tobytes(), image.size, 'RGBA')
+                    frame = pg.transform.smoothscale(frame, size)
+                    previous = image
+                elapsed = pg.time.get_ticks() - started
+                effects_active = tint is not None and elapsed < RAINBOW_MS
+                if changed or effects_active or effects_were_active:
+                    screen.blit(base, (0, 0))
+                    color, alpha, (dx, dy) = _celebration(elapsed) if effects_active else (None, 0, (0, 0))
+                    if dx or dy:
+                        screen.blit(base, (dx, dy))
+                    screen.blit(frame, frame.get_rect(center=(width // 2 + dx, height // 2 + dy)))
+                    if alpha:
+                        tint.fill(color)
+                        tint.set_alpha(alpha)
+                        screen.blit(tint, (0, 0))
+                    pg.display.flip()
+                effects_were_active = effects_active
+            clock.tick(120)
+        return False
+    finally:
+        if animation is not None:
+            animation.pause()
+
+
+def play(correct, duration=1.55, *, pending=None, stopped=lambda: False, reduce_motion=False):
     """Animate over the final rendered frame; never block with time.sleep().
     Called only from the SDL worker thread, before next question is launched.
     Returns False when the user closes the window.
@@ -60,9 +151,16 @@ def play(correct, duration=1.55):
     import pygame as pg
     screen=pg.display.get_surface()
     if screen is None: return True
+    rng=random.Random()
+    try:
+        result = _play_asset(pg, screen, pending or preload(correct), stopped,
+                             celebrate=correct and not reduce_motion)
+    except (ImportError, OSError, ValueError, pg.error):
+        result = None
+    if result is not None:
+        return result
     base=screen.copy()
     w,h=screen.get_size()
-    rng=random.Random()
     scale=max(.65,min(1.3,min(w/960,h/640)))
     origin=(int(w*.15),int(h*.78))
     clouds=[]; stars=[]
@@ -78,7 +176,7 @@ def play(correct, duration=1.55):
     font=pg.font.SysFont('segoeui,arial',max(19,int(25*scale)),bold=True)
     subfont=pg.font.SysFont('segoeui,arial',max(13,int(17*scale)))
     clock=pg.time.Clock(); start=time.monotonic()
-    while time.monotonic()-start<duration:
+    while time.monotonic()-start<duration and not stopped():
         for event in pg.event.get():
             if event.type==pg.QUIT: return False
             if event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE:return False
@@ -106,4 +204,4 @@ def play(correct, duration=1.55):
         screen.blit(subfont.render(detail,True,(52,67,83)),(int(w*.26),h-int(65*scale)))
         pg.display.flip()
         clock.tick(40)
-    return True
+    return not stopped()

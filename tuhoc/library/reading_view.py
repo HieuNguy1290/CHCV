@@ -6,7 +6,7 @@ import webbrowser
 from tkinter import messagebox, simpledialog, ttk
 from time import monotonic
 
-from tuhoc.library.audio import speak_article
+from tuhoc.library.audio import MP3Player, speak_article
 from tuhoc.library.models import LibraryError
 from tuhoc.lessons.pygame_embedded_reader import EmbeddedReader, available
 from tuhoc.paths import PROJECT_ROOT
@@ -54,7 +54,7 @@ class LibraryReader(EmbeddedReader):
         self._initial_render_job = None
         self.set_tool_color('draw', '#668674')
         self._scroll_top = None
-        self.canvas.configure(yscrollcommand=self.update_scrollbar)
+        self.set_reading_scroll_callback(self.update_scrollbar)
 
     def _on_resize(self, event):
         # The first real Canvas size is available before Tk paints the page.
@@ -147,11 +147,16 @@ class ReadingPage(tk.Frame):
         self.expand.pack(side='right', padx=(4, 12), pady=8)
         self.aa = self.button(self.header, 'Aa', lambda: self.toggle_panel('appearance'))
         self.aa.pack(side='right', pady=8)
+        self.selection_button = self.button(self.header, '↖ Chọn (V)', lambda: self.reader.select_tool())
+        self.selection_button.pack(side='right', padx=4, pady=8)
         self.footer = tk.Frame(self)
         self.footer.pack(side='bottom', fill='x')
         self.words = self.button(self.footer, 'Từ khó ▸', lambda: self.toggle_panel('glossary'))
         self.words.pack(side='right', padx=12, pady=8)
-        item = {'title': article['title'], 'content': article['body'], 'image': article['image']}
+        item = {'title': article['title'], 'content': article['body'], 'image': article['image'],
+                'title_align': article.get('title_align', 'left'),
+                'body_align': article.get('body_align', 'justify'),
+                **{key: article[key] for key in ('author', 'author_placement', 'author_align') if key in article}}
         self.reader = LibraryReader(self, item, image, **callbacks)
         keyboard_button(self.reader._listen_button)
         self.reader._expand_reading_button = self.expand
@@ -225,6 +230,7 @@ class ReadingPage(tk.Frame):
             for mode, label in TOOL_LABELS.items() if mode != 'picture'
         }
         self.tool_actions.update({
+            'select': (TOOL_LABELS['select'], reader.select_tool, 'select'),
             'picture': ('Chèn ảnh', reader.add_picture, None),
             'color': ('Màu', self.choose_tool_color, None),
             'smaller': ('Bút −', lambda: reader.set_width(-2), None),
@@ -323,7 +329,7 @@ class ReadingPage(tk.Frame):
         self.footer.configure(bg=p['page'])
         self.center.configure(bg=p['panel'], fg=p['ink'])
         self.tool_rail.configure(bg=p['page'])
-        for button in (self.back_button, self.expand, self.aa, self.words):
+        for button in (self.back_button, self.expand, self.aa, self.words, self.selection_button):
             self.color_button(button)
         for button in (self.tools, self.tool_overflow):
             self.paint_tool(button)
@@ -368,6 +374,8 @@ class ReadingPage(tk.Frame):
             self.close_panel()
         elif self.reader._selection_popup is not None:
             self.reader._hide_selection_popup()
+        elif self.reader.mode != 'select':
+            self.reader.select_tool()
         elif self.expanded:
             self.set_expanded(False)
         else:
@@ -578,6 +586,11 @@ def open_reading(app, store, article, back):
                              parent=app)
         return
     image = store.resolve_media(article['image'], 'image')
+    try:
+        background = store.resolve_media(article.get('reading_background', ''), 'reading_background')
+    except LibraryError:
+        background = None
+
     def add_vocab(selection):
         if not app.student:
             messagebox.showwarning(title='Chưa chọn học sinh', message='Hãy chọn hồ sơ để lưu từ.',
@@ -605,14 +618,54 @@ def open_reading(app, store, article, back):
             return False
         return saved is not None
 
+    player = MP3Player(allow_ogg=True, alias='tuhoc_library_reading')
+    audio_job = None
+    speech = None
+
+    def stop_audio(*, closing=False):
+        nonlocal audio_job, speech
+        if audio_job is not None:
+            reader.after_cancel(audio_job)
+            audio_job = None
+        player.stop()
+        if speech is not None and speech.poll() is None:
+            if speech in getattr(app, '_reading_tts_processes', ()):
+                app._stop_reading_tts()
+        speech = None
+        if not closing:
+            reader._listen_button.configure(text='▶ Nghe bài')
+
+    def check_audio():
+        nonlocal audio_job
+        audio_job = None
+        playing = not player.is_finished() if player.active else speech is not None and speech.poll() is None
+        if playing:
+            audio_job = reader.after(100, check_audio)
+        else:
+            stop_audio()
+
     def play():
+        nonlocal speech
+        if player.active or (speech is not None and speech.poll() is None):
+            stop_audio()
+            return
+        if audio_job is not None:
+            stop_audio()
         try:
-            audio = store.resolve_media(article['audio'], 'audio')
+            reading_audio = article.get('reading_audio')
+            audio = (store.resolve_media(reading_audio, 'reading_audio') if reading_audio
+                     else store.resolve_media(article['audio'], 'audio'))
             if audio:
-                app.play_learning_audio(audio)
+                app._stop_reading_tts()
+                player.play(audio)
             else:
                 speak_article(app, article)
-        except LibraryError as exc:
+                speech = next(iter(getattr(app, '_reading_tts_processes', ())), None)
+            if player.active or speech is not None:
+                reader._listen_button.configure(text='■ Dừng')
+                check_audio()
+        except (LibraryError, OSError, RuntimeError) as exc:
+            stop_audio()
             messagebox.showerror(title='Không mở được âm thanh', message=str(exc), parent=app)
 
     app.clear()
@@ -621,7 +674,7 @@ def open_reading(app, store, article, back):
     app._admin_page = f"Đọc · {article['title']}"
     app._page_transition_ready = False
     page = ReadingPage(app, article, image, back, speak=lambda value: speak_article(app, article, value),
-                       on_add_vocab=add_vocab, on_play_audio=play)
+                       on_add_vocab=add_vocab, on_play_audio=play, background_file=background)
     page.pack(fill='both', expand=True)
     morph=getattr(app,'morph',None)
     if morph:
@@ -636,6 +689,7 @@ def open_reading(app, store, article, back):
     def cleanup(event):
         if event.widget is not reader:
             return
+        stop_audio(closing=True)
         if app._v8_active_reader is reader:
             app._v8_active_reader = None
         if app._library_reading_page is page:

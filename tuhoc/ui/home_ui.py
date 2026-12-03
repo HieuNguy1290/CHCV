@@ -427,23 +427,13 @@ class HomeDashboard:
         except Exception:pass
         claimed={r[0] for r in app.db.conn.execute('SELECT achievement_id FROM achievement_claims WHERE student_id=?',(sid,))}
         quest_rows=[]
-        # One grouped read instead of one SQL query per quest (hundreds on a full curriculum).
         try:
-            buckets={}
-            for kind,ident,secs in app.db.conn.execute(
-                    "SELECT activity_type,activity_id,seconds FROM completion_events WHERE student_id=? "
-                    "AND perfect=1 AND seconds>0 AND activity_type IN ('level','lesson_level')",(sid,)):
-                buckets.setdefault((kind,str(ident)),[]).append(float(secs))
-            def quest_count(q):
-                lesson=q.get('lesson')
-                key=('level',f"{q['theme']}:{int(q['level'])}") if lesson is None else ('lesson_level',f"{q['theme']}:{int(q['level'])}:{int(lesson)}")
-                limit=float(q['max_seconds'])
-                return sum(1 for s in buckets.get(key,()) if s<limit)
+            count_attempts = app.db.level_achievement_counter(sid)
         except Exception:
-            def quest_count(q):
-                return app.db.level_achievement_count(sid,q['theme'],q['level'],q['max_seconds'],q.get('lesson'))
+            from functools import partial
+            count_attempts = partial(app.db.level_achievement_count, sid)
         for q in quests:
-            count=quest_count(q)
+            count=count_attempts(q['theme'],q['level'],q['max_seconds'],q.get('lesson'))
             if q['id'] not in claimed:quest_rows.append((q,count))
         quest_rows.sort(key=lambda x:(x[1]<int(x[0]['required']),-min(x[1],int(x[0]['required']))))
         # Streak based on recorded completion dates, no mutation.

@@ -52,12 +52,57 @@ def _load_frames(parent, path, width, height):
     if key is not None and frames: _cache_put(key, (frames, durations))
     return frames, durations
 
-def display_image(parent, path, width=350, height=240, bg='white', **pack_options):
+def _display_streamed(parent, path, width, height, bg, pack_options):
+    from PIL import ImageTk
+    from tuhoc.ui.streamed_image import StreamedImage
+
+    def fit(size, limit):
+        ratio = min(w / n for w, n in zip(limit, size))
+        return tuple(max(1, round(n * ratio)) for n in size)
+
+    asset = StreamedImage(path, (max(1, int(width)), max(1, int(height))), fit=fit)
+    frame = asset.frame(visible=False)
+    label = tk.Label(parent, bg=bg)
+    label.image = ImageTk.PhotoImage(frame, master=label)
+    label.configure(image=label.image)
+    label.pack(**pack_options)
+    job = None
+
+    def tick():
+        nonlocal frame, job
+        job = None
+        current = asset.frame()
+        if current is not frame:
+            frame = current
+            label.image = ImageTk.PhotoImage(frame, master=label)
+            label.configure(image=label.image)
+        if asset.animated:
+            job = label.after(40, tick)
+
+    def cleanup(event):
+        if event.widget is label:
+            if job is not None:
+                label.after_cancel(job)
+            asset.pause()
+
+    if asset.animated:
+        label.bind('<Destroy>', cleanup, add='+')
+        job = label.after_idle(tick)
+    return label
+
+
+def display_image(parent, path, width=350, height=240, bg='white', *, stream=False, **pack_options):
     """Create a label; loop animated frames while its widget is alive.
 
     Image dimensions are maximum bounding-box dimensions; aspect ratio is maintained.
     """
     path = Path(path)
+    if stream and path.suffix.lower() in {'.gif', '.webp', '.png', '.apng'}:
+        from PIL import Image
+        with Image.open(path) as source:
+            animated = getattr(source, 'is_animated', False)
+        if animated:
+            return _display_streamed(parent, path, width, height, bg, pack_options)
     frames, durations = _load_frames(parent, path, width, height)
     if not frames: raise ValueError('Ảnh không có khung hình')
     label = tk.Label(parent,image=frames[0],bg=bg)

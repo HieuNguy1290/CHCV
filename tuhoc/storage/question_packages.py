@@ -236,7 +236,7 @@ def rewrite_media_fields(record, replace, fields):
 
 
 def _lesson_content(content, topic, language, replace):
-    from tuhoc.lessons.image_children import validate_block
+    from tuhoc.lessons.image_children import is_image_children, validate_block
 
     if not isinstance(content, dict) or set(content) - set(LESSON_KINDS):
         raise ValueError("Nội dung bài học không hợp lệ.")
@@ -265,6 +265,12 @@ def _lesson_content(content, topic, language, replace):
                 problems = validate_block(cleaned)
                 if problems:
                     raise ValueError(problems[0])
+                if is_image_children(cleaned):
+                    cleaned["children"] = [
+                        rewrite_media_fields(child, replace, ("image",))
+                        if isinstance(child, dict) else child
+                        for child in cleaned["children"]
+                    ]
             result[kind].append(cleaned)
     return result
 

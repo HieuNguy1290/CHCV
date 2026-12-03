@@ -312,7 +312,7 @@ class GameAppMixin:
         sound=tk.BooleanVar(value=bool(settings.get('feedback_sound',False)))
         tk.Checkbutton(c,text='Âm báo khi trả lời',variable=sound,bg=COLORS['surface'],fg=COLORS['text'],activebackground=COLORS['tint'],activeforeground=COLORS['text'],selectcolor=COLORS['background']).pack(anchor='w',pady=4)
         dragon_enabled=tk.BooleanVar(value=bool(settings.get('dragon_feedback_enabled',False)))
-        tk.Checkbutton(c,text='Rồng Lân Ú: hiệu ứng mây ngũ sắc và mưa sao khi trả lời',
+        tk.Checkbutton(c,text='Rồng Lân Ú: phát hoạt cảnh ngẫu nhiên khi trả lời',
                        variable=dragon_enabled,bg=COLORS['surface'],fg=COLORS['text'],activebackground=COLORS['tint'],activeforeground=COLORS['text'],selectcolor=COLORS['background'],font=font_at(12)).pack(anchor='w',pady=(4,10))
         update_preview()
         def save():
@@ -348,7 +348,7 @@ class GameAppMixin:
             tk.Label(card,text=desc,bg='white',fg=MUTED,font=font_at(12)).pack(anchor='w',pady=9)
             self.button(card,('✓ ĐANG CHỌN' if self.lang==lang else 'CHỌN'),lambda l=lang:self.switch_language(l)).pack(anchor='w')
     def switch_language(self,language):
-        """H2.5: 2-second clock-driven loading, gated on real data readiness.
+        """Clock-driven loading, gated on real data readiness.
 
         Tk/SQLite work remains on the main thread for compatibility. If setup
         blocks Tk, animation may pause, but the clock catches up afterwards.

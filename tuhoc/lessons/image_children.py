@@ -18,6 +18,12 @@ from uuid import uuid4
 
 LAYOUT = 'image_children'
 FONT_CHOICES = ('', 'Segoe UI', 'Arial', 'Tahoma', 'Verdana', 'Times New Roman')
+CONTENT_IMAGE = 'content_center'
+SIDE_BY_SIDE_IMAGES = 'content_right'
+
+
+def image_in_content(child):
+    return child.get('image_position') in (CONTENT_IMAGE, SIDE_BY_SIDE_IMAGES)
 
 
 def new_id(prefix):
@@ -58,13 +64,16 @@ def clean_format(fmt):
             'underline': bool(fmt.get('underline'))}
 
 
-def make_child(title='', content='', fmt=None, taken=()):
+def make_child(title='', content='', fmt=None, taken=(), *, image=''):
     """New child with an id that is not in ``taken``."""
     child_id = new_id('ch')
     while child_id in taken:
         child_id = new_id('ch')
-    return {'id': child_id, 'title': str(title), 'content': str(content),
-            'format': clean_format(fmt)}
+    child = {'id': child_id, 'title': str(title), 'content': str(content),
+             'format': clean_format(fmt)}
+    if image:
+        child['image'] = image
+    return child
 
 
 def normalize_children(block):
@@ -84,9 +93,24 @@ def normalize_children(block):
         child['id'] = child_id
         child['title'] = str(child.get('title') or '')
         child['content'] = str(child.get('content') or '')
+        if 'image' in child:
+            child['image'] = str(child['image'] or '').strip()
         child['format'] = clean_format(child.get('format'))
         out.append(child)
     return out
+
+
+def resolve_block_images(block, resolve):
+    """Copy a lesson block with resolved image paths for the SDL thread."""
+    resolved = dict(block)
+    if resolved.get('image'):
+        resolved['image'] = resolve(resolved['image']) or resolved['image']
+    if is_image_children(resolved):
+        resolved['children'] = normalize_children(resolved)
+        for child in resolved['children']:
+            if child.get('image'):
+                child['image'] = resolve(child['image']) or child['image']
+    return resolved
 
 
 def ensure_block_id(block):

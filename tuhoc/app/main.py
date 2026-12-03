@@ -220,6 +220,30 @@ class Storage:
                 AND seconds>0 AND seconds<?""",(student,key,float(max_seconds))).fetchone()
         return int(row[0] or 0)
 
+    def level_achievement_counter(self, student):
+        """Read eligible completion times once for a batch of quest checks."""
+        from bisect import bisect_left
+
+        attempts = {}
+        for kind, key, seconds in self.conn.execute(
+                "SELECT activity_type, activity_id, seconds FROM completion_events "
+                "WHERE student_id=? AND perfect=1 AND seconds>0 "
+                "AND activity_type IN ('level', 'lesson_level')", (student,)):
+            if isinstance(seconds, (int, float)):
+                attempts.setdefault((kind, key), []).append(seconds)
+        for times in attempts.values():
+            times.sort()
+
+        def count(theme, level, max_seconds, lesson=None):
+            key = f'{theme}:{int(level)}'
+            kind = 'level'
+            if lesson is not None:
+                key += f':{int(lesson)}'
+                kind = 'lesson_level'
+            return bisect_left(attempts.get((kind, key), ()), float(max_seconds))
+
+        return count
+
     def record_lesson_completion(self,student,theme,level,lesson,correct,total,seconds=0):
         key=f'{theme}:{int(level)}:{int(lesson)}'
         with self.conn:
@@ -2661,8 +2685,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if not self.student:return []
         sid=self.student['id']
         claimed={r[0] for r in self.db.conn.execute('SELECT achievement_id FROM achievement_claims WHERE student_id=?',(sid,))}
+        count = self.db.level_achievement_counter(sid)
         return [r for theme in self._quest_themes() for r in self._quests_for_theme(theme[0])
-                if r['id'] not in claimed and self.db.level_achievement_count(sid,r['theme'],r['level'],r['max_seconds'],r.get('lesson'))>=int(r['required'])]
+                if r['id'] not in claimed and count(r['theme'],r['level'],r['max_seconds'],r.get('lesson'))>=int(r['required'])]
 
     def _unread_quest_ids(self):
         if not self.student:return set()

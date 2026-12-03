@@ -84,7 +84,7 @@ def run(question):
     from tuhoc.studio.layout_typography import TextBlock, resolve_font
     prompt = TextBlock(question.get('prompt') or 'Chọn đáp án thích hợp để điền vào ô trống.',
                        layout_element(question, 'question_text'), font, 23, (55, 96, 850), 33)
-    bottom = prompt.bottom
+    bottom = prompt.flow_bottom
     image_geometry = layout_element(question, 'question_image')
     image_rect = None
     if picture is not None and image_geometry:

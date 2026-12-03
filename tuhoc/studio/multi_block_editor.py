@@ -77,8 +77,17 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
     visible=[]
     listbox = tk.Listbox(left, font=('Segoe UI', 11), exportselection=False, activestyle='none')
     listbox.pack(fill='both', expand=True)
-    right = tk.Frame(main, bg='white', padx=18, pady=12)
-    right.pack(side='left', fill='both', expand=True)
+    editor_panel = tk.Frame(main, bg='white')
+    editor_panel.pack(side='left', fill='both', expand=True)
+    editor_canvas = tk.Canvas(editor_panel, bg='white', highlightthickness=0, yscrollincrement=24)
+    editor_scrollbar = ttk.Scrollbar(editor_panel, orient='vertical', command=editor_canvas.yview)
+    editor_scrollbar.pack(side='right', fill='y')
+    editor_canvas.pack(side='left', fill='both', expand=True)
+    editor_canvas.configure(yscrollcommand=editor_scrollbar.set)
+    right = tk.Frame(editor_canvas, bg='white', padx=18, pady=12)
+    editor_form = editor_canvas.create_window(0, 0, window=right, anchor='nw')
+    editor_canvas.bind('<Configure>', lambda event: editor_canvas.itemconfigure(editor_form, width=event.width))
+    right.bind('<Configure>', lambda _event: editor_canvas.configure(scrollregion=editor_canvas.bbox(editor_form)))
     title_var = tk.StringVar()
     image_var = tk.StringVar()
     layout_var = tk.StringVar(value='auto')
@@ -103,7 +112,7 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
     content_label = tk.Label(right, text='NỘI DUNG CHÍNH', bg='white', fg='#244D3B',
                              font=('Segoe UI', 10, 'bold'))
     content_label.pack(anchor='w', pady=(0, 5))
-    content = tk.Text(right, font=('Segoe UI', 12), wrap='word', undo=True)
+    content = tk.Text(right, font=('Segoe UI', 12), wrap='word', undo=True, height=12)
     content.pack(fill='both', expand=True)
     scrollbar = ttk.Scrollbar(content, orient='vertical', command=content.yview)
     scrollbar.pack(side='right', fill='y')
@@ -129,6 +138,25 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
              font=('Segoe UI', 10, 'bold')).pack(anchor='w')
     child_title_entry = ttk.Entry(children_frame, textvariable=child_title_var, font=('Segoe UI', 12))
     child_title_entry.pack(fill='x', pady=(2, 8))
+    child_image_var = tk.StringVar()
+    child_image_row = tk.Frame(children_frame, bg='white')
+    child_image_row.pack(fill='x', pady=(0, 8))
+    child_image_pick = ttk.Button(child_image_row, text='Chọn ảnh/GIF…',
+                                  command=lambda: choose_child_image())
+    child_image_pick.pack(side='left', padx=(0, 6))
+    child_image_clear = ttk.Button(child_image_row, text='Dùng ảnh block',
+                                   command=lambda: set_child_image(''))
+    child_image_clear.pack(side='left', padx=(0, 6))
+    ttk.Label(child_image_row, textvariable=child_image_var).pack(side='left')
+    image_positions = {'': 'Ảnh mục bên trái', ic.CONTENT_IMAGE: 'Ảnh mục ở giữa vùng nội dung',
+                       ic.SIDE_BY_SIDE_IMAGES: 'Ảnh block bên trái và ảnh mục bên phải'}
+    placement_row = ttk.Frame(children_frame)
+    placement_row.pack(fill='x', pady=(0, 8))
+    ttk.Label(placement_row, text='Vị trí ảnh').pack(side='left', padx=(0, 8))
+    child_image_position = ttk.Combobox(placement_row, values=list(image_positions.values()),
+                                        state='readonly', width=46)
+    child_image_position.pack(side='left')
+    child_image_position.bind('<<ComboboxSelected>>', lambda _event: flush_child())
     format_row = tk.Frame(children_frame, bg='white')
     format_row.pack(fill='x', pady=(0, 6))
     tk.Label(format_row, text='Font', bg='white').pack(side='left')
@@ -333,6 +361,11 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         kid = kids[child_state['index']] if child_state['index'] is not None else {}
         fmt = ic.clean_format(kid.get('format'))
         child_title_var.set(str(kid.get('title', '')))
+        child_image = kid.get('image')
+        child_image_position.set(image_positions.get(kid.get('image_position'), image_positions['']))
+        child_image_var.set(Path(child_image).name if child_image else 'Ảnh mặc định của block')
+        child_image_pick.configure(state='normal' if kid else 'disabled')
+        child_image_clear.configure(state='normal' if child_image else 'disabled')
         child_font_var.set(fmt['font'])
         child_bold.set(fmt['bold'])
         child_italic.set(fmt['italic'])
@@ -357,6 +390,13 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
                                'italic': child_italic.get(), 'underline': child_underline.get(),
                                'size': child_size_var.get(), 'color': child_color_var.get()})
         changed = False
+        position = next(code for code, label in image_positions.items() if label == child_image_position.get())
+        if position != (kid.get('image_position') or ''):
+            if position:
+                kid['image_position'] = position
+            else:
+                kid.pop('image_position', None)
+            changed = True
         for key, value in (('title', child_title_var.get()),
                            ('content', child_text.get('1.0', 'end-1c')), ('format', fmt)):
             if kid.get(key) != value:
@@ -468,12 +508,8 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
             return
         draft = []
         for n, block in enumerate(blocks, 1):
-            item = copy.deepcopy(block)
+            item = ic.resolve_block_images(block, app.media_file)
             item['order'] = n
-            if ic.is_image_children(item):
-                item['children'] = ic.normalize_children(item)
-            if item.get('image'):
-                item['image'] = app.media_file(item['image']) or item['image']
             draft.append(item)
         heading_text = breadcrumb(data_dir, theme, level, lesson)
         started = launch(heading_text, {'title': heading_text, 'instructions': ''}, draft,
@@ -481,12 +517,11 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         if not started:
             messagebox.showinfo('Xem trước', 'Một cửa sổ Pygame khác đang mở.', parent=window)
 
-    def choose_image():
-        i = active['index']
-        if i is None: return
+    def import_image():
         source_name = filedialog.askopenfilename(parent=window, title='Chọn ảnh',
                        filetypes=[('Hình ảnh', '*.png *.jpg *.jpeg *.gif'), ('Tất cả', '*.*')])
-        if not source_name: return
+        if not source_name:
+            return None
         source = Path(source_name)
         target_dir = Path(data_dir) / 'content_library' / 'media'
         try:
@@ -496,10 +531,36 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
                 digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
                 target = target_dir / f'{source.stem}_{digest}{source.suffix.lower()}'
             if not target.exists(): shutil.copy2(source, target)
-            image_var.set('media/' + target.name)
-            flush()
+            return 'media/' + target.name
         except OSError as exc:
             messagebox.showerror('Không thể thêm ảnh', str(exc), parent=window)
+            return None
+
+    def choose_image():
+        if active['index'] is not None:
+            reference = import_image()
+            if reference:
+                image_var.set(reference)
+                flush()
+
+    def set_child_image(reference):
+        if child_state['index'] is None:
+            return
+
+        def build(kids, j):
+            kids[j] = dict(kids[j])
+            if reference:
+                kids[j]['image'] = reference
+            else:
+                kids[j].pop('image', None)
+            return kids, j
+
+        change_children(build)
+
+    def choose_child_image():
+        reference = import_image()
+        if reference:
+            set_child_image(reference)
 
     layout_combo.bind('<<ComboboxSelected>>', lambda _event: flush())
     ttk.Button(image_row, text='Chọn ảnh...', command=choose_image).pack(side='left', padx=(8, 0))
@@ -515,7 +576,16 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         ttk.Button(actions, text=label, command=fn).grid(
             row=row, column=col, columnspan=span, sticky='ew', padx=2, pady=2)
 
+    saved = False
+
+    def read_current_rows(file, kind):
+        try:
+            return json.loads(file.read_text(encoding='utf-8-sig'))
+        except FileNotFoundError:
+            return load_rows(data_dir, kind, None)
+
     def save():
+        nonlocal create_mode, saved
         flush()
         if create_mode and not blocks:
             messagebox.showwarning('Chưa có block', 'Hãy thêm ít nhất một block trước khi tạo bài học.', parent=window)
@@ -533,32 +603,24 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
         from tuhoc.lessons.unified_subjects import subject_image
         missing=[str(block.get('title') or index) for index,block in enumerate(blocks,1)
                  if block.get('image') and not subject_image(data_dir,block['image'])]
+        for index, block in enumerate(blocks, 1):
+            if ic.is_image_children(block):
+                missing.extend(f'{index} / mục {number}' for number, child in enumerate(block['children'], 1)
+                               if child.get('image') and not subject_image(data_dir, child['image']))
         if missing:
             messagebox.showwarning('Thiếu ảnh','Kiểm tra ảnh của block: '+', '.join(missing),parent=window)
             return
-        new_rows = []
-        inserted = False
-        for row in original:
-            if matches(row):
-                if not inserted:
-                    for i, block in enumerate(blocks, 1):
-                        item = copy.deepcopy(block)
-                        item['order'] = i
-                        item['theme'], item['level'], item['lesson'] = theme, level, lesson
-                        new_rows.append(item)
-                    inserted = True
-                continue
-            new_rows.append(row)
-        if not inserted:
-            for i, block in enumerate(blocks, 1):
-                item = copy.deepcopy(block)
-                item['order'] = i
-                new_rows.append(item)
         try:
+            current_rows = read_current_rows(path, 'blocks')
+            index = next((i for i, row in enumerate(current_rows) if matches(row)), len(current_rows))
+            new_rows = [row for row in current_rows if not matches(row)]
+            edited_rows = [dict(copy.deepcopy(block), order=i, theme=theme, level=level, lesson=lesson)
+                           for i, block in enumerate(blocks, 1)]
+            new_rows[index:index] = edited_rows
             changes = {path: new_rows}
             if create_mode:
                 lessons_path = library_file(data_dir, 'lessons')
-                lesson_rows = load_rows(data_dir, 'lessons', None)
+                lesson_rows = read_current_rows(lessons_path, 'lessons')
                 if any(matches(row) for row in lesson_rows):
                     messagebox.showerror('Bài học đã tồn tại', 'Bài học này đã được tạo. Không ghi đè.', parent=window)
                     return
@@ -567,19 +629,42 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
                                     'instructions': '', 'content': '', 'image': ''})
                 changes[lessons_path] = lesson_rows
             commit_json(changes)
-            app.curriculum.reload()
         except (OSError, ValueError) as exc:
             messagebox.showerror('Không lưu được', str(exc), parent=window)
             return
+        create_mode = False
+        saved = True
         dirty['value'] = False
-        messagebox.showinfo('Đã lưu', f'Đã lưu {len(blocks)} block theo thứ tự order.', parent=window)
-        window.destroy()
-        app.level_editor('lessons')
+        status.set(f'Đã lưu {len(blocks)} block.')
+        try:
+            app.curriculum.reload()
+        except (OSError, ValueError) as exc:
+            messagebox.showwarning('Đã lưu vào tệp', f'Không thể nạp lại bài học. {exc}', parent=window)
 
     def close():
         flush()
         if dirty['value'] and not messagebox.askyesno('Chưa lưu', 'Bỏ các thay đổi chưa lưu?', parent=window): return
         window.destroy()
+        if saved:
+            app.level_editor('lessons')
+
+    def scroll_editor(event):
+        delta = {4: 120, 5: -120}.get(event.num, event.delta)
+        if not delta:
+            return
+        if isinstance(event.widget, (tk.Text, tk.Listbox)):
+            first, last = event.widget.yview()
+            if (delta > 0 and first > 0) or (delta < 0 and last < 1):
+                return
+        units = max(1, abs(delta) // 120) * (1 if delta < 0 else -1)
+        editor_canvas.yview_scroll(units * 3, 'units')
+        return 'break'
+
+    def bind_editor_scrolling(widget):
+        for sequence in ('<MouseWheel>', '<Button-4>', '<Button-5>'):
+            widget.bind(sequence, scroll_editor, add='+')
+        for child in widget.winfo_children():
+            bind_editor_scrolling(child)
 
     buttons = tk.Frame(heading_actions, bg='#244D3B')
     buttons.pack(anchor='e')
@@ -591,4 +676,5 @@ def open_block_editor(app, theme, level, lesson=1, create_mode=False):
     show(active['index'])
     if create_mode:
         add()
+    bind_editor_scrolling(editor_canvas)
     return window

@@ -10,10 +10,19 @@
 - Kiểm thử theo phần ảnh hưởng, dùng dữ liệu tạm; báo rõ số ca đạt, lỗi, bỏ qua, xfail và phần chưa kiểm. Các thay đổi DPI, IME, âm thanh và quản lý cửa sổ cần nghiệm thu Windows thực tế.
 - Nếu sửa lỗi có `xfail(strict=True)`, cập nhật đánh dấu sau khi ca đạt. Không thêm phụ thuộc runtime hay dịch vụ mạng chỉ để kiểm thử.
 - Khi cập nhật `docs/STATE.md`, ghi đè và giữ tối đa ba mục ngắn: Đang làm, Quyết định đã chốt, Việc còn lại.
-- Khi làm xong việc được giao, sẽ hỏi lại bạn có cần push các file mới lên github không. Nếu người dùng trả lời là có thì sẽ cập nhật các file mới update vào "https://github.com/HieuNguy1290/CHCV".
-- Khi điều chỉnh/nâng cấp có thể tìm kiếm thêm thông tin các vấn đề liên quan công việc để có thể hoàn thành tốt, không được hoàn thành công việc mà làm mất các chức năng tính năng khác khi chưa được sự đồng ý của người dùng.
+- Sau khi hoàn thành, hỏi người dùng có muốn push các tệp của tác vụ lên `https://github.com/HieuNguy1290/CHCV` không. Chỉ push khi người dùng đồng ý.
+- Có thể tra cứu thêm khi cần. Xin đồng ý trước nếu cách sửa làm mất tính năng khác.
+
 ## Hướng dẫn theo tác vụ
 
-- Canvas / Studio / layout: đọc `agents/skills/tuhoc-canvas/SKILL.md`, `docs/canvas-matrix.md` và `docs/canvas-auto-report.md`.
-- Dựng hoặc nhập bài tập từ ảnh: đọc `agents/skills/tuhoc-image-quiz-import/SKILL.md` và thực hiện workflow tại đó.
-- Các tác vụ phát triển, vận hành và kiểm thử TuHoc khác: đọc `agents/skills/tuhoc-development/SKILL.md`, rồi chọn phần tham khảo cần thiết.
+- Studio và Canvas câu hỏi (bố cục, kéo, zoom, cuộn, vùng bấm, xem thử): đọc [skill Canvas](agents/skills/tuhoc-canvas/SKILL.md), [ma trận Canvas](docs/canvas-matrix.md) và [báo cáo kiểm tra Canvas](docs/canvas-auto-report.md). Với lỗi khu trú, xem các mục liên quan và dùng kiểm tra theo tác vụ. Dùng quy trình P0–P6 cho công việc theo giai đoạn.
+- Dựng nháp hoặc nhập câu hỏi từ ảnh: dùng [skill nhập bài từ ảnh](agents/skills/tuhoc-image-quiz-import/SKILL.md).
+- Các tác vụ khác: mở [skill phát triển](agents/skills/tuhoc-development/SKILL.md), rồi tra đúng mục dưới đây trong [tài liệu kỹ thuật](agents/skills/tuhoc-development/references/tuhoc-reference.md).
+  - Bài luyện Lesson/Level: **Danh mục dạng bài và bố cục**. Nếu lỗi nằm ở layout câu hỏi hoặc vùng bấm, dùng thêm nhánh Canvas.
+  - Màn Học, bản đồ bài học, Bài đọc, Chính tả, âm thanh học liệu: **Bản đồ tệp theo trách nhiệm**. Phân biệt màn xem với trình soạn.
+  - Kiểm tra và Bộ đề: **Dạng câu trong Exam Mode** và dòng liên quan đến chấm, chọn đề hoặc trạng thái phiên trong bảng kiểm thử.
+  - Trang chủ, chọn môn, giao diện, bàn phím: **Bản đồ tệp theo trách nhiệm** và dòng liên quan đến chuỗi, token hoặc phím tắt trong bảng kiểm thử.
+  - Hồ sơ, tiến trình, lưu học liệu: **Kiến trúc và luồng dữ liệu** và dòng **Lưu JSON, sao lưu** trong bảng kiểm thử.
+  - Khởi động và đóng gói: **Cài đặt và chạy từ mã nguồn**.
+- Tra bảng **Tác vụ → tệp cần đọc → kiểm thử tối thiểu** trong mục **Làm việc tiết kiệm usage**. Tìm điểm vào thực tế bằng `rg`, đọc đoạn liên quan và mở rộng phạm vi đọc hoặc kiểm thử khi thay đổi chạm mã dùng chung hoặc kết quả cho thấy ảnh hưởng rộng hơn.
+- Tra [Bản đồ tệp TuHoc](docs/app-file-map.md) theo tên màn hình để chọn tệp đầu tiên. Xem [Hướng dẫn gửi yêu cầu](docs/prompt-guide.md) để biết cách mô tả lỗi theo từng phần.

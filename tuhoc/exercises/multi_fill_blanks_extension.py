@@ -135,15 +135,18 @@ def run(question):
     audio_err = '' if (audio_path or not has_audio) else 'Chưa tìm thấy file nghe. Kiểm tra trong Quản lý nội dung.'
     wf = None; wf_pending = bool(audio_path); wf_rects = None; wf_drag = None
     picture = None
+    natural_image_height = 0
     authored_rect = authored_frame = None
     if question.get('_pygame_image'):
         try:
             bounds = (340, 140 if has_audio else 175)
+            picture = _image(question['_pygame_image'],bounds)
+            natural_image_height = picture.get_height() if picture is not None else 0
             if image_layout:
                 from tuhoc.studio.layout_images import pygame_image
-                picture, authored_rect, authored_frame = pygame_image(question['_pygame_image'],image_layout,(55,180,*bounds))
-            else:
-                picture = _image(question['_pygame_image'],bounds)
+                if picture is not None:
+                    picture, authored_rect, authored_frame = pygame_image(
+                        question['_pygame_image'], image_layout, (55, 180, *picture.get_size()))
         except (OSError, ValueError, pygame.error):
             pass
 
@@ -175,7 +178,7 @@ def run(question):
                                          text_layout, font, 22, (tx, ty, tw),
                                          prompt_font.get_linesize()+5, 4)
                 prompt_block.draw(screen, navy)
-                y = max(y + 33 * len(prompt_block.lines), prompt_block.bottom)
+                y += 33 * len(wrap_rich(question.get('prompt') or 'Điền đáp án vào các ô trống.', font, 845)[:4])
             else:
                 for line in wrap_rich(question.get('prompt') or 'Điền đáp án vào các ô trống.', font, 845)[:4]:
                     draw_rich(screen, font, line, navy, 55, y); y += 33
@@ -197,17 +200,16 @@ def run(question):
                     screen.blit(small.render('Đang tải âm thanh...', True, navy), (audio_rect.x + 22, audio_rect.centery - 8))
                 if audio_err:
                     screen.blit(small.render(audio_err, True, (200, 60, 60)), (audio_rect.x + 22, audio_rect.centery - 8))
-                y = max(y + (0 if audio_layout else audio_rect.h) + 6, audio_rect.bottom + 6)
+                y += 88 + 6
             image_rect = None
             if picture:
                 y += 10
                 if authored_frame:
                     screen.blit(picture,authored_rect)
-                    y = max(y,authored_frame.bottom+22)
                 else:
                     image_rect = picture.get_rect(midtop=(480, y))
                     screen.blit(picture, image_rect)
-                    y += picture.get_height() + 22
+                y += natural_image_height + 22
             else:
                 y += 24
             # Flow the words and input boxes together, including wrapping to new lines.

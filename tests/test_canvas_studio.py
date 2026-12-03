@@ -33,7 +33,7 @@ class StudioTests(unittest.TestCase):
         def drive():
             window = widgets(self.root, tk.Toplevel)[0]
             try:
-                window.update_idletasks()
+                window.update()
                 action(window)
             except BaseException as exc:
                 errors.append(exc)
@@ -57,7 +57,8 @@ class StudioTests(unittest.TestCase):
                 choices = widgets(win, tk.Listbox)[0]
                 choices.selection_clear(0, 'end')
                 choices.selection_set(choices.get(0, 'end').index(key))
-                choices.event_generate('<<ListboxSelect>>')
+                choices.event_generate('<<ListboxSelect>>', when='now')
+                win.update_idletasks()
 
             def pixels(values):
                 fields = pixel_fields(win)
@@ -83,6 +84,7 @@ class StudioTests(unittest.TestCase):
             self.assertTrue(any('image' in [canvas.type(i) for i in canvas.find_all()]
                                 for canvas in widgets(win, tk.Canvas)))
             button('Lưu bố cục').invoke()
+            next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         def preview(draft, _owner, on_frame):
             captured.append(draft)
@@ -98,9 +100,11 @@ class StudioTests(unittest.TestCase):
         def reopen(win):
             choices = widgets(win, tk.Listbox)[0]
             choices.selection_set(choices.get(0, 'end').index('input_area'))
-            choices.event_generate('<<ListboxSelect>>')
+            choices.event_generate('<<ListboxSelect>>', when='now')
+            win.update_idletasks()
             self.assertEqual(pixel_fields(win)[1].get(), '820')
             next(b for b in widgets(win, ttk.Button) if b.cget('text') == 'Lưu bố cục').invoke()
+            next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         self.assertEqual(self.interact(question, result, reopen), result)
 
@@ -142,6 +146,7 @@ class StudioTests(unittest.TestCase):
             self.assertIn('DejaVu Serif', font)
             self.assertIn('underline', font)
             button(win, 'Lưu bố cục').invoke()
+            next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         layout = self.interact(question, None, edit)
         self.assertEqual(layout['version'], 4)
@@ -167,6 +172,9 @@ class StudioTests(unittest.TestCase):
             bottom = save.winfo_rooty() + save.winfo_height()
             self.assertLessEqual(bottom, win.winfo_rooty() + win.winfo_height())
             save.invoke()
+            self.assertTrue(win.winfo_exists())
+            self.assertTrue(save.winfo_ismapped())
+            next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         self.interact({'type': 'choice', 'prompt': 'Câu hỏi', 'options': ['Có', 'Không']}, None, check)
 
@@ -217,11 +225,15 @@ class StudioTests(unittest.TestCase):
                     self.assertLess(time.monotonic(), deadline, 'Resize feedback missing while holding the mouse')
                     win.update()
                     time.sleep(.01)
-                outline = next(item for item in canvas.find_withtag('drag_feedback') if canvas.type(item) == 'rectangle')
+                self.assertTrue(all(canvas.itemcget(item, 'state') == 'hidden'
+                                    for item in canvas.find_withtag('block:option_1')))
+                outline = next(item for item in canvas.find_withtag('drag_feedback')
+                               if canvas.type(item) == 'rectangle' and canvas.itemcget(item, 'outline') == '#2563eb')
                 new = canvas.coords(outline)
                 self.assertAlmostEqual((old[2]-old[0]) - (new[2]-new[0]), 27, delta=2)
                 canvas.event_generate('<ButtonRelease-1>', x=x+27, y=y)
                 next(b for b in widgets(win, ttk.Button) if b.cget('text') == 'Lưu bố cục').invoke()
+                next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
             except BaseException as exc:
                 errors.append(exc)
                 win.destroy()
@@ -232,6 +244,81 @@ class StudioTests(unittest.TestCase):
             raise errors[0]
         self.assertGreater(saved['desktop']['option_1']['x'], 66)
         self.assertLess(saved['desktop']['option_1']['width'], 828)
+
+    def test_overlapping_image_cards_and_prompt_render_live_while_dragging(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import time
+        from PIL import Image
+
+        with TemporaryDirectory() as folder:
+            images = {}
+            for color in ('blue', 'green', 'red'):
+                file = Path(folder) / f'{color}.png'
+                Image.new('RGB', (120, 80), color).save(file)
+                images[file.name] = str(file)
+            question = {'id': 'overlapping-images', 'type': 'image_multi_choice',
+                        'prompt': 'Chọn một ảnh', 'answer': 'blue.png',
+                        'image_options': [{'image': name} for name in images],
+                        '_choice_images': images}
+            initial = {'version': 4, 'desktop': {
+                f'option_{i}': dict(x=x, y=160, width=235, height=118)
+                for i, x in enumerate((85, 195, 580))}}
+            errors = []
+
+            def drive():
+                win = widgets(self.root, tk.Toplevel)[0]
+                try:
+                    canvas = next(c for c in widgets(win, tk.Canvas) if str(c.cget('takefocus')) == '1')
+
+                    def bounds(key):
+                        items = canvas.find_withtag('block:'+key)
+                        return canvas.coords(items[0]) if items else []
+
+                    def wait_for(condition):
+                        deadline = time.monotonic() + 8
+                        while not condition():
+                            self.assertLess(time.monotonic(), deadline)
+                            win.update()
+                            time.sleep(.01)
+
+                    wait_for(lambda: bounds('option_1') and any(canvas.type(item) == 'image'
+                                                              for item in canvas.find_all()))
+                    old = bounds('option_1')
+                    stationary = bounds('option_0')
+                    x = round(old[0]+42-canvas.canvasx(0))
+                    y = round(old[1]+45-canvas.canvasy(0))
+                    canvas.event_generate('<ButtonPress-1>', x=x, y=y)
+                    canvas.event_generate('<B1-Motion>', x=x+60, y=y, state=0x100)
+                    wait_for(lambda: bounds('option_1') and bounds('option_1')[0] >= old[0]+59)
+                    self.assertEqual(bounds('option_0'), stationary)
+                    feedback = canvas.find_withtag('drag_feedback')
+                    self.assertTrue(feedback)
+                    self.assertTrue(all(canvas.type(item) == 'rectangle' for item in feedback))
+                    canvas.event_generate('<ButtonRelease-1>', x=x+60, y=y)
+                    prompt = bounds('question_text')
+                    x = round(prompt[0]+40-canvas.canvasx(0))
+                    y = round(prompt[1]+12-canvas.canvasy(0))
+                    canvas.event_generate('<ButtonPress-1>', x=x, y=y)
+                    canvas.event_generate('<B1-Motion>', x=x, y=y-69, state=0x100)
+                    wait_for(lambda: bounds('question_text') and bounds('question_text')[1] == prompt[1]-69)
+                    self.assertEqual(bounds('option_0'), stationary)
+                    self.assertTrue(all(canvas.type(item) == 'rectangle'
+                                        for item in canvas.find_withtag('drag_feedback')))
+                    canvas.event_generate('<ButtonRelease-1>', x=x, y=y-69)
+                    for label in ('Lưu bố cục', 'Đóng'):
+                        next(b for b in widgets(win, ttk.Button) if b.cget('text') == label).invoke()
+                except BaseException as exc:
+                    errors.append(exc)
+                    win.destroy()
+
+            self.root.after(70, drive)
+            saved = edit_layout(self.root, question, initial, live_question=question)
+            if errors:
+                raise errors[0]
+            self.assertEqual(saved['desktop']['option_1']['x'], 255)
+            self.assertEqual(saved['desktop']['question_text']['y'], 40)
+            self.assertEqual(saved['desktop']['option_0'], initial['desktop']['option_0'])
 
     def test_drag_at_zoom_with_scrolled_origin(self):
         question = {'type': 'fill', 'prompt': 'Câu hỏi'}
@@ -254,11 +341,44 @@ class StudioTests(unittest.TestCase):
             canvas.event_generate('<B1-Motion>', x=sx+44, y=sy+110)
             canvas.event_generate('<ButtonRelease-1>', x=sx+44, y=sy+110)
             button('Lưu bố cục').invoke()
+            next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         result = self.interact(question, initial, edit)
         pixel = element({**question, 'layout': result}, 'input_area')
         self.assertLessEqual(abs(pixel['x']-140), 1)
         self.assertLessEqual(abs(pixel['y']-850), 1)
+
+    def test_group_resize_and_font_are_saved_together(self):
+        initial = {'question_text': {'x': .10, 'y': .18, 'width': .25, 'height': .12},
+                   'input_area': {'x': .10, 'y': .39, 'width': .25, 'height': .12}}
+
+        def edit(win):
+            canvas = max(widgets(win, tk.Canvas), key=lambda w: w.winfo_width()*w.winfo_height())
+            for key, state in [('question_text', 0), ('input_area', 1)]:
+                item = canvas.find_withtag('block:'+key)[0]
+                x1, y1, x2, y2 = canvas.coords(item)
+                canvas.event_generate('<ButtonPress-1>', x=round((x1+x2)/2-canvas.canvasx(0)),
+                                      y=round((y1+y2)/2-canvas.canvasy(0)), state=state)
+                canvas.event_generate('<ButtonRelease-1>')
+            handle = canvas.find_withtag('group_handles')[4]
+            x1, y1, x2, y2 = canvas.coords(handle)
+            x = round((x1+x2)/2-canvas.canvasx(0))
+            y = round((y1+y2)/2-canvas.canvasy(0))
+            canvas.event_generate('<ButtonPress-1>', x=x, y=y)
+            canvas.event_generate('<B1-Motion>', x=x+48, y=y, state=0x100)
+            canvas.event_generate('<ButtonRelease-1>', x=x+53, y=y)
+            spin = next(widget for widget in widgets(win, ttk.Spinbox) if widget.get() == '24')
+            spin.set('29')
+            spin.event_generate('<FocusOut>')
+            for label in ('Lưu bố cục', 'Đóng'):
+                next(b for b in widgets(win, ttk.Button) if b.cget('text') == label).invoke()
+
+        question = {'type': 'fill', 'prompt': 'Nội dung'}
+        saved = self.interact(question, initial, edit)
+        for key in initial:
+            geometry = element({**question, 'layout': saved}, key)
+            self.assertEqual(geometry['width'], 293)
+            self.assertEqual(geometry['font_size'], 29)
 
     def test_four_token_collectors(self):
         examples = (

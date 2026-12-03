@@ -82,7 +82,6 @@ def available():
 # Keep every SDL window on the same worker thread across consecutive questions.
 # Creating a new SDL thread per question can leave Windows with a black window.
 _jobs = queue.Queue()
-_feedback_jobs = queue.Queue()
 _worker_lock = threading.RLock()
 _worker_thread = None
 _idle_owner = None
@@ -102,7 +101,7 @@ def _close_display():
     except Exception:
         pass
 
-def _idle_wait_for_next_job():
+def _idle_wait_for_next_job(feedback_jobs=None, feedback_done=None, feedback_clips=None, reduce_motion=False):
     """Keep the window responsive while waiting for the next question.
     Returns the next job, or None if the window should close."""
     import pygame
@@ -111,18 +110,20 @@ def _idle_wait_for_next_job():
         if _shutdown_requested.is_set() or _app_shutdown.is_set():
             return None
         try:
-            feedback = _feedback_jobs.get_nowait()
+            feedback = feedback_jobs.get_nowait() if feedback_jobs is not None else None
         except queue.Empty:
             feedback = None
         if feedback is not None:
             try:
                 from tuhoc.exercises.dragon_feedback import play
-                if not play(bool(feedback)):
+                if not play(feedback, pending=feedback_clips[feedback], reduce_motion=reduce_motion,
+                            stopped=lambda: _shutdown_requested.is_set() or _app_shutdown.is_set()):
                     return None
             except Exception:
                 traceback.print_exc()
+            feedback_done.set()
         try:
-            return _jobs.get(timeout=0.03)
+            return _jobs.get(timeout=0.01 if feedback_jobs is not None and not feedback_done.is_set() else 0.03)
         except queue.Empty:
             pass
         try:
@@ -212,7 +213,8 @@ def _exercise_worker():
         # Answered normally -> keep the window for the next question.
         # Cancelled / error / shutdown -> close it right away.
         if keep_open:
-            pending = _idle_wait_for_next_job()
+            feedback = prepared.get('_feedback')
+            pending = _idle_wait_for_next_job(*feedback) if feedback else _idle_wait_for_next_job()
             if pending is None:
                 with _worker_lock:
                     _idle_owner = None
@@ -226,6 +228,8 @@ def _exercise_worker():
                         cancelled.put_nowait(None)
                         _jobs.task_done()
                     release_sdl_session()
+            if feedback:
+                feedback[1].set()
 
 def prepare_preview_question(parent, question):
     prepared = dict(question)
@@ -326,6 +330,14 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
     # Optional effect, controlled from the existing Settings page.
     settings = getattr(parent, '_display_settings', {}) or {}
     feedback_enabled = allow_feedback and bool(settings.get('dragon_feedback_enabled', False))
+    feedback_enabled = feedback_enabled and hasattr(parent, '_quiz_correct')
+    if feedback_enabled:
+        from tuhoc.exercises.dragon_feedback import preload
+        feedback_jobs = queue.Queue()
+        feedback_done = threading.Event()
+        poll_interval = 16
+    else:
+        poll_interval = 65
     # Annotation tools: real quiz sessions only. Editor previews (allow_feedback=False)
     # must render exactly the saved layout, so they never get the dock.
     prepared['_tools_enabled'] = bool(allow_feedback) and bool(settings.get('exercise_tools_enabled', True))
@@ -354,6 +366,9 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
             if _worker_thread is None or not _worker_thread.is_alive():
                 _worker_thread = threading.Thread(target=_exercise_worker, name='TuHocPygame', daemon=True)
                 _worker_thread.start()
+            if feedback_enabled:
+                prepared['_feedback'] = (feedback_jobs, feedback_done, {value: preload(value) for value in (True, False)},
+                                         bool(settings.get('reduce_motion', False)))
             _jobs.put_nowait((owner, prepared, results))
         except Exception:
             release_modal()
@@ -382,7 +397,7 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
         except queue.Empty:
             try:
                 if parent.winfo_exists():
-                    poll_job = parent.after(65, poll)
+                    poll_job = parent.after(poll_interval, poll)
             except Exception:
                 pass
             else:
@@ -410,12 +425,20 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
                     except Exception:
                         pass
                 else:
-                    if feedback_enabled and hasattr(parent, '_quiz_correct'):
+                    if feedback_enabled:
                         try:
                             is_correct = bool(parent._quiz_correct(question, result))
-                            _feedback_jobs.put_nowait(is_correct)
-                            # The SDL worker displays the effect while the Tk UI waits.
-                            parent.after(1750, lambda: on_answer(result) if parent.winfo_exists() else None)
+                            feedback_jobs.put_nowait(is_correct)
+
+                            def finish_feedback():
+                                if not parent.winfo_exists():
+                                    close(parent)
+                                elif feedback_done.is_set():
+                                    on_answer(result)
+                                else:
+                                    parent.after(poll_interval, finish_feedback)
+
+                            parent.after(poll_interval, finish_feedback)
                         except Exception:
                             traceback.print_exc()
                             on_answer(result)
@@ -429,7 +452,7 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
             release_modal()
     try:
         destroy_binding = parent.bind('<Destroy>', _on_parent_destroy, add='+')
-        poll_job = parent.after(65, poll)
+        poll_job = parent.after(poll_interval, poll)
     except Exception:
         close(parent)
         release_modal()
@@ -455,6 +478,7 @@ def _run_question(question):
         from tuhoc.exercises.new_exercise_runtime import run
         return run(question)
     import pygame
+    from tuhoc.exercises.exercise_image_zoom import draw_zoom_icon
     if not pygame.get_init():
         pygame.init()
     # Reuse the already-open window when possible (no close/reopen between
@@ -585,6 +609,7 @@ def _run_question(question):
             question_image = _image(image_path, (420, 220) if kind in ('listening_choice', 'listening_fill') else (600, 230) if kind == 'matching' else (290, 125))
         except (pygame.error, OSError, ValueError):
             question_image = None
+    natural_image_height = question_image.get_height() if question_image is not None else 0
     if question_image is not None:
         from tuhoc.studio.layout_images import pygame_image
         image_layout = runtime_element(question, 'question_image')
@@ -727,6 +752,7 @@ def _run_question(question):
 
     # Scroll the entire question AND its answer area vertically. Never scroll horizontally.
     content_scroll = 0
+    authored_layout = bool(question.get('layout'))
     from tuhoc.exercises.pygame_scroll import ScrollThumb
     scrollbar = ScrollThumb()
     def wrapped_lines(value, font, max_width):
@@ -762,7 +788,7 @@ def _run_question(question):
         gap = min(71, (515 - base_top) / n)
         top, btn_y = base_top, 545
         if question_image is not None:
-            top = max(base_top, (image_frame.bottom if image_frame else max(165, ref + 8) + question_image.get_height()) + 16)
+            top = max(base_top, max(165, ref + 8) + natural_image_height + 16)
             btn_y = int(top + (n - 1) * gap + min(62, gap - 7) + 18)
         return base_top, top, gap, btn_y
     prompt_geometry = runtime_element(question,'question_text') or {}
@@ -777,6 +803,8 @@ def _run_question(question):
     prompt = question.get('prompt','Hoàn thành bài tập')
     prompt_block = TextBlock(prompt, prompt_geometry, fonts[1], 23,
                              (prompt_x, prompt_y, prompt_width), prompt_font.get_linesize()+7) if prompt_geometry else None
+    flow_lines = wrap_rich(prompt, fonts[1], 825) if prompt_block and '**' in str(prompt) else wrapped_lines(prompt, fonts[1], 825)
+    prompt_end = 123 + len(flow_lines) * (fonts[1].get_height()+7) - 7
     mini_fade = 0.0      # 0..1 fade of the floating mini player
     mini_rects = None
     from tuhoc.exercises import exercise_tools
@@ -787,16 +815,10 @@ def _run_question(question):
         pygame.key.start_text_input()
         while True:
             display_screen = screen
-            prompt_lines = (wrap_rich(prompt,prompt_font,prompt_width)
-                            if prompt_geometry and '**' in str(prompt)
-                            else wrapped_lines(prompt,prompt_font,prompt_width))
-            prompt_end = prompt_y + len(prompt_lines) * (prompt_font.get_height()+7) - 7
-            lis_img = (question_image.get_height() + 12) if (question_image is not None and is_listening and not image_frame) else 0
+            lis_img = natural_image_height + 12 if question_image is not None and is_listening else 0
             answer_top = max(210, prompt_end + (105 if (waveform is not None or waveform_pending) else 85 if is_listening else 24)) + lis_img
-            if image_frame:
-                answer_top = max(answer_top, image_frame.bottom + 12)
-            elif question_image is not None and not is_listening:
-                answer_top = max(answer_top, max(165, prompt_end+8) + question_image.get_height()+12)
+            if question_image is not None and not is_listening:
+                answer_top = max(answer_top, max(165, prompt_end+8) + natural_image_height+12)
             # Every question type needs a defined scroll extent before any
             # optional per-answer geometry extends it. Previously the choice
             # branch read content_bottom before assignment when a saved layout
@@ -823,6 +845,7 @@ def _run_question(question):
                     updated = []
                     cursor = area_y
                     spacing = 7
+                    flow_font = resolve_font(area, fonts[2], 22)
                     if custom_flow and len(choice_layout) > 1 and 'height' in area:
                         spacing = max(7, (area['height'] - sum(h for _, h, _ in choice_layout)) // (len(choice_layout)-1))
                     for i, (old_y, old_h, _lines) in enumerate(choice_layout):
@@ -840,7 +863,10 @@ def _run_question(question):
                         else:
                             card_h = max(47, int(geom.get('height', natural_height)), text_h+20)
                         updated.append((card_x, card_y, card_w, card_h, card_lines))
-                        cursor = max(cursor, card_y + card_h + spacing)
+                        flow_lines = wrapped_lines(f'{chr(65+i)}. {options[i]}', flow_font,
+                                                   max(40, area_w - 36))
+                        flow_h = len(flow_lines) * (flow_font.get_height()+7) + 13
+                        cursor += max(old_h, flow_h) + spacing
                     choice_layout = updated
                     content_bottom = max(content_bottom, cursor + 92)
                 else:
@@ -919,7 +945,7 @@ def _run_question(question):
                 prompt_bottom = draw_text(prompt,prompt_font,navy,prompt_x,prompt_y,prompt_width)
             else:
                 prompt_block.draw(screen, navy)
-                prompt_bottom = prompt_block.bottom
+                prompt_bottom = prompt_end
             if waveform is not None:
                 waveform.update()
             if is_listening and waveform is None and playing and not paused and not pygame.mixer.music.get_busy():
@@ -960,7 +986,8 @@ def _run_question(question):
             y=max(210, prompt_bottom + (105 if (waveform is not None or waveform_pending) else 85 if is_listening else 24)) + lis_img
             if image_frame:
                 screen.blit(question_image, image_destination)
-                y = max(y, image_frame.bottom + 12)
+                if not is_listening:
+                    y = max(y, max(165, prompt_bottom + 8) + natural_image_height + 12)
             elif question_image is not None and not is_listening:
                 image_y = max(165, prompt_bottom + 8)
                 image_x = (960 - question_image.get_width()) // 2 if kind == 'matching' else 66
@@ -975,7 +1002,6 @@ def _run_question(question):
                     # Listening: image goes BELOW the player; no gap when there is none.
                     image_y = y - lis_img
                     screen.blit(question_image, (66, image_y))
-                from tuhoc.exercises.exercise_image_zoom import draw_zoom_icon
                 zoom_hit = draw_zoom_icon(screen, image_frame or pygame.Rect(
                     (960 - question_image.get_width()) // 2 if kind == 'matching' else 66,
                     image_y, *question_image.get_size()))
@@ -1213,7 +1239,8 @@ def _run_question(question):
             # The question counter belongs to the viewport, not the scrolled
             # question surface. A small opaque header prevents text bleed-through.
             if content_scroll:
-                pygame.draw.rect(display_screen, bg, (28, 0, 904, 90))
+                if not authored_layout:
+                    pygame.draw.rect(display_screen, bg, (28, 0, 904, 90))
                 draw_question_progress(display_screen, question)
             # Choice-family completion is anchored to the viewport, not the tall
             # question surface. Opaque footer prevents underlying answer cards
@@ -1221,23 +1248,23 @@ def _run_question(question):
             fixed_choice_submit = kind in ('choice', 'picture_choice', 'true_false', 'listening_choice')
             fixed_sequence_submit = kind in ('matching', 'order')
             fixed_text_submit = kind in ('fill', 'listening_fill', 'error')
+            has_fixed_footer = fixed_choice_submit or fixed_sequence_submit or fixed_text_submit
+            if has_fixed_footer and not authored_layout:
+                pygame.draw.rect(display_screen, bg, (28, 565, 904, 75))
             fixed_submit_rect = complete_rect(577) if fixed_choice_submit else None
             if fixed_choice_submit:
-                pygame.draw.rect(display_screen, bg, (28, 565, 904, 75))
                 draw_complete(display_screen, fixed_submit_rect, fonts[2],
                               selected_option is not None,
                               fixed_submit_rect.collidepoint(mouse_real),
                               pygame.mouse.get_pressed()[0])
             if fixed_sequence_submit:
                 fixed_sequence_rect = complete_rect(577)
-                pygame.draw.rect(display_screen, bg, (28, 565, 904, 75))
                 sequence_ready = (len(matching_links) == len(matching_pairs) if kind == 'matching'
                                   else len(chosen) == len(options))
                 draw_complete(display_screen, fixed_sequence_rect, fonts[2], sequence_ready,
                               fixed_sequence_rect.collidepoint(mouse_real), pygame.mouse.get_pressed()[0])
             if fixed_text_submit:
                 fixed_text_rect = complete_rect(577)
-                pygame.draw.rect(display_screen, bg, (28, 565, 904, 75))
                 draw_complete(display_screen, fixed_text_rect, fonts[2],
                               bool(typed.strip()), fixed_text_rect.collidepoint(mouse_real),
                               pygame.mouse.get_pressed()[0])
@@ -1256,7 +1283,6 @@ def _run_question(question):
                 # Keep the floating audio player clear of the viewport-fixed
                 # Complete button (whose footer begins at y=565). Otherwise
                 # the player overlays the submit button and intercepts clicks.
-                has_fixed_footer = fixed_choice_submit or fixed_sequence_submit or fixed_text_submit
                 mini_rect.midbottom = (480, 555 if has_fixed_footer else 640 - 14)
                 mini_hover = mini_rect.collidepoint(mouse_real)
                 # Translucent over the content; solid when the pointer is on it.
@@ -1411,7 +1437,7 @@ def _run_question(question):
                     # movement is in viewport coordinates, so use the same
                     # scroll transform as mouse-down before seeking/volume.
                     # Stop dragging if the waveform is behind fixed chrome.
-                    if ev.pos[1] < 90 or (fixed_choice_submit or fixed_sequence_submit or fixed_text_submit) and ev.pos[1] >= 565:
+                    if not authored_layout and (ev.pos[1] < 90 or has_fixed_footer and ev.pos[1] >= 565):
                         waveform_drag = None
                     else:
                         wr,_,_,vr=waveform_rects
@@ -1442,8 +1468,6 @@ def _run_question(question):
                             if selected_option is not None:
                                 return str(options[selected_option])
                             continue
-                        if ev.pos[1] < 90 or ev.pos[1] >= 565:
-                            continue
                     if fixed_sequence_submit:
                         if fixed_sequence_rect.collidepoint(ev.pos):
                             if kind == 'matching' and len(matching_links) == len(matching_pairs):
@@ -1451,19 +1475,15 @@ def _run_question(question):
                             if kind == 'order' and len(chosen) == len(options):
                                 return ' '.join(str(options[j]) for j in chosen)
                             continue
-                        if ev.pos[1] < 90 or ev.pos[1] >= 565:
-                            continue
                     if fixed_text_submit:
                         if fixed_text_rect.collidepoint(ev.pos):
                             if typed.strip():
                                 return typed.strip()
                             continue
-                        if ev.pos[1] < 90 or ev.pos[1] >= 565:
-                            continue
                     # The viewport header and the fixed footer are not part of
                     # the scrollable question. Block clicks through these areas
                     # for every exercise type, including non-legacy exercises.
-                    if ev.pos[1] < 90 or ev.pos[1] >= 565:
+                    if not authored_layout and (ev.pos[1] < 90 or ev.pos[1] >= 565):
                         continue
                     ev.pos = (ev.pos[0], ev.pos[1]+content_scroll)
                     matching_zoom_path = next((path for hit,path in matching_zoom_hits if hit.collidepoint(ev.pos)),None)

@@ -12,7 +12,7 @@ from tuhoc.studio.question_layout_store import FONT_FAMILIES, GEOMETRY, IMAGE_FI
 from tuhoc.studio.layout_render import DESKTOP, MOBILE, PAGE_LIMIT, fit_pixels, to_pixels, to_relative
 
 from tuhoc.studio.layout_registry import DEFAULTS, controls_for
-from tuhoc.studio.layout_edit_geometry import arrange, bounds, constrain, snap_axis
+from tuhoc.studio.layout_edit_geometry import arrange, bounds, constrain
 
 
 def resize_rect(start, mode, dx, dy, screen, *, keep_ratio=False):
@@ -100,9 +100,9 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                         state='readonly', width=12)
     view.pack(side='left', padx=(0, 8))
     view.bind('<<ComboboxSelected>>', lambda _event: switch_view())
-    snap = tk.BooleanVar(value=False)
+    show_grid = tk.BooleanVar(value=False)
     ttk.Button(toolbar, text='+ Văn bản', command=lambda: add_text()).pack(side='left', padx=4)
-    ttk.Checkbutton(toolbar, text='Bám lưới 8 px', variable=snap, command=lambda: redraw()).pack(side='left')
+    ttk.Checkbutton(toolbar, text='Hiện lưới', variable=show_grid, command=lambda: redraw()).pack(side='left')
     main = ttk.Frame(win, padding=(12, 0, 12, 8))
     main.pack(fill='both', expand=True)
     metadata = ttk.Frame(main, width=180, padding=(0, 6, 8, 0))
@@ -258,7 +258,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     hidden = set()
     group_start = {}
     marquee = None
-    guides = []
     status = tk.StringVar(value='Đã nạp bố cục')
     scroll_job = None
     last_motion = None
@@ -266,8 +265,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     preview_image = None
     scrollbar_drag = False
     drag_feedback = {}
-    drag_sprite = None
-    drag_photo = None
     live_renderer = None
     scene_boxes = {}
     scene_scroll = 0
@@ -279,7 +276,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     live_job = None
     poll_job = None
     practice = False
-    practice_done = False
     scene_error = None
     menu_anchor = None
     menu_revision = None
@@ -288,6 +284,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     boxes = {}
     images = {}
     edit_widget = None
+    finish_text_edit = None
     block_items = {}
     block_order = ()
     page_background = None
@@ -394,6 +391,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         base = option_defaults.get(el) or DEFAULTS[el]
         rects = scene_boxes.get(el) if working is desktop_layout else None
         overrides = {**desktop_layout.get(el, {}), **working.get(el, {})}
+        if working is desktop_layout and el in drag_feedback:
+            return {**base, **overrides, **drag_feedback[el]}
         if rects and preview_image is not None:
             x, y, width, height = rects[0]
             actual = to_relative(dict(x=x, y=y, width=width, height=height), (preview_image.width, DESKTOP[1]))
@@ -427,17 +426,19 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         align_select.pack_forget()
         ranges_button.pack_forget()
         spacing_row.pack_forget()
-        state = ['!disabled'] if text_element(el) and not practice else ['disabled']
+        text_key = el if text_element(el) and el not in locked else next(
+            (key for key in elements if key in selected_keys - locked and text_element(key)), None)
+        state = ['!disabled'] if text_key and not practice else ['disabled']
         for widget in (font_spin, family_select, *style_buttons):
             widget.state(state)
-        if text_element(el):
-            style = extras[el] if el in extras else current(el)
+        if text_key:
+            style = extras[text_key] if text_key in extras else current(text_key)
             bold_var.set(style.get('bold', False))
             italic_var.set(style.get('italic', False))
             underline_var.set(style.get('underline', False))
             family_var.set(style.get('font_family') or FAMILY_DEFAULT)
             text_tools.pack(anchor='w')
-            if 'runs' in properties(el):
+            if el == text_key and len(selected_keys) == 1 and 'runs' in properties(el):
                 ranges_button.pack(side='left', padx=8)
             if 'align' in properties(el):
                 align_var.set(style.get('align', 'left'))
@@ -447,14 +448,13 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 spacing_row.pack(anchor='w')
             if el in extras:
                 colors.pack(anchor='w', pady=2)
+            font_var.set(int(style.get('font_size', 24)))
         if not from_list:
             elements_list.selection_clear(0, 'end')
             if el:
                 row = elements.index(el)
                 elements_list.selection_set(row)
                 elements_list.see(row)
-        if el:
-            font_var.set(int(extras[el]['font_size'] if el in extras else current(el).get('font_size', 24)))
         show_pixels()
 
     def select_from_list():
@@ -537,17 +537,21 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             target = (draft(), str(pending_image) if pending_image else None)
         except ValueError:
             return
-        if not reset and target == requested:
-            return
+        changed = target != requested
         requested = target
-        scene_error = None
-        if live_job is None:
+        if changed or reset:
+            scene_error = None
+        if live_job is None and (reset or changed or requested[0] != sent_layout):
             live_job = win.after(45, lambda: request_live_frame(reset=reset))
 
     def request_live_frame(*, reset=False):
         nonlocal live_job, sent_revision, sent_layout
         live_job = None
         if live_renderer is None or working is mobile_layout:
+            return
+        if drag[0] and sent_layout != scene_layout:
+            # The accepted frame queues the newest pending geometry. Keep one
+            # render in flight so continuous pointer motion cannot starve it.
             return
         sent_revision += 1
         layout, image = requested
@@ -563,8 +567,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             status.set('Không mở được mô phỏng Pygame.')
 
     def poll_live():
-        nonlocal poll_job, scene_boxes, scene_scroll, scene_limit, scene_layout, menu_revision, drag_sprite
-        nonlocal scene_error, practice_done
+        nonlocal poll_job, scene_boxes, scene_scroll, scene_limit, scene_layout, menu_revision
+        nonlocal scene_error
         poll_job = None
         if live_renderer is None:
             return
@@ -576,9 +580,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 if kind == 'frame':
                     latest = payload
                 elif kind == 'finished':
-                    practice_done = True
-                    status.set('Đã làm thử. Bấm Thử lại để làm lại câu.')
-                    practice_button.configure(text='Thử lại')
+                    toggle_practice(force_edit=True)
+                    latest = None
                 elif kind == 'error':
                     scene_error = payload[1] or 'Không tải được bài tập.'
             if latest is not None:
@@ -586,7 +589,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 scene_layout = sent_layout
                 if not drag[0] and requested and scene_layout == requested[0]:
                     drag_feedback.clear()
-                    drag_sprite = None
                 show_frame(size, pixels)
                 if not drag[0]:
                     show_pixels()
@@ -606,7 +608,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     def stop_live(event):
         if event.widget is not win:
             return
-        for job in (live_job, poll_job):
+        for job in (live_job, poll_job, scroll_job, drag_visual):
             if job is not None:
                 win.after_cancel(job)
         if live_renderer is not None:
@@ -639,12 +641,10 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 menu_revision = sent_revision
 
     def toggle_practice(*, force_edit=False):
-        nonlocal practice, practice_done, requested, menu_anchor
+        nonlocal practice, requested, menu_anchor
         if live_renderer is None or working is mobile_layout:
             return
-        retry = practice_done
-        practice = (retry or not practice) if not force_edit else False
-        practice_done = False
+        practice = not practice and not force_edit
         menu_anchor = None
         if menu_button is not None:
             menu_button.state(['disabled'] if practice else ['!disabled'])
@@ -653,12 +653,12 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         send_live('play', practice)
         if live_job is not None:
             win.after_cancel(live_job)
-        request_live_frame(reset=retry)
+        request_live_frame()
         canvas.focus_set()
         redraw()
 
     def live_input(kind, event):
-        if preview_image is None or not scrollbar_drag and (not practice or practice_done):
+        if preview_image is None or not scrollbar_drag and not practice:
             return
         point = (round(canvas.canvasx(event.x)/zoom[0]-page_origin_x),
                  round(canvas.canvasy(event.y)/zoom[0]-page_origin_y))
@@ -667,7 +667,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         return 'break'
 
     def live_key(event):
-        if not practice or practice_done:
+        if not practice:
             return
         keys = {'Return': 'return', 'KP_Enter': 'return', 'BackSpace': 'backspace',
                 'Tab': 'tab', 'ISO_Left_Tab': 'tab', 'Left': 'left', 'Right': 'right',
@@ -741,7 +741,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
 
     original_image = image_path
 
-    def set_geometry(key, values):
+    def set_geometry(key, values, *, geometry_only=False):
         if key in extras:
             screen = tuple(dims)
             frame = 'mobile' if screen == MOBILE else 'desktop'
@@ -749,7 +749,11 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             extras[key][frame] = fit_pixels(to_pixels(rect, screen), screen)
         else:
             allowed = properties(key)
-            working[key] = {name: value for name, value in values.items() if name in allowed}
+            if geometry_only:
+                working[key] = {**working.get(key, {}),
+                                **{name: values[name] for name in GEOMETRY & allowed}}
+            else:
+                working[key] = {name: value for name, value in values.items() if name in allowed}
 
     def add_text(copy=None):
         if len(extras) >= 20:
@@ -789,21 +793,30 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             set_geometry(active[0], {**current(active[0]), 'image_fit': fit_var.get()})
             redraw()
 
-    def change_text_style(**values):
-        key = active[0]
-        if not text_element(key) or key in locked:
-            return
-        source = extras[key] if key in extras else current(key)
-        if all(source.get(field) == value for field, value in values.items()):
+    def change_text_style(*, target=None, **values):
+        keys = {target} if target is not None else selected_keys
+        updates = {}
+        for key in keys - locked:
+            if not text_element(key):
+                continue
+            allowed = properties(key) | ({'text', 'color', 'bg'} if key in extras else set())
+            source = extras[key] if key in extras else current(key)
+            changes = {field: value for field, value in values.items()
+                       if field in allowed and source.get(field) != value}
+            if changes:
+                updates[key] = changes
+        if not updates:
             return
         snapshot()
-        if key in extras:
-            if 'text' in values:
-                extras[key].pop('runs', None)
-            extras[key].update(values)
+        for key, changes in updates.items():
+            if key in extras:
+                if 'text' in changes:
+                    extras[key].pop('runs', None)
+                extras[key].update(changes)
+            else:
+                working[key] = {**working.get(key, {}), **changes}
+        if 'text' in values:
             sync_elements()
-        else:
-            working[key] = {**working.get(key, {}), **values}
         redraw()
 
     def spacing_change():
@@ -827,7 +840,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         raw = source['text'] if key in extras else str(question.get(field) or '')
         value, inherited = display_text(raw, markdown=key not in extras)
         if value:
-            open_text_format(win, value, source, lambda runs: change_text_style(runs=runs),
+            open_text_format(win, value, source, lambda runs: change_text_style(target=key, runs=runs),
                              inherited=inherited)
 
     def choose_color(field):
@@ -848,7 +861,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         return 'break'
 
     def edit_text(event):
-        nonlocal edit_widget
+        nonlocal edit_widget, finish_text_edit
         key, mode = hit(canvas.canvasx(event.x), canvas.canvasy(event.y))
         if practice or mode != 'move' or key not in extras or key in locked:
             return down(event)
@@ -862,25 +875,31 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         editor.tag_add('sel', '1.0', 'end-1c')
         window = canvas.create_window(x1,y1,window=editor,anchor='nw',
                                       width=max(70,x2-x1),height=max(36,y2-y1))
-        def finish(commit):
-            nonlocal edit_widget
+        def finish(commit, refocus=True):
+            nonlocal edit_widget, finish_text_edit
             if edit_widget is not editor:
                 return 'break'
             value = editor.get('1.0','end-1c')
             if commit and len(value) > 500:
                 status.set('Hộp văn bản có tối đa 500 ký tự.')
                 editor.after_idle(editor.focus_set)
-                return 'break'
+                return False
             edit_widget = None
+            finish_text_edit = None
             canvas.delete(window)
             editor.destroy()
             if commit:
-                change_text_style(text=value)
-            canvas.focus_set()
+                change_text_style(target=key, text=value)
+            if refocus:
+                canvas.focus_set()
+            return True
+        finish_text_edit = finish
+        def edit_key(commit):
+            finish(commit)
             return 'break'
-        editor.bind('<Return>',lambda _e:finish(True))
-        editor.bind('<Escape>',lambda _e:finish(False))
-        editor.bind('<FocusOut>',lambda _e:finish(True))
+        editor.bind('<Return>',lambda _e:edit_key(True))
+        editor.bind('<Escape>',lambda _e:edit_key(False))
+        editor.bind('<FocusOut>',lambda _e:finish(True, False))
         editor.focus_set()
         return 'break'
 
@@ -889,6 +908,22 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     cursors = dict(nw='top_left_corner', n='top_side', ne='top_right_corner',
                    w='left_side', e='right_side', sw='bottom_left_corner',
                    s='bottom_side', se='bottom_right_corner')
+
+    def selection_box(positions):
+        rects = [positions[key] for key in selected_keys - locked if key in positions]
+        if rects:
+            return (min(r[0] for r in rects), min(r[1] for r in rects),
+                    max(r[2] for r in rects), max(r[3] for r in rects))
+
+    def draw_group_handles(positions):
+        canvas.delete('group_handles')
+        rect = selection_box(positions)
+        if len(selected_keys) > 1 and rect:
+            a,b,c,d = rect
+            for rx,ry in handles.values():
+                x,y = a+rx*(c-a), b+ry*(d-b)
+                canvas.create_rectangle(x-5,y-5,x+5,y+5,fill='#2563eb',
+                                        outline='white',tags='group_handles')
 
     def draw_block(el, live):
         v = current(el)
@@ -966,12 +1001,13 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
 
     def redraw(_event=None):
         nonlocal canvas_image, page_background, block_order
+        if edit_widget is not None:
+            return
         canvas.delete('all')
         images.clear()
         block_items.clear()
         boxes.clear()
-        message = ('Đã làm thử. Bấm Thử lại để làm lại câu.' if practice_done
-                   else 'Thử làm bài' if practice
+        message = ('Thử làm bài' if practice
                    else 'Đang dựng bài tập…' if live_renderer and not preview_image and not scene_error
                    else 'Có thay đổi chưa lưu' if dirty() else 'Đã nạp bố cục')
         status.set(message)
@@ -993,7 +1029,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             canvas.create_image(ox,oy,image=canvas_image,anchor='nw')
         else:
             canvas_image = None
-        if snap.get():
+        if show_grid.get():
             for x in range(0,page_w,16):
                 canvas.create_line(ox+x*scale,oy,ox+x*scale,oy+limit,fill='#e2e8f0')
             for y in range(0,extended_h[0],16):
@@ -1009,6 +1045,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             block_order = tuple(el for el in elements if el not in hidden)
         for el in block_order:
             draw_block(el,live)
+        draw_group_handles(boxes)
         if live and drag_feedback:
             paint_drag_feedback()
         queue_live_frame()
@@ -1045,10 +1082,13 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
 
     def hit(x,y):
         selected = active[0]
-        if len(selected_keys)==1 and selected in boxes and selected not in locked:
-            a,b,c,d=boxes[selected]
+        if selected in locked or selected not in boxes:
+            selected = next((key for key in block_order if key in selected_keys - locked), None)
+        rect = selection_box(boxes)
+        if selected and rect:
+            a,b,c,d=rect
             for name,(rx,ry) in handles.items():
-                if abs(x-(a+rx*(c-a)))<=8 and abs(y-(b+ry*(d-b)))<=8:
+                if abs(x-(a+rx*(c-a)))<=10 and abs(y-(b+ry*(d-b)))<=10:
                     return selected,name
         for el in reversed(block_order):
             a,b,c,d=boxes[el]
@@ -1071,7 +1111,9 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         return rects[0][1]-rects[1][1] if rects else 0
 
     def down(event):
-        nonlocal registered_motion, marquee, drag_scene_offset, scrollbar_drag, drag_sprite
+        nonlocal registered_motion, marquee, drag_scene_offset, scrollbar_drag
+        if finish_text_edit is not None and not finish_text_edit(True, False):
+            return 'break'
         canvas.focus_set()
         if practice:
             return live_input('click', event)
@@ -1103,15 +1145,9 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         group_start.clear()
         if el not in locked:
             drag_feedback.clear()
-            drag_sprite = None
-            if mode != 'move' and live_renderer and preview_image and working is desktop_layout and el in scene_boxes:
-                px, py, width, height = scene_boxes[el][1]
-                if width > 0 and height > 0:
-                    drag_sprite = preview_image.crop((px,py,px+width,py+height))
             drag_scene_offset = draw_offset(el)
+            group_start.update({key:current(key) for key in (selected_keys-hidden-locked) & boxes.keys()})
             drag[0]=(el,mode,x,y,deepcopy(current(el)))
-            if mode=='move':
-                group_start.update({key:current(key) for key in selected_keys-hidden-locked})
         redraw()
         return 'break'
 
@@ -1130,6 +1166,9 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             return 'break'
         if practice and event is not None:
             return live_input('release', event)
+        if drag[0] and event is not None and last_motion is not None:
+            if (event.x, event.y) != (last_motion.x, last_motion.y):
+                move(event, autoscroll=False)
         if drag_visual is not None:
             canvas.after_cancel(drag_visual)
             drag_visual = None
@@ -1146,8 +1185,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             canvas.delete(item)
             marquee=None
             redraw()
-        canvas.delete('guides')
-        guides.clear()
         drag[0] = None
         last_motion = None
         if scroll_job is not None:
@@ -1155,7 +1192,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             scroll_job = None
         queue_live_frame()
 
-    def move(event):
+    def move(event, *, autoscroll=True):
         nonlocal scroll_job, last_motion, registered_motion
         if practice or scrollbar_drag:
             return live_input('motion', event)
@@ -1171,7 +1208,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         # be converted with the *current* viewport offset, not the previous one.
         edge = 28
         view_w, view_h = canvas.winfo_width(), canvas.winfo_height()
-        if event.y >= view_h-edge:
+        if autoscroll and event.y >= view_h-edge:
             if live_renderer and preview_image and working is desktop_layout and scene_scroll < scene_limit:
                 send_live('input', ('motion', (round(event.x/zoom[0]), min(520, preview_image.height-1))))
                 send_live('input', ('wheel', -1))
@@ -1179,37 +1216,38 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 extended_h[0] = min(max_page_h, extended_h[0] + 160)
                 canvas.configure(scrollregion=(0, 0, (page_w+40)*zoom[0], (extended_h[0]+40)*zoom[0]))
             canvas.yview_scroll(2, 'units')
-        elif event.y <= edge:
+        elif autoscroll and event.y <= edge:
             if live_renderer and preview_image and working is desktop_layout and scene_scroll > 0:
                 send_live('input', ('motion', (round(event.x/zoom[0]), min(320, preview_image.height-1))))
                 send_live('input', ('wheel', 1))
             canvas.yview_scroll(-2, 'units')
-        if event.x >= view_w-edge and (page_w+40)*zoom[0] > view_w:
+        if autoscroll and event.x >= view_w-edge and (page_w+40)*zoom[0] > view_w:
             canvas.xview_scroll(2, 'units')
-        elif event.x <= edge:
+        elif autoscroll and event.x <= edge:
             canvas.xview_scroll(-2, 'units')
         visible_w = preview_image.width if live_renderer and preview_image and working is desktop_layout else dims[0]
         dx = (canvas.canvasx(event.x)-ox)/(visible_w*zoom[0])
         viewport_delta = (draw_offset(el) - drag_scene_offset) * zoom[0]
         dy = (canvas.canvasy(event.y)-oy+viewport_delta)/(dims[1]*zoom[0])
-        v = dict(start)
-        if snap.get():
-            dx = round(dx*page_w/8)*8/page_w
-            dy = round(dy*page_h/8)*8/page_h
         values = {}
-        guides.clear()
         if mode == 'move':
             group = bounds(list(group_start.values()))
-            if not event.state & (0x0008 | 0x0080 | 0x20000):
-                nearby = [current(key) for key in block_order if key not in group_start]
-                page = int((group['y']+dy)*page_h)//page_h
-                dx,gx,distance_x=snap_axis(group,'x',dx,nearby,6/(page_w*zoom[0]),(0,.5,1))
-                dy,gy,distance_y=snap_axis(group,'y',dy,nearby,6/(page_h*zoom[0]),(page,page+.5,page+1))
-                guides.extend((axis,value,distance) for axis,value,distance in
-                              [('x',gx,distance_x),('y',gy,distance_y)] if value is not None)
             dx,dy=constrain(group,dx,dy)
             values={key:{**rect,'x':rect['x']+dx,'y':rect['y']+dy}
                     for key,rect in group_start.items()}
+        elif len(group_start) > 1:
+            group = bounds(list(group_start.values()))
+            resized = resize_rect(group,mode,dx,dy,tuple(dims))
+            sx = max(resized['width']/group['width'],
+                     max(1/(page_w*rect['width']) for rect in group_start.values()))
+            sy = max(resized['height']/group['height'],
+                     max(1/(page_h*rect['height']) for rect in group_start.values()))
+            x = group['x']+group['width']*(1-sx) if 'w' in mode else group['x']
+            y = group['y']+group['height']*(1-sy) if 'n' in mode else group['y']
+            values = {key: {**rect, 'x': x+(rect['x']-group['x'])*sx,
+                           'y': y+(rect['y']-group['y'])*sy,
+                           'width': rect['width']*sx, 'height': rect['height']*sy}
+                      for key, rect in group_start.items()}
         else:
             values[el]=resize_rect(start,mode,dx,dy,tuple(dims),
                                    keep_ratio=el=='question_image' and len(mode)==2 and not event.state&1)
@@ -1221,14 +1259,13 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 redraw()
         if registered_motion:
             for key,value in values.items():
-                set_geometry(key,value)
+                set_geometry(key,value,geometry_only=True)
                 expand_to(value)
-        auto = event.y >= view_h-edge or event.y <= edge or event.x >= view_w-edge or event.x <= edge
+        auto = autoscroll and (event.y >= view_h-edge or event.y <= edge or event.x >= view_w-edge or event.x <= edge)
         if auto and scroll_job is None:
             scroll_job = canvas.after(60,repeat_motion)
-        if live_renderer is not None:
-            if working is desktop_layout and preview_image and registered_motion:
-                drag_feedback.update(values)
+        if live_renderer is not None and working is desktop_layout and preview_image and registered_motion:
+            drag_feedback.update(values)
             queue_live_frame()
         schedule_drag(el,mode)
 
@@ -1238,39 +1275,25 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             drag_visual = canvas.after(16,lambda:update_drag(el,mode))
 
     def paint_drag_feedback():
-        nonlocal drag_photo
         canvas.delete('drag_feedback')
-        drag_photo = None
         if preview_image is None:
             return
-        awaiting_frame = requested is None or scene_layout != requested[0]
         scale = zoom[0]
         ox, oy = page_origin_x*scale, page_origin_y*scale
+        positions = {}
         for key, value in drag_feedback.items():
+            canvas.itemconfigure(block_items.get(key, "block:"+key), state="hidden")
             x1 = ox+value['x']*preview_image.width*scale
             y1 = oy+(value['y']*page_h-draw_offset(key))*scale
             x2 = x1+value['width']*preview_image.width*scale
             y2 = y1+value['height']*page_h*scale
-            if awaiting_frame and key == active[0] and drag_sprite and x2 > x1 and y2 > y1:
-                from PIL import Image, ImageTk
-
-                left, top = max(ox,x1), max(oy,y1)
-                right = min(ox+preview_image.width*scale,x2)
-                bottom = min(oy+preview_image.height*scale,y2)
-                if right > left and bottom > top:
-                    w,h = drag_sprite.size
-                    crop = ((left-x1)*w/(x2-x1),(top-y1)*h/(y2-y1),
-                            (right-x1)*w/(x2-x1),(bottom-y1)*h/(y2-y1))
-                    patch = drag_sprite.transform(
-                        (max(1,round(right-left)),max(1,round(bottom-top))), Image.Transform.EXTENT,
-                        crop, resample=Image.Resampling.BILINEAR)
-                    drag_photo = ImageTk.PhotoImage(patch, master=canvas)
-                    canvas.create_image(left,top,image=drag_photo,anchor='nw',tags='drag_feedback')
+            positions[key] = (x1,y1,x2,y2)
             canvas.create_rectangle(x1,y1,x2,y2,outline='#2563eb',width=2,tags='drag_feedback')
             if key == active[0] and len(drag_feedback) == 1:
                 for rx,ry in handles.values():
                     px,py=x1+rx*(x2-x1),y1+ry*(y2-y1)
                     canvas.create_rectangle(px-4,py-4,px+4,py+4,fill='#2563eb',outline='white',tags='drag_feedback')
+        draw_group_handles(positions)
 
     def update_drag(el,mode):
         nonlocal drag_visual
@@ -1290,29 +1313,17 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 canvas.move(block_items[key],x-a,y-b)
                 boxes[key]=(x,y,c+x-a,d+y-b)
         else:
-            index = block_order.index(el)
-            canvas.delete(block_items[el])
-            draw_block(el,False)
-            if index+1<len(block_order):
-                canvas.tag_lower(block_items[el],block_items[block_order[index+1]])
+            for key in group_start:
+                index = block_order.index(key)
+                canvas.delete(block_items[key])
+                draw_block(key,False)
+                if index+1<len(block_order):
+                    canvas.tag_lower(block_items[key],block_items[block_order[index+1]])
             canvas.tag_raise('locked')
+        draw_group_handles(boxes)
         a,b,c,_ = canvas.coords(page_background)
         canvas.coords(page_background,a,b,c,(page_origin_y+extended_h[0])*zoom[0])
         canvas.configure(scrollregion=(0,0,(page_w+40)*zoom[0],(extended_h[0]+40)*zoom[0]))
-        canvas.delete('guides')
-        if guides:
-            ox,oy=page_origin_x*zoom[0],page_origin_y*zoom[0]
-            for axis,value,distance in guides:
-                if axis=='x':
-                    x=ox+value*page_w*zoom[0]
-                    canvas.create_line(x,oy,x,(page_origin_y+extended_h[0])*zoom[0],fill='#ea580c',tags='guides')
-                    canvas.create_text(x+4,canvas.canvasy(8),text=f'{abs(distance)*page_w:.0f} px',
-                                       anchor='nw',fill='#9a3412',tags='guides')
-                else:
-                    y=oy+value*page_h*zoom[0]
-                    canvas.create_line(ox,y,ox+page_w*zoom[0],y,fill='#ea580c',tags='guides')
-                    canvas.create_text(canvas.canvasx(8),y+4,text=f'{abs(distance)*page_h:.0f} px',
-                                       anchor='nw',fill='#9a3412',tags='guides')
         show_pixels()
         draw_rulers()
         status.set('Có thay đổi chưa lưu' if dirty() else 'Đã nạp bố cục')
@@ -1513,6 +1524,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             restore((saved_layout,saved_mobile,saved_extras,set(),set(),original_image,None))
 
     def cancel():
+        if finish_text_edit is not None and not finish_text_edit(True, False):
+            return
         if dirty() and not messagebox.askyesno('Chưa lưu bố cục',
                                               'Bỏ các thay đổi bố cục chưa lưu?', parent=win):
             return
@@ -1520,14 +1533,25 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         win.destroy()
 
     def save():
-        try:
-            validate_layout(working)
-            result[0] = draft() if dirty() else stored
-        except ValueError as exc:
-            messagebox.showerror('Bố cục không hợp lệ', str(exc), parent=win)
+        nonlocal stored, saved_layout, saved_mobile, saved_extras, original_image, pending_image
+        if finish_text_edit is not None and not finish_text_edit(True, False):
             return
         release()
-        win.destroy()
+        try:
+            validate_layout(working)
+            saved = draft() if dirty() else stored
+            if pending_image is not None:
+                from shutil import copyfile
+                copyfile(pending_image, clipboard)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror('Bố cục không hợp lệ', str(exc), parent=win)
+            return
+        stored = result[0] = saved
+        saved_layout, saved_mobile, saved_extras = deepcopy((desktop_layout, mobile_layout, extras))
+        original_image = image_path
+        pending_image = None
+        redraw()
+        status.set('Đã lưu bố cục')
 
     def grow_page():
         extended_h[0] = min(max_page_h, extended_h[0] + 500)
@@ -1584,7 +1608,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     canvas.bind('<Control-d>',duplicate)
     if clipboard is not None and 'question_image' in system_elements:
         canvas.bind('<Control-v>',paste_image)
-        ttk.Button(toolbar,text='Dán ảnh',command=paste_image).pack(side='left',padx=4)
+        ttk.Button(ribbon,text='Dán ảnh',command=paste_image).pack(side='left',padx=(12, 0))
     canvas.bind('<Escape>',escape_canvas)
     canvas.bind('<Tab>',cycle)
     canvas.bind('<ISO_Left_Tab>',cycle)
@@ -1636,14 +1660,19 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             if question.get('type') in ('dropdown_fill_blank', 'inline_dropdown_fill'):
                 menu_button = ttk.Button(footer, text='Mở menu', command=toggle_menu)
                 menu_button.pack(side='left', padx=4)
-            win.bind('<Destroy>', stop_live, add='+')
             poll_job = win.after(30, poll_live)
         except (OSError, RuntimeError) as exc:
             scene_error = str(exc)
     if preview is not None and live_renderer is None:
         ttk.Button(footer, text='Xem trước Pygame', command=try_preview).pack(side='left', padx=12)
     ttk.Button(footer, text='Lưu bố cục', command=save).pack(side='right', padx=5)
-    ttk.Button(footer, text='Hủy', command=cancel).pack(side='right')
+    ttk.Button(footer, text='Đóng', command=cancel).pack(side='right')
+    def commit_text_on_click(event):
+        if finish_text_edit is not None and event.widget not in (canvas, edit_widget):
+            if not finish_text_edit(True, False):
+                return 'break'
+    win.bind('<ButtonPress-1>', commit_text_on_click, add='+')
+    win.bind('<Destroy>', stop_live, add='+')
     # ESC closes the modal editor as before; maximize is not exclusive fullscreen.
     win.bind('<Escape>', lambda _e: toggle_practice(force_edit=True) if practice else cancel())
     win.protocol('WM_DELETE_WINDOW', cancel)
@@ -1652,9 +1681,6 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         expand_to(current(el))
     redraw()
     win.wait_window()
-    if result[0] is not None and pending_image is not None:
-        from shutil import copyfile
-        copyfile(pending_image, clipboard)
     return result[0]
 
 

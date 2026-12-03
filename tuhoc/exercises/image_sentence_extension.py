@@ -446,7 +446,7 @@ def run(question, letter_mode=False):
             custom_chip_fonts[i] = resolve_font(geometry, font, 22)
     hint_y = chips_top - 30
     sentence_top = hint_y - 14 - sentence_h
-    prompt_bottom = prompt.bottom
+    prompt_bottom = prompt.flow_bottom
 
     # ---- file nghe (không bắt buộc, chỉ dạng chọn chữ cái) ----
     has_audio = bool(letter_mode and str(question.get('audio') or '').strip())

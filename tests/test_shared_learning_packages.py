@@ -19,16 +19,20 @@ def test_full_lesson_topic_round_trip_without_quiz(tmp_path):
     save_rows(target, "lessons", [{**base, "title": "Bài cũ", "content": "B đã soạn"}])
     image = tmp_path / "cat.png"
     Image.new("RGB", (2, 2), "green").save(image)
+    child_image = tmp_path / "cat-child.gif"
+    frames = [Image.new("RGB", (2, 2), color) for color in ("blue", "red")]
+    frames[0].save(child_image, save_all=True, append_images=frames[1:], duration=60, loop=0)
     content = {
         "lessons": [{**base, "title": "Mèo", "content": "Nội dung"}],
         "blocks": [{**base, "order": 1, "layout": "image_children", "image": "cat.png",
-                    "children": [{"id": "child-1", "title": "Thú cưng", "content": "Mèo nhà"}]}],
+                    "children": [{"id": "child-1", "title": "Thú cưng", "content": "Mèo nhà",
+                                  "image": child_image.name}, {"id": "child-2", "content": "Hình mặc định"}]}],
         "vocab": [{**base, "word": "mèo", "meaning": "thú cưng"}],
         "reading": [{**base, "title": "Con mèo", "content": "Con mèo đang ngủ."}],
     }
     path = tmp_path / "course.tuhoc-pack"
     question_packages.export_package(path, source, "vi", ["lessons", "animals"],
-                                     "Động vật", "A", [], lambda _: image,
+                                     "Động vật", "A", [], lambda ref: tmp_path / ref,
                                      topic=topic, lesson_content=content)
     package = question_packages.read_package(path)
     count, code = question_packages.import_topic_package(package, target, "vi", topic_title="Bài của A")
@@ -39,6 +43,8 @@ def test_full_lesson_topic_round_trip_without_quiz(tmp_path):
     block = curriculum.get("blocks", code, 2)[0]
     assert block["children"][0]["content"] == "Mèo nhà"
     assert subject_image(target, block["image"]).read_bytes() == image.read_bytes()
+    assert subject_image(target, block["children"][0]["image"]).read_bytes() == child_image.read_bytes()
+    assert "image" not in block["children"][1]
     assert curriculum.get("vocab", code, 2)[0]["word"] == "mèo"
     assert curriculum.get("reading", code, 2)[0]["title"] == "Con mèo"
     assert question_packages.import_topic_package(package, target, "vi") == (0, None)

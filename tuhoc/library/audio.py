@@ -78,8 +78,8 @@ def waveform_peaks(path, bars=320):
 
 class MP3Player:
     """Local audio playback with position, duration, pause and seek."""
-    def __init__(self, *, allow_ogg=False):
-        self.alias='tuhoc_dictation';self.active=False;self.paused=False
+    def __init__(self, *, allow_ogg=False, alias='tuhoc_dictation'):
+        self.alias=alias;self.active=False;self.paused=False
         self.allow_ogg = allow_ogg
         self._pygame=False;self._duration=0;self._offset=0;self._started=0
 
@@ -176,6 +176,7 @@ class MP3Player:
         if self._pygame:
             import pygame
             pygame.mixer.music.stop()
+            pygame.mixer.music.unload()
         elif sys.platform=='win32':
             try:self._mci(f'close {self.alias}')
             except RuntimeError:pass

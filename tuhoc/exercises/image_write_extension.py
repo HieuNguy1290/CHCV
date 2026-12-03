@@ -67,25 +67,26 @@ def run(question):
         input_layout = element(question, 'answer_area')
     from tuhoc.studio.layout_typography import TextBlock, resolve_font
     input_font = resolve_font(input_layout, font, 23)
+    natural_font = font
     font = resolve_font(text_layout, font, 23)
-    picture=None
+    picture=natural_picture=None
     authored_rect=authored_frame=None
     path=question.get('_pygame_image')
     if path:
         try:
-            if image_layout:
+            picture = _image(path,(480,300))
+            natural_picture = picture
+            if picture is not None and image_layout:
                 from tuhoc.studio.layout_images import pygame_image
                 picture, authored_rect, authored_frame = pygame_image(path,image_layout,(0,0,480,300))
-            else:
-                picture=_image(path,(480,300))
         except (pygame.error,OSError,ValueError):pass
     from tuhoc.exercises.exercise_layout import Page, wrap, block_top, image_message
     from tuhoc.studio.layout_scroll_extent import content_bottom as layout_content_bottom
     page=Page(screen)
     lines=wrap_rich(question.get('prompt') or 'Nhìn hình và ghi đáp án',font,max(80,text_layout.get('width',850)-12) if text_layout else 850)
-    prompt_bottom=95+len(lines)*32
+    prompt_bottom=95+len(wrap_rich(question.get('prompt') or 'Nhìn hình và ghi đáp án', natural_font, 850))*32
     note=image_message(question,picture)
-    image_height=picture.get_height()+22 if picture else 32 if note else 0
+    image_height=natural_picture.get_height()+22 if picture else 32 if note else 0
     group_top=block_top(prompt_bottom,image_height+80)
     field_y=group_top+image_height+29
     if input_layout:

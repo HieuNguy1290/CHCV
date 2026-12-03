@@ -85,7 +85,7 @@ class SubjectLoadingScreen(tk.Frame):
         self.progress = 0.0
         self.target_progress = 0.0
         self._started = time.monotonic()
-        self._duration = 0.0 if getattr(master,'reduce_motion',False) else 2.0
+        self._duration = 0.0 if getattr(master,'reduce_motion',False) else 1.0
         self._ready = False
         self._completed = False
         self._on_complete = None
@@ -119,7 +119,7 @@ class SubjectLoadingScreen(tk.Frame):
         self.status = status
 
     def finish_when_ready(self, callback):
-        """Show 100% only when loading is ready AND 2 seconds elapsed."""
+        """Show 100% once data is ready and the entrance has had time to play."""
         self._ready = True
         self._on_complete = callback
         self.status = 'Hoàn tất!'
@@ -141,7 +141,7 @@ class SubjectLoadingScreen(tk.Frame):
             self.phase += dt * 1.25
         elapsed = now - self._started
         # Progress is based on a monotonic clock, not on loading-phase jumps.
-        # Hold at 99% if preparation takes longer than two seconds.
+        # Hold at 99% if preparation outlasts the minimum animation time.
         self.progress = min(100.0 if self._ready else 99.0,
                             100.0 * min(1.0, elapsed / max(.001,self._duration)))
         if self._ready and elapsed >= self._duration and not self._completed:

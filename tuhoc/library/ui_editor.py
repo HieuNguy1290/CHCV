@@ -4,7 +4,10 @@ from collections import Counter
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from tuhoc.library.models import DEFAULT_COLOR, DEFAULT_ICON, SUBJECTS, LibraryError, parse_dictation_fields
+from tuhoc.library.models import (
+    AUTHOR_ALIGNMENTS, AUTHOR_PLACEMENTS, DEFAULT_COLOR, DEFAULT_ICON, READING_ALIGNMENTS,
+    SUBJECTS, LibraryError, parse_dictation_fields,
+)
 from tuhoc.library.text_split import split_sentences
 from tuhoc.ui.ui_tokens import COLORS, font_at
 
@@ -163,17 +166,31 @@ def edit_text(app, store, topics, topic_id, text, done):
     topic_field.bind('<<ComboboxSelected>>', lambda event: subject.current(
         list(SUBJECTS).index(topics[topic_field.current()]['subject'])))
     title = editor.entry('Tiêu đề', text.get('title', ''))
+    alignments = tuple(READING_ALIGNMENTS)
+    labels = tuple(READING_ALIGNMENTS.values())
+    title_align = editor.combo('Căn tiêu đề', labels, alignments.index(text.get('title_align', 'left')))
+    author = editor.entry('Tên tác giả', text.get('author', ''))
+    placements = tuple(AUTHOR_PLACEMENTS)
+    author_placement = editor.combo('Vị trí tên tác giả', tuple(AUTHOR_PLACEMENTS.values()),
+                                    placements.index(text.get('author_placement', 'bottom')))
+    author_alignments = tuple(AUTHOR_ALIGNMENTS)
+    author_align = editor.combo('Căn tên tác giả', tuple(AUTHOR_ALIGNMENTS.values()),
+                                author_alignments.index(text.get('author_align', 'right')))
     body = editor.paragraph('Nội dung bài viết', text.get('body', ''), 9)
+    body_align = editor.combo('Căn nội dung', labels, alignments.index(text.get('body_align', 'justify')))
     level = editor.combo('Mức độ', ('1', '2', '3', '4', '5'), text.get('level', 1) - 1)
 
     def content(widget):
         return widget.get('1.0', 'end-1c')
 
-    media = {kind: text.get(kind, '') for kind in ('image', 'audio')}
+    media = {kind: text.get(kind, '') for kind in ('image', 'reading_background', 'audio', 'reading_audio')}
+    image_filters = [('Ảnh', '*.png *.jpg *.jpeg *.gif *.webp')]
     chosen = {}
     for kind, label, filters in (
-        ('image', 'Ảnh', [('Ảnh', '*.png *.jpg *.jpeg *.gif *.webp')]),
-        ('audio', 'Âm thanh', [('Âm thanh', '*.mp3 *.wav *.ogg')]),
+        ('image', 'Ảnh minh họa', image_filters),
+        ('reading_background', 'Ảnh nền bài đọc', image_filters),
+        ('audio', 'Âm thanh dùng chung', [('Âm thanh', '*.mp3 *.wav *.ogg')]),
+        ('reading_audio', 'MP3 riêng cho nút nghe bài đọc', [('MP3', '*.mp3')]),
     ):
         editor.caption(label)
         row = tk.Frame(editor.body, bg=COLORS['background'])
@@ -250,6 +267,9 @@ def edit_text(app, store, topics, topic_id, text, done):
         return {
             'topic_id': topics[topic_field.current()]['id'], 'title': title.get(),
             'subject': list(SUBJECTS)[subject.current()], 'level': int(level.get()), 'body': content(body),
+            'title_align': alignments[title_align.current()], 'body_align': alignments[body_align.current()],
+            'author': author.get(), 'author_placement': placements[author_placement.current()],
+            'author_align': author_alignments[author_align.current()],
             'dictation': parse_dictation_fields(content(variants), content(equivalents)),
             'glossary': list(glossary), **media,
         }

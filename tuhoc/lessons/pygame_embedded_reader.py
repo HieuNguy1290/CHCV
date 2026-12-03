@@ -55,8 +55,80 @@ class JustifiedLine:
         return surface.subsurface((x1, 0, max(1, x2 - x1), surface.get_height()))
 
 
+class ReadingCanvas(tk.Canvas):
+    """Scroll document items while keeping the Tk viewport and its image fixed."""
+
+    def __init__(self, master, **kwargs):
+        super().__init__(master, confine=False, **kwargs)
+        self._document_top = 0
+        self.scroll_callback = None
+
+    def _document_coordinates(self, args, dy):
+        return tuple(float(value) + dy if index % 2 else value
+                     for index, value in enumerate(tk._flatten(args)))
+
+    def _create(self, item_type, args, options):
+        options = dict(options)
+        tags = options.get('tags', ())
+        tags = self.tk.splitlist(tags) if isinstance(tags, str) else tuple(tags)
+        options['tags'] = (*tags, 'reading_document')
+        return super()._create(item_type, self._document_coordinates(args, -self._document_top), options)
+
+    def create_background(self, image, header_height):
+        return super()._create('image', (0, -header_height), {
+            'anchor': 'nw', 'image': image, 'tags': 'reading_background',
+        })
+
+    def coords(self, item, *args):
+        if args:
+            return super().coords(item, *self._document_coordinates(args, -self._document_top))
+        result = super().coords(item)
+        if 'reading_document' in self.gettags(item):
+            return list(self._document_coordinates(result, self._document_top))
+        return result
+
+    def bbox(self, *items):
+        bounds = super().bbox(*items)
+        if bounds:
+            x1, y1, x2, y2 = bounds
+            return x1, y1 + self._document_top, x2, y2 + self._document_top
+        return None
+
+    def canvasy(self, screen_y, gridspacing=None):
+        y = screen_y + self._document_top
+        return y if gridspacing is None else super().canvasy(y, gridspacing)
+
+    def _page_height(self):
+        region = self.cget('scrollregion').split()
+        return max(1, int(region[-1])) if region else 1
+
+    def yview(self, *args):
+        if args:
+            if args[0] == 'moveto':
+                return self.yview_moveto(float(args[1]))
+            return self.yview_scroll(int(args[1]), args[2])
+        height = self._page_height()
+        return self._document_top / height, min(1., (self._document_top + self.winfo_height()) / height)
+
+    def _scroll_to(self, target):
+        top = max(0, min(round(target), self._page_height() - self.winfo_height()))
+        if top != self._document_top:
+            self.move('reading_document', 0, self._document_top - top)
+            self._document_top = top
+        if self.scroll_callback is not None:
+            self.scroll_callback(*self.yview())
+
+    def yview_moveto(self, fraction):
+        self._scroll_to(fraction * self._page_height())
+
+    def yview_scroll(self, number, what):
+        stride = self.winfo_height() * (.9 if what == 'pages' else .1)
+        self._scroll_to(self._document_top + number * stride)
+
+
 class EmbeddedReader(tk.Frame):
-    def __init__(self, master, item, image_file=None, speak=None, external_dock=False, on_add_vocab=None, on_play_audio=None, *, reading_palette=None, **kwargs):
+    def __init__(self, master, item, image_file=None, speak=None, external_dock=False, on_add_vocab=None,
+                 on_play_audio=None, *, reading_palette=None, background_file=None, **kwargs):
         super().__init__(master, bg='#eaf3f9', **kwargs)
         import pygame
         from PIL import Image, ImageTk
@@ -65,6 +137,19 @@ class EmbeddedReader(tk.Frame):
         self.item=item; self.image_file=image_file; self.speak=speak
         self.on_add_vocab=on_add_vocab; self.on_play_audio=on_play_audio
         self.reading_palette = reading_palette
+        self._background_image = None
+        self._background_photo = None
+        self._background_key = None
+        if reading_palette is not None and background_file:
+            from PIL import ImageOps
+
+            try:
+                with Image.open(background_file) as source:
+                    image = ImageOps.exif_transpose(source)
+                    image.thumbnail((1920, 1920), Image.Resampling.LANCZOS)
+                    self._background_image = image.convert('RGBA')
+            except (OSError, ValueError, Image.DecompressionBombError):
+                pass
         self.line_spacing = 1.65
         self._serif_fonts = {}
         self._selection_range=None; self._selection_popup=None
@@ -90,7 +175,7 @@ class EmbeddedReader(tk.Frame):
         self._dock_handle.bind('<B1-Motion>',self._dock_move)
         self._dock_handle.bind('<ButtonRelease-1>',self._dock_stop)
         self._dock_tools=tk.Frame(self._dock,bg='#e8f3fa')
-        tools=[('✎ Vẽ',lambda:self.set_mode('draw')),('↔ Cuộn',lambda:self.set_mode('read')),
+        tools=[('↖ Chọn (V)',self.select_tool),('✎ Vẽ',lambda:self.set_mode('draw')),('↔ Cuộn',lambda:self.set_mode('read')),
                ('🖍 Tô chữ',lambda:self.set_mode('highlight')),
                ('U̲ Gạch chân',lambda:self.set_mode('underline')),
                ('▣ Textbox',lambda:self.set_mode('textbox')),('▧ Add Picture',self.add_picture),
@@ -130,17 +215,23 @@ class EmbeddedReader(tk.Frame):
         outer.grid_columnconfigure(0,weight=1)
         reading_column=tk.Frame(outer,bg='#eaf3f9')
         reading_column.grid(row=0,column=0,sticky='nsew')
-        reading_column.grid_rowconfigure(0,weight=1)
+        body_row = 1 if reading_palette is not None else 0
+        reading_column.grid_rowconfigure(body_row,weight=1)
         reading_column.grid_columnconfigure(0,weight=1)
-        self.canvas=tk.Canvas(reading_column,bg='#eaf3f9',highlightthickness=0,height=460)
+        canvas_type = ReadingCanvas if self._background_image is not None else tk.Canvas
+        self.canvas=canvas_type(reading_column,bg='#eaf3f9',highlightthickness=0,height=460)
         if reading_palette is None:
             scrollbar=tk.Scrollbar(reading_column,orient='vertical',command=self.canvas.yview)
         else:
             scrollbar=ttk.Scrollbar(reading_column,orient='vertical',command=self.canvas.yview,
                                     style='LibraryReading.Vertical.TScrollbar')
-        self.canvas.configure(yscrollcommand=scrollbar.set)
-        self.canvas.grid(row=0,column=0,sticky='nsew')
-        scrollbar.grid(row=0,column=1,sticky='ns')
+        self.set_reading_scroll_callback(scrollbar.set)
+        self.canvas.grid(row=body_row,column=0,sticky='nsew')
+        self.canvas.bind('<KeyPress-v>', self._select_shortcut)
+        self.canvas.bind('<KeyPress-V>', self._select_shortcut)
+        if reading_palette is None:
+            self.canvas.bind('<Escape>', self._escape_tool)
+        scrollbar.grid(row=body_row,column=1,sticky='ns')
         self._scrollbar = scrollbar
         self._reading_outer = outer
         # Use the outer frame to center a fixed-width reading column without
@@ -173,14 +264,25 @@ class EmbeddedReader(tk.Frame):
             bd=0,highlightthickness=1,highlightbackground='#A5C7E3',padx=14,pady=8,cursor='hand2')
         self._expand_reading_button.pack(side='left',padx=5)
         if reading_palette is not None:
-            self._listen_button = tk.Button(self.canvas, text='▶ Nghe bài', command=self.play_reading_audio,
-                                            font=('Segoe UI', 11, 'bold'), relief='flat', padx=16, pady=6)
+            self._reading_header = tk.Canvas(reading_column, height=1, highlightthickness=0)
+            self._reading_header.grid(row=0, column=0, sticky='ew')
+            for event, units in (('<Button-4>', -3), ('<Button-5>', 3)):
+                self._reading_header.bind(event, lambda _event, n=units: self._scroll_reader(n))
+            self._reading_header.bind('<MouseWheel>', lambda event: self._scroll_reader(-int(event.delta / 120) * 3))
+            self._listen_button = tk.Button(self._reading_header, text='▶ Nghe bài', command=self.play_reading_audio,
+                                            font=('Segoe UI', 11, 'bold'), width=9, relief='flat', padx=16, pady=6)
             for key, units in (('<Up>', -1), ('<Down>', 1), ('<Prior>', -1), ('<Next>', 1)):
                 step = 'pages' if key in ('<Prior>', '<Next>') else 'units'
                 self.canvas.bind(key, lambda event, n=units, s=step: self.canvas.yview_scroll(n, s))
             self.apply_reading_palette(reading_palette)
         self._initial_render_job=self.after(50,self.render)
         if not external_dock:self._dock_lift_job=self.after(70,self._dock.lift)
+
+    def set_reading_scroll_callback(self, callback):
+        if isinstance(self.canvas, ReadingCanvas):
+            self.canvas.scroll_callback = callback
+        else:
+            self.canvas.configure(yscrollcommand=callback)
 
     def add_picture(self):
         """Select an image; next click anchors it to the reading document."""
@@ -365,6 +467,22 @@ class EmbeddedReader(tk.Frame):
         if self._dock_drag_origin is not None and not getattr(self,'_dock_moved',False):self._toggle_dock()
         self._dock_drag_origin=None
 
+    def select_tool(self):
+        self._finish_inline_text()
+        self.set_mode('select')
+        self.canvas.focus_set()
+
+    def _select_shortcut(self, event):
+        if event.state & (0x0004 | 0x0008 | 0x0080 | 0x20000):
+            return
+        self.select_tool()
+        return 'break'
+
+    def _escape_tool(self, _event=None):
+        if self.mode != 'select':
+            self.select_tool()
+            return 'break'
+
     def set_mode(self,mode):
         self.mode=mode
         self._picture_selected=None;self._refresh_pictures()
@@ -459,6 +577,7 @@ class EmbeddedReader(tk.Frame):
             except tk.TclError:pass
             self._picture_job=None
         self._clear_pictures()
+        self._background_image = self._background_photo = self._title_photo = None
         super().destroy()
 
     def _annotation_font_size(self):
@@ -491,6 +610,7 @@ class EmbeddedReader(tk.Frame):
         self.reading_dark = palette['dark']
         for widget in (self, self._reading_outer, self.canvas.master, self.canvas):
             widget.configure(bg=palette['page'])
+        self._reading_header.configure(bg=palette['page'])
         style = ttk.Style(self)
         scrollbar = self._scrollbar.cget('style')
         style.configure(scrollbar, background=palette['panel'], troughcolor=palette['page'],
@@ -605,6 +725,26 @@ class EmbeddedReader(tk.Frame):
             self._serif_fonts[key] = font
         return self._serif_fonts[key]
 
+    def _draw_reading_background(self, color):
+        if self._background_image is None:
+            return
+        from PIL import ImageFilter, ImageOps
+
+        size = self.canvas.winfo_width(), self.canvas.master.winfo_height()
+        key = size, tuple(color)
+        if key != self._background_key:
+            image = ImageOps.fit(self._background_image, size, self.Image.Resampling.BICUBIC)
+            if max(size[0] / self._background_image.width, size[1] / self._background_image.height) > 1.5:
+                image = image.filter(ImageFilter.GaussianBlur(2))
+            base = self.Image.new('RGB', size, tuple(color)[:3])
+            cover = base.copy()
+            cover.paste(image, mask=image.getchannel('A'))
+            self._background_photo = self.ImageTk.PhotoImage(self.Image.blend(base, cover, .28), master=self.canvas)
+            self._background_key = key
+        header_height = int(self._reading_header.cget('height'))
+        self.canvas.create_background(self._background_photo, header_height)
+        self._reading_header.create_image(0, 0, anchor='nw', image=self._background_photo)
+
     def render(self):
         if not self.winfo_exists() or not self.canvas.winfo_exists():return
         # Rebuilding the page must not jump the reader back to the beginning.
@@ -620,16 +760,29 @@ class EmbeddedReader(tk.Frame):
         if palette:
             titlefont = self._serif_font(36, bold=True)
             f = self._serif_font(size)
+        title_align = self.item.get('title_align', 'left') if palette else 'left'
+        body_align = self.item.get('body_align', 'justify') if palette else 'left'
+
+        def aligned_lines(text, font, width, alignment, *, justify_last=False):
+            for paragraph in str(text or '').splitlines() or ['']:
+                wrapped = self._wrap_lines(paragraph, font, width)
+                for index, line in enumerate(wrapped):
+                    justify = alignment == 'justify' and ' ' in line and (justify_last or index < len(wrapped) - 1)
+                    yield line, JustifiedLine(pg, font, line, width) if justify else font
+
+        def aligned_x(line, font, start, width, alignment):
+            remaining = max(0, width - font.size(line)[0])
+            if alignment == 'center':
+                return start + remaining // 2
+            if alignment == 'right':
+                return start + remaining
+            return start
+
         content = self.item.get('content')
         if palette and content:
             content = unicodedata.normalize('NFC', str(content))
         if palette:
-            lines = []
-            for paragraph in str(content or '').splitlines() or ['']:
-                wrapped = self._wrap_lines(paragraph, f, column)
-                lines.extend((line, JustifiedLine(pg, f, line, column)
-                              if i < len(wrapped) - 1 and ' ' in line else f)
-                             for i, line in enumerate(wrapped))
+            lines = list(aligned_lines(content, f, column, body_align))
         else:
             lines = [(line, f) for line in self._wrap_lines(content, f, column)]
         picture=None
@@ -644,26 +797,48 @@ class EmbeddedReader(tk.Frame):
         title = str(self.item.get('title') or 'Bài đọc')
         if palette:
             title = unicodedata.normalize('NFC', title)
-        title_lines = self._wrap_lines(title, titlefont, column) if palette else [title]
-        y = 32 + len(title_lines) * titlefont.get_linesize() + 22 if palette else 95
-        listen_y = y + picture_height
-        h = max(450, listen_y + 62 + len(lines) * line_h + 60) if palette else max(450,110+picture_height+len(lines)*line_h+55)
+        title_top = 16 if palette else 25
+        listen_left = 10
+        title_left = max(left, listen_left + self._listen_button.winfo_reqwidth() + 12) if palette else 28
+        title_width = max(1, left + column - title_left)
+        title_lines = (list(aligned_lines(title, titlefont, title_width, title_align, justify_last=True))
+                       if palette else [(title, titlefont)])
+        title_height = len(title_lines) * titlefont.get_linesize()
+        header_height = title_top + max(title_height, self._listen_button.winfo_reqheight()) + 12 if palette else 0
+        author = unicodedata.normalize('NFC', str(self.item.get('author') or '').strip()) if palette else ''
+        author_align = self.item.get('author_align', 'right')
+        author_at_top = self.item.get('author_placement') == 'top'
+        author_lines = list(aligned_lines(author, f, column, author_align)) if author else []
+        author_height = len(author_lines) * line_h + 12 if author_lines else 0
+        y = 12 if palette else 95
+        h = max(450, y + picture_height + len(lines) * line_h + author_height + 60) if palette else max(450,110+picture_height+len(lines)*line_h+55)
         ink = pg.Color(palette['ink']) if palette else ((231,239,231) if self.reading_dark else (38,58,73))
-        surf=pg.Surface((w,h));surf.fill(pg.Color(palette['page']) if palette else ((16,16,16) if self.reading_dark else (255,255,255)))
+        page_color = pg.Color(palette['page']) if palette else ((16,16,16) if self.reading_dark else (255,255,255))
+        has_background = self._background_image is not None
+        surf = pg.Surface((w, h), pg.SRCALPHA if has_background else 0)
+        title_surface = pg.Surface((w, header_height), pg.SRCALPHA) if palette else surf
+        if not has_background:
+            surf.fill(page_color)
         title_ink = ink if palette else ((240,240,240) if self.reading_dark else (37,92,128))
-        for i, title_line in enumerate(title_lines):
-            surf.blit(titlefont.render(title_line, True, title_ink),
-                      (left if palette else 28, (32 if palette else 25) + i * titlefont.get_linesize()))
+        for i, (title_line, line_font) in enumerate(title_lines):
+            x = aligned_x(title_line, line_font, title_left, title_width, title_align)
+            title_surface.blit(line_font.render(title_line, True, title_ink),
+                               (x, title_top + i * titlefont.get_linesize()))
+        body_top = y + (author_height if author_at_top else 0)
+        author_top = y if author_at_top else body_top + picture_height + len(lines) * line_h + 12
+        for i, (line, line_font) in enumerate(author_lines):
+            x = aligned_x(line, line_font, left, column, author_align)
+            surf.blit(line_font.render(line, True, ink), (x, author_top + i * line_h))
+        y = body_top
         if picture:
             pic=pg.image.fromstring(picture.tobytes(),picture.size,picture.mode)
             surf.blit(pic,((w-picture.width)//2,y));y+=picture_height
-        if palette:
-            y += 62
         self._text_lines=[]
         for line, line_font in lines:
             if line:
-                surf.blit(line_font.render(line, True, ink), (left, y))
-                self._text_lines.append((line,left,y,line_font,size))
+                x = aligned_x(line, line_font, left, column, body_align)
+                surf.blit(line_font.render(line, True, ink), (x, y))
+                self._text_lines.append((line,x,y,line_font,size))
             y+=line_h
         new_layout={'lines':self._text_lines,'width':w,'height':h,'font_size':size, 'line_height':line_h}
         if self._previous_layout and (self._previous_layout['width']!=w or
@@ -709,15 +884,23 @@ class EmbeddedReader(tk.Frame):
                     surf.set_clip(clip)
                     surf.blit(font.render(line, True, highlight_ink), (lx,ly))
                     surf.set_clip(previous)
-        raw=pg.image.tostring(surf,'RGB')
-        self._image_ref=self.ImageTk.PhotoImage(self.Image.frombytes('RGB',(w,h),raw),master=self.canvas)
+        mode = 'RGBA' if has_background else 'RGB'
+        raw=pg.image.tostring(surf,mode)
+        self._image_ref=self.ImageTk.PhotoImage(self.Image.frombytes(mode,(w,h),raw),master=self.canvas)
         self._hide_selection_popup()
         self.canvas.delete('all')
+        if palette:
+            self._reading_header.delete('all')
+            self._reading_header.configure(height=header_height)
         for pic in self._pictures:
             pic['item']=None;pic['handles']=[]
+        self._draw_reading_background(page_color)
         self.canvas.create_image(10,0,anchor='nw',image=self._image_ref,tags=('page',))
         if palette:
-            self.canvas.create_window(10 + left, listen_y, window=self._listen_button, anchor='nw')
+            title_image = self.Image.frombytes('RGBA', (w, header_height), pg.image.tostring(title_surface, 'RGBA'))
+            self._title_photo = self.ImageTk.PhotoImage(title_image, master=self._reading_header)
+            self._reading_header.create_image(10, 0, image=self._title_photo, anchor='nw')
+            self._reading_header.create_window(10 + listen_left, title_top, window=self._listen_button, anchor='nw')
         self.canvas.configure(scrollregion=(0,0,w+20,h))
         if anchor is not None:
             self._restore_reading_anchor(anchor, h)
@@ -1023,6 +1206,9 @@ class EmbeddedReader(tk.Frame):
         h=max(1,int(self.canvas.cget('scrollregion').split()[-1]))
         return (max(0,min(1,(self.canvas.canvasx(event.x)-10)/w)),max(0,min(1,self.canvas.canvasy(event.y)/h)))
     def on_down(self,event):
+        if self._inline_editor is not None:
+            self._finish_inline_text()
+        self.canvas.focus_set()
         hit=self._picture_hit(event)
         if hit is not None:
             self._picture_press(event,*hit)
@@ -1096,6 +1282,7 @@ class EmbeddedReader(tk.Frame):
         if not active:return
         self._inline_editor=None
         editor,window,pos,index=active
+        restore_focus = editor.focus_get() is editor
         try:value=editor.get('1.0','end-1c').strip()
         except tk.TclError:value=''
         try:self.canvas.delete(window);editor.destroy()
@@ -1110,6 +1297,10 @@ class EmbeddedReader(tk.Frame):
                 self._checkpoint()
                 self._annotations.append({'kind':'textbox','start':pos,'end':pos,'text':value,'color':self.tool_colors['textbox']})
             self.render()
+        if self.mode == 'textbox':
+            self.set_mode('select')
+        if restore_focus:
+            self.canvas.focus_set()
     def on_drag(self,event):
         if self._picture_drag is not None:
             self._picture_move(event)

@@ -740,7 +740,7 @@ class LessonMap:
         if animate:
             morph.arrive('level-detail',self.details)
 
-    def open_lesson(self,lesson,mode,anchor=None):
+    def open_lesson(self,lesson,mode,anchor=None, *, order='shuffle'):
         self.app._lesson_map_theme=self.theme;self.app._lesson_map_level=self.level
         self.app._selected_lesson=lesson
         if hasattr(self,'_lesson_list_canvas'):
@@ -748,8 +748,10 @@ class LessonMap:
         morph=getattr(self.app,'morph',None)
         if morph and mode=='lesson':
             morph.begin(anchor,'lesson-heading',f'Lesson {lesson}')
-        action=self.app.level_lesson if mode=='lesson' else self.app.level_quiz
-        action(self.theme,self.level)
+        if mode=='lesson':
+            self.app.level_lesson(self.theme,self.level)
+        else:
+            self.app.level_quiz(self.theme,self.level,order=order)
 
     def _lesson_total(self,theme,level):
         try:return max(1,int(self.app._lesson_count(theme,level)))
@@ -805,6 +807,10 @@ class LessonMap:
             actions=tk.Frame(row,bg=C['surface']);actions.pack(fill='x',pady=(5,0))
             for mode,text in [('lesson','Học'),('quiz','Bài tập')]:
                 b=tk.Button(actions,text=text,font=font_at(10, 'bold'),bg=C['surface'] if mode=='lesson' else C['primary'],fg=C['primary_text'] if mode=='lesson' else 'white',relief='solid',bd=1,padx=12,pady=5,cursor='hand2' if unlocked else 'arrow',state='normal' if unlocked else 'disabled',command=lambda k=i,m=mode,w=row:self.open_lesson(k,m,w))
+                if mode == 'quiz':
+                    from tuhoc.ui.quiz_order_popup import choose_quiz_order
+                    b.configure(command=lambda k=i, button=b: choose_quiz_order(
+                        button, lambda order: self.open_lesson(k,'quiz',order=order)))
                 b.pack(side='left',padx=(0,8))
                 keyboard_button(b)
                 b.configure(highlightcolor=C['focus'])

@@ -128,6 +128,7 @@ def run(question):
     title=_cached_font(None,26,True)
     navy=(32,52,77);blue=(47,120,200);bg=(241,247,252)
     kind=question['type']
+    authored_layout = bool(question.get('layout'))
     # Optional question narration: does not replace type-specific listening audio.
     # The button is drawn inside the existing header, so absent media uses no space.
     narration_path = str(question.get('_resolved_audio') or '').strip()
@@ -269,8 +270,10 @@ def run(question):
             lines.append(line)
         return lines or ['']
     prompt_scroll=0
+    prompt_geometry = _audio_layout_element(question, 'question_text') or {}
     prompt_block = TextBlock(display_prompt(question, 'Hoàn thành bài tập'),
-                             _audio_layout_element(question, 'question_text'), font, 21, (52, 109, 845), 27)
+                             prompt_geometry, font, 21, (52, 109, 845), 27)
+    prompt_in_document = 'y' in prompt_geometry
     prompt_lines = prompt_block.lines
     prompt_visible=3
     def button(rect,label,fill=(231,239,248),enabled=True,label_font=None):
@@ -296,32 +299,14 @@ def run(question):
     letter_page=None
     # Opt-in scrolling for the image-choice layout; legacy questions unchanged.
     choice_page_surface = None
-    choice_positions = {}
+    choice_positions = []
     if kind == 'image_multi_choice':
         from tuhoc.studio.question_layout_runtime import element as layout_element
         from tuhoc.exercises.exercise_layout import Page
-        for i in range(len(items)):
-            geometry = layout_element(question, 'option_%d' % i)
-            if geometry:
-                choice_positions[i] = geometry
-        if choice_positions:
-            # A wide, short saved option box turns an image into a tiny icon.
-            # Build image-sized cards, keeping their authored order and x anchor.
-            # Reflow subsequent cards so enlarged pictures never overlap.
-            previous_bottom = 285
-            for i in range(len(items)):
-                old = choice_positions.get(i, {})
-                path = question.get('_choice_images', {}).get(items[i])
-                source = images.get(items[i])
-                if source is None:
-                    continue
-                iw, ih = source.get_size()
-                target_w = max(1, old.get('width', max(180, min(360, iw + 24))))
-                target_h = max(1, old.get('height', max(125, min(245, round(target_w * ih / max(1, iw)) + 24))))
-                x = old.get('x', max(48, min(900-target_w, 95)))
-                y = old.get('y', max(previous_bottom + 14, 300))
-                choice_positions[i] = dict(old, x=x, y=y, width=target_w, height=target_h)
-                previous_bottom = y + target_h
+        choice_positions = [layout_element(question, f'option_{i}') or {} for i in range(len(items))]
+        choice_rects = [pygame.Rect(rectangle(geometry, (95+(i%3)*280, 244+(i//3)*140, 235, 118)))
+                        for i, geometry in enumerate(choice_positions)]
+        if any(choice_positions):
             choice_page_surface = Page(screen)
         if choice_page_surface is None and audio_doc and narration_waveform_area.bottom > 560:
             choice_page_surface = Page(screen)
@@ -330,7 +315,7 @@ def run(question):
         letter_slots = {i: _audio_layout_element(question, f'slot_{i}') for i in hidden}
         from tuhoc.exercises.exercise_layout import Page, wrap as flow_wrap, block_top, image_message, letter_items
         letter_page=Page(screen)
-        letter_prompt_bottom = prompt_block.bottom
+        letter_prompt_bottom = prompt_block.flow_bottom
         letter_note=image_message(question,picture)
         media_height=picture.get_height()+22 if picture else 32 if letter_note else 0
         from tuhoc.studio.question_layout_runtime import element as layout_element
@@ -372,18 +357,21 @@ def run(question):
         if audio_doc: letter_content_bottom = max(letter_content_bottom, narration_waveform_area.bottom + 40)
     extras_bottom = max((extra['rect']['y'] + extra['rect']['height']
                          for extra in pixel_extras(question.get('layout'))), default=0)
+    if kind == 'image_multi_choice' and choice_page_surface is None and (prompt_in_document and prompt_block.bottom > 545 or extras_bottom > 545):
+        from tuhoc.exercises.exercise_layout import Page
+        choice_page_surface = Page(screen)
     try:
         pygame.key.start_text_input()
         while True:
             if letter_page:screen=letter_page.begin(scroll_extent(question, max(letter_content_bottom, extras_bottom)))
             elif choice_page_surface:
-                lowest = max((g.get('y', 244+(i//3)*140) + g.get('height', 118)
-                              for i,g in choice_positions.items()), default=640)
+                lowest = max((rect.bottom for rect in choice_rects), default=640)
                 if audio_doc:
                     lowest = max(lowest, narration_waveform_area.bottom)
                 if question_picture_frame:
                     lowest = max(lowest,question_picture_frame.bottom)
-                screen = choice_page_surface.begin(max(640, lowest+40, extras_bottom))
+                screen = choice_page_surface.begin(max(640, lowest+40, extras_bottom,
+                                                       prompt_block.bottom+48 if prompt_in_document else 0))
             screen.fill(bg);aa_rect(screen,'white',(25,25,910,screen.get_height()-50),border_radius=18)
             # Shared counter badge replaces the former full-width navigation strip.
             if not choice_page_surface:
@@ -405,7 +393,9 @@ def run(question):
                 draw_label('Dừng nghe' if narration_playing else 'Nghe câu hỏi',
                            narration_button.x + 12, narration_button.y + 5, small, 'white')
             prompt_scroll=min(prompt_scroll,max(0,len(prompt_lines)-prompt_visible))
-            prompt_block.draw(screen, navy, 0 if letter_page else prompt_scroll, None if letter_page else prompt_visible)
+            if not prompt_in_document:
+                prompt_block.draw(screen, navy, 0 if letter_page else prompt_scroll,
+                                  None if letter_page else prompt_visible)
             hits=[];zoom_regions=[];submit=complete_rect(letter_submit_y if letter_page else 553)
             can_submit = (chosen is not None if kind=='image_multi_choice'
                           else all(values.values()) if kind=='picture_missing_letters'
@@ -421,11 +411,9 @@ def run(question):
                     screen.blit(question_picture, target)
                     zoom_regions.append((draw_zoom_icon(screen,question_picture_frame or target),question_picture_path))
                 for i,path in enumerate(items):
-                    x=95+(i%3)*280;y=244+(i//3)*140
-                    geometry = choice_positions.get(i, {})
-                    x = geometry.get('x', x)
-                    y = geometry.get('y', y)
-                    rect=pygame.Rect(x,y,geometry.get('width',235),geometry.get('height',118))
+                    geometry = choice_positions[i]
+                    rect = choice_rects[i]
+                    x,y = rect.topleft
                     aa_rect(screen,(209,235,255) if chosen==i else (242,246,251),rect,border_radius=10)
                     aa_rect(screen,blue if chosen==i else (195,210,225),rect,2,border_radius=10)
                     im=images.get(path)
@@ -520,7 +508,8 @@ def run(question):
                     (gap_picture_frame.bottom if gap_picture_frame else gap_top + (sentence_picture.get_height() if sentence_picture else 0)) + 18)
                 authored = [geometry for geometry in (*gap_slot_layouts, *word_layouts, bank) if geometry]
                 saved_bottom = max((g.get('y', 0) + g.get('height', 35) for g in authored), default=0)
-                max_scroll=max(0,content_bottom-465, extras_bottom-490, saved_bottom-545)
+                max_scroll=max(0,content_bottom-465, extras_bottom-490, saved_bottom-545,
+                               prompt_block.bottom-490 if prompt_in_document else 0)
                 scroll=min(scroll,max_scroll)
                 screen.set_clip(old_clip)
                 if pending_gap_zoom is not None:
@@ -559,6 +548,8 @@ def run(question):
                     button(nxt,'Tiếp ▶',enabled=choice_page<len(pages)-1)
                     hits.append((prev,('page',-1)));hits.append((nxt,('page',1)))
                     draw_label(f'Trang đáp án {choice_page+1}/{len(pages)}',295,554,small)
+            if prompt_in_document:
+                prompt_block.draw(screen, navy, scroll=displayed_scroll if gap_mode else 0)
             if not letter_page and not choice_page_surface and extras_bottom:
                 draw_extras(screen, question, offset=(0, -scroll))
                 draw_question_progress(screen, question)
@@ -583,7 +574,8 @@ def run(question):
                 draw_complete(letter_page.display, fixed_submit, font, can_submit,
                               fixed_submit.collidepoint(pygame.mouse.get_pos()),
                               pygame.mouse.get_pressed()[0])
-                aa_rect(letter_page.display, 'white', (30, 29, 915, 62), border_radius=10)
+                if not authored_layout:
+                    aa_rect(letter_page.display, 'white', (30, 29, 915, 62), border_radius=10)
                 draw_question_progress(letter_page.display, question)
                 if narration_button is not None and narration_waveform is None:
                     aa_rect(letter_page.display, (47, 120, 200), narration_button, border_radius=8)
@@ -593,7 +585,8 @@ def run(question):
             elif choice_page_surface:
                 choice_page_surface.present(question)
                 # Keep progress and completion controls fixed on the viewport.
-                aa_rect(choice_page_surface.display, 'white', (30, 29, 915, 62), border_radius=10)
+                if not authored_layout:
+                    aa_rect(choice_page_surface.display, 'white', (30, 29, 915, 62), border_radius=10)
                 draw_question_progress(choice_page_surface.display, question)
                 if narration_button is not None and narration_waveform is None:
                     aa_rect(choice_page_surface.display, (47, 120, 200), narration_button, border_radius=8)
@@ -809,7 +802,9 @@ def run(question):
                         regions['word_bank'] = enclosing(rect for rect, _ in region_words).move(0, displayed_scroll if 'y' in bank else 0)
                         if 'y' not in bank:
                             fixed.add('word_bank')
-                    fixed.update(('answer_area', 'question_text'))
+                    fixed.add('answer_area')
+                    if not prompt_in_document:
+                        fixed.add('question_text')
                 for rect, (action, index) in hits:
                     prefix = {'choose':'option', 'letter':'slot', 'slot':'slot', 'choice':'word'}.get(action)
                     if prefix:

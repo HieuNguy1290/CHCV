@@ -37,12 +37,60 @@ def test_crud_segments_and_cascade(library):
     assert store.topics() == store.texts() == []
 
 
+def test_author_metadata_survives_edits_and_can_be_cleared(library):
+    store, _, fields = library
+    original = store.save_text(fields)
+    assert original['author'] == ''
+    saved = store.save_text({'id': original['id'], 'author': ' Nguyễn Nhật Ánh ',
+                             'author_placement': 'top', 'author_align': 'center'})
+    assert (saved['author'], saved['author_placement'], saved['author_align']) == (
+        'Nguyễn Nhật Ánh', 'top', 'center')
+    assert store.get_text(saved['id']) == saved
+    assert saved['segments'] == original['segments']
+    with pytest.raises(LibraryError, match='Vị trí tên tác giả'):
+        store.save_text({'id': saved['id'], 'author_placement': 'middle'})
+    assert store.save_text({'id': saved['id'], 'author': ''})['author'] == ''
+
+
+def test_reading_layout_and_separate_audio(library, tmp_path):
+    store, _, fields = library
+    article = store.save_text(fields)
+    assert (article['title_align'], article['body_align'], article['reading_audio']) == ('left', 'justify', '')
+    audio = tmp_path / 'shared.wav'
+    mp3 = tmp_path / 'reading.mp3'
+    audio.write_bytes(b'dictation fixture')
+    mp3.write_bytes(b'reading fixture')
+    article = store.save_text({'id': article['id'], 'title_align': 'middle', 'body_align': 'right'},
+                              media={'audio': audio, 'reading_audio': mp3})
+    assert store.get_text(article['id']) == article
+    assert (article['title_align'], article['body_align']) == ('center', 'right')
+    assert store.resolve_media(article['audio'], 'audio').read_bytes() == audio.read_bytes()
+    assert store.resolve_media(article['reading_audio'], 'reading_audio').read_bytes() == mp3.read_bytes()
+    cleared = store.save_text({'id': article['id'], 'reading_audio': ''})
+    assert cleared['reading_audio'] == '' and cleared['audio'] == article['audio']
+
+
+def test_reading_background_is_separate_from_article_image(library, tmp_path):
+    store, _, fields = library
+    illustration = tmp_path / 'illustration.png'
+    background = tmp_path / 'background.webp'
+    illustration.write_bytes(b'illustration fixture')
+    background.write_bytes(b'background fixture')
+    article = store.save_text(fields, media={'image': illustration, 'reading_background': background})
+    reopened = store.get_text(article['id'])
+    assert store.resolve_media(reopened['reading_background'], 'reading_background').read_bytes() == background.read_bytes()
+    cleared = store.save_text({'id': article['id'], 'reading_background': ''})
+    assert cleared['reading_background'] == '' and cleared['image'] == article['image']
+
+
 @pytest.mark.parametrize('changes', [
     {'subject': 'toan'}, {'title': 'a' * 121}, {'body': ''}, {'body': 'x' * 20001},
     {'level': 0}, {'level': True}, {'topic_id': new_id()},
     {'glossary': [{'word': 'Hòa', 'meaning': 'a'}, {'word': 'Ho\u0300a', 'meaning': 'b'}]},
     {'dictation': {'equivalences': [['he is']]}}, {'image': 'photo.png'},
-    {'audio': 'media/file.pdf'},
+    {'audio': 'media/file.pdf'}, {'reading_audio': 'media/file.wav'},
+    {'title_align': 'unknown'}, {'body_align': []},
+    {'reading_background': 'media/file.pdf'}, {'reading_background': 'media/../file.png'},
 ])
 def test_invalid_articles(library, changes):
     store, _, fields = library

@@ -10,10 +10,16 @@ from tuhoc.library.text_split import split_sentences
 
 SCHEMA_VERSION = '1.0'
 SUBJECTS = {'tieng_viet': 'Tiếng Việt', 'tieng_anh': 'Tiếng Anh'}
+_IMAGE_SUFFIXES = frozenset({'.png', '.jpg', '.jpeg', '.gif', '.webp'})
 MEDIA_SUFFIXES = {
-    'image': frozenset({'.png', '.jpg', '.jpeg', '.gif', '.webp'}),
+    'image': _IMAGE_SUFFIXES,
+    'reading_background': _IMAGE_SUFFIXES,
     'audio': frozenset({'.mp3', '.wav', '.ogg'}),
+    'reading_audio': frozenset({'.mp3'}),
 }
+READING_ALIGNMENTS = {'left': 'Trái', 'center': 'Giữa', 'right': 'Phải', 'justify': 'Căn đều'}
+AUTHOR_PLACEMENTS = {'top': 'Đầu bài', 'bottom': 'Cuối bài'}
+AUTHOR_ALIGNMENTS = {key: READING_ALIGNMENTS[key] for key in ('left', 'center', 'right')}
 DEFAULT_ICON = '📚'
 DEFAULT_COLOR = '#5269E8'
 
@@ -83,7 +89,7 @@ def media_reference(value, kind):
                 or PureWindowsPath(part).is_reserved() for part in path.parts)):
         raise LibraryError('Đường dẫn tệp phải nằm trong thư mục media của thư viện.')
     if path.suffix.lower() not in MEDIA_SUFFIXES[kind]:
-        raise LibraryError('Định dạng ảnh không được hỗ trợ.' if kind == 'image' else
+        raise LibraryError('Định dạng ảnh không được hỗ trợ.' if kind in {'image', 'reading_background'} else
                            'Định dạng âm thanh không được hỗ trợ.')
     return path.as_posix()
 
@@ -174,11 +180,29 @@ def normalize_text(value, *, regenerate_segments=False):
                     for sentence in split_sentences(body)]
     else:
         segments = _segments(value.get('segments', []))
+    alignments = {}
+    for key, default in (('title_align', 'left'), ('body_align', 'justify')):
+        alignment = value.get(key, default)
+        if alignment == 'middle':
+            alignment = 'center'
+        if not isinstance(alignment, str) or alignment not in READING_ALIGNMENTS:
+            raise LibraryError('Kiểu căn chữ bài đọc không hợp lệ.')
+        alignments[key] = alignment
+    author = _string(value.get('author', ''), 'Tên tác giả', 120, required=False)
+    author_placement = value.get('author_placement', 'bottom')
+    author_align = value.get('author_align', 'right')
+    if not isinstance(author_placement, str) or author_placement not in AUTHOR_PLACEMENTS:
+        raise LibraryError('Vị trí tên tác giả không hợp lệ.')
+    if not isinstance(author_align, str) or author_align not in AUTHOR_ALIGNMENTS:
+        raise LibraryError('Kiểu căn tên tác giả không hợp lệ.')
     return {
-        **value, **_common(value), 'topic_id': record_id(value.get('topic_id')),
+        **value, **_common(value), **alignments, 'topic_id': record_id(value.get('topic_id')),
         'title': _string(value.get('title'), 'Tiêu đề', 120), 'body': body,
+        'author': author, 'author_placement': author_placement, 'author_align': author_align,
         'image': media_reference(value.get('image', ''), 'image'),
         'audio': media_reference(value.get('audio', ''), 'audio'), 'level': level,
+        'reading_audio': media_reference(value.get('reading_audio', ''), 'reading_audio'),
+        'reading_background': media_reference(value.get('reading_background', ''), 'reading_background'),
         'glossary': _glossary(value.get('glossary', [])), 'segments': segments,
         'dictation': _dictation(value.get('dictation', {})), 'legacy_id': legacy_id,
     }

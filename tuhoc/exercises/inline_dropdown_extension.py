@@ -11,6 +11,7 @@ Dữ liệu:
   preselect     : True = hiện sẵn lựa chọn đầu tiên (dạng "tìm và sửa lỗi")
 """
 from pathlib import Path
+from difflib import SequenceMatcher
 from tuhoc.exercises.image_sentence_extension import BLANK, blank_count, split_text, fill_text  # noqa: F401
 
 
@@ -43,9 +44,20 @@ def build_editor(parent, original, import_media, resolve_media=None):
 
     tk.Button(row, text='Chọn ảnh', command=browse).pack(side='left', padx=5)
 
-    label('Câu có chỗ chọn: gõ .... (4 dấu chấm) tại mỗi vị trí hiện danh sách thả xuống (Enter để xuống dòng)')
-    template = tk.Text(parent, height=3, wrap='word', font=('Segoe UI', 11)); template.pack(fill='x')
-    template.insert('1.0', original.get('blank_text') or 'The pizza .... yummy.')
+    label('Câu hoặc đoạn văn có ô chọn')
+    template = tk.Text(parent, height=5, wrap='word', font=('Segoe UI', 11))
+    template.pack(fill='x')
+    template.insert('1.0', original.get('blank_text') or '')
+
+    def insert_slot():
+        render()
+        index = blank_count(template.get('1.0', 'insert'))
+        template.insert('insert', '....')
+        render(inserted=index)
+        template.focus_set()
+
+    tk.Button(parent, text='+ Chèn ô chọn', command=insert_slot, takefocus=True).pack(anchor='w', pady=4)
+    label('Đặt con trỏ tại vị trí cần chèn hoặc gõ .... trực tiếp. Enter để xuống dòng.')
 
     pre = tk.BooleanVar(master=parent, value=bool(original.get('preselect', False)))
     tk.Checkbutton(parent, text='Hiện sẵn lựa chọn đầu tiên trong ô (dùng cho dạng "tìm và sửa lỗi")',
@@ -54,9 +66,8 @@ def build_editor(parent, original, import_media, resolve_media=None):
     holder = tk.Frame(parent, bg='white'); holder.pack(fill='x')
     saved_opts = [list(x) for x in (original.get('blank_options') or [])]
     saved_ans = [str(x) for x in (original.get('blank_answers') or [])]
-    if not saved_opts and not original.get('blank_text'):
-        saved_opts, saved_ans = [['are', 'is', 'am']], ['is']
     widgets = []   # [(Text, Entry)]
+    previous_text = None
 
     def snapshot():
         opts, ans = [], []
@@ -65,15 +76,39 @@ def build_editor(parent, original, import_media, resolve_media=None):
             ans.append(e.get().strip())
         return opts, ans
 
-    def render(*_):
-        opts, ans = snapshot() if widgets else (saved_opts, saved_ans)
-        n = blank_count(template.get('1.0', 'end-1c'))
+    def render(inserted=None):
+        nonlocal previous_text
+        text = template.get('1.0', 'end-1c')
+        slots = list(BLANK.finditer(text))
+        if previous_text is None:
+            opts, ans = saved_opts, saved_ans
+        elif inserted is not None and len(slots) == len(widgets) + 1:
+            opts, ans = snapshot()
+            opts.insert(inserted, [])
+            ans.insert(inserted, '')
+        else:
+            old_slots = list(BLANK.finditer(previous_text))
+            if len(slots) == len(old_slots):
+                previous_text = text
+                return
+            old_opts, old_ans = snapshot()
+            old_indices = {match.start(): i for i, match in enumerate(old_slots)}
+            matched = {}
+            for old, new, length in SequenceMatcher(None, previous_text, text, autojunk=False).get_matching_blocks():
+                for match in slots:
+                    if new <= match.start() and match.end() <= new + length:
+                        index = old_indices.get(old + match.start() - new)
+                        if index is not None:
+                            matched[match.start()] = index
+            opts = [old_opts[matched[m.start()]] if m.start() in matched else [] for m in slots]
+            ans = [old_ans[matched[m.start()]] if m.start() in matched else '' for m in slots]
+        previous_text = text
         for c in holder.winfo_children():
             c.destroy()
         widgets.clear()
-        for i in range(n):
-            box = tk.LabelFrame(holder, text=f' Chỗ chấm {i + 1} ', bg='white', fg='#285D40'); box.pack(fill='x', pady=6)
-            label('Các lựa chọn (mỗi dòng một lựa chọn, 2–8 lựa chọn)', box)
+        for i in range(len(slots)):
+            box = tk.LabelFrame(holder, text=f' Ô chọn {i + 1} ', bg='white', fg='#285D40'); box.pack(fill='x', pady=6)
+            label('Mỗi dòng một từ hoặc cụm từ (ít nhất 2 lựa chọn)', box)
             t = tk.Text(box, height=4, font=('Segoe UI', 11)); t.pack(fill='x', padx=6)
             t.insert('1.0', '\n'.join(opts[i]) if i < len(opts) else '')
             label('Đáp án đúng (phải trùng một lựa chọn)', box)
@@ -81,10 +116,17 @@ def build_editor(parent, original, import_media, resolve_media=None):
             e.insert(0, ans[i] if i < len(ans) else '')
             widgets.append((t, e))
 
-    template.bind('<KeyRelease>', render, add='+')
+    def on_modified(_event):
+        if template.edit_modified():
+            template.edit_modified(False)
+            render()
+
+    template.edit_modified(False)
+    template.bind('<<Modified>>', on_modified, add='+')
     render()
 
     def collect():
+        render()
         text = template.get('1.0', 'end-1c').strip()
         n = blank_count(text)
         if n < 1:
@@ -93,8 +135,8 @@ def build_editor(parent, original, import_media, resolve_media=None):
         if len(opts) != n:
             raise ValueError('Số ô lựa chọn chưa khớp số chỗ chấm, hãy thử gõ lại câu.')
         for i, (o, a) in enumerate(zip(opts, ans), 1):
-            if not 2 <= len(o) <= 8:
-                raise ValueError(f'Chỗ chấm {i}: cần từ 2 đến 8 lựa chọn.')
+            if len(o) < 2:
+                raise ValueError(f'Ô chọn {i}: cần ít nhất 2 lựa chọn.')
             if len({x.casefold() for x in o}) != len(o):
                 raise ValueError(f'Chỗ chấm {i}: các lựa chọn không được trùng nhau.')
             if a not in o:
@@ -144,22 +186,23 @@ def run(question):
         options.append(o)
     selected = {i: 0 for i in range(len(exp))} if question.get('preselect') else {}
     opened = None
+    menu_offset = 0
 
     picture = None; picture_path = question.get('_pygame_image')
     image_geometry = layout_element(question, 'question_image')
     image_rect = image_frame = None
+    natural_image_height = 0
     if picture_path:
         try:
-            if image_geometry:
+            picture = _image(picture_path, (420, 200))
+            natural_image_height = picture.get_height() if picture is not None else 0
+            if picture is not None and image_geometry:
                 from tuhoc.studio.layout_images import pygame_image
                 picture, image_rect, image_frame = pygame_image(picture_path,image_geometry,(65,180,420,200))
-            else:
-                picture = _image(picture_path, (420, 200))
         except (OSError, ValueError, pygame.error): picture = None
 
     slot_geometry = [layout_element(question, f'slot_{i}') for i in range(len(options))]
     menu_geometry = layout_element(question, 'answer_menu') or {}
-    field_w = [max(110, max(sent_font.size(o)[0] for o in opts) + 54) for opts in options]
     # Optional editor geometry: reposition the sentence and its interactive slots
     # together. Legacy coordinates remain unchanged for questions without layout.
     answer_style = layout_element(question, 'answer_area')
@@ -172,34 +215,49 @@ def run(question):
         left = max(25, min(890, int(answer_layout.get('x', left))))
         width = max(110, int(answer_layout.get('width', right - 65)))
         right = min(935, left + width)
-    items = []; x = left; y = 0
+    tokens = []
     for typ, value in split_text(question.get('blank_text', '')):
         if typ == 'text':
             for line_no, part in enumerate(re.split(r'\r\n|\r|\n', value)):
                 if line_no:
-                    x = left; y += line_h
+                    tokens.append(('newline', None, 0))
                 for token in re.findall(r'\S+\s*|\s+', part):
-                    w = sent_font.size(token)[0]
-                    if x + w > right and x > left:
-                        x = left; y += line_h
-                    items.append(('text', token, x, y, w)); x += w
+                    tokens.append(('text', token, sent_font.size(token)[0]))
         else:
-            w = field_w[value] if value < len(field_w) else 110
+            tokens.append(('slot', value, 0))
+    field_fonts = [resolve_font(geometry, sent_font, 28) for geometry in slot_geometry]
+    blank_width = max(110, sent_font.size('Chọn')[0] + 54)
+
+    def arrange():
+        items = []
+        x, y = left, 0
+        for typ, value, w in tokens:
+            if typ == 'newline':
+                x = left
+                y += line_h
+                continue
+            if typ == 'slot':
+                w = blank_width
+                if value in selected:
+                    text = options[value][selected[value]]
+                    w = max(w, field_fonts[value].size(text)[0] + 54)
+                w = min(right - left, w)
             if x + w > right and x > left:
                 x = left; y += line_h
-            items.append(('slot', value, x, y, w)); x += w + 8
-    sentence_h = y + line_h
+            items.append((typ, value, x, y, w))
+            x += w + (8 if typ == 'slot' else 0)
+        return items, y + line_h
 
     from tuhoc.studio.layout_typography import TextBlock
     prompt = TextBlock(question.get('prompt') or 'Chọn đáp án đúng:',
                        layout_element(question, 'question_text'), font, 22, (52, 109, 845), 27, 3)
-    prompt_bottom = prompt.bottom
+    prompt_bottom = prompt.flow_bottom
     pic_top = prompt_bottom + 8
-    sentence_top = (pic_top + picture.get_height() + 30) if picture else prompt_bottom + 34
+    sentence_top = (pic_top + natural_image_height + 30) if picture else prompt_bottom + 34
     if answer_layout and 'y' in answer_layout:
         sentence_top = max(35, int(answer_layout['y']))
 
-    content_extent = layout_content_bottom(question, max(640, sentence_top + sentence_h + 60))
+    items, sentence_h = arrange()
 
     def can_submit():
         return len(selected) == len(exp) and bool(exp)
@@ -214,6 +272,7 @@ def run(question):
     zoom = None
     try:
         while True:
+            content_extent = layout_content_bottom(question, max(640, sentence_top + sentence_h + 60))
             surface = page.begin(content_extent)
             surface.fill(bg)
             pygame.draw.rect(surface, 'white', (25, 25, 910, surface.get_height()-50), border_radius=18)
@@ -231,7 +290,7 @@ def run(question):
                 else:
                     geometry = slot_geometry[value] if value < len(slot_geometry) else None
                     rect = pygame.Rect(rectangle(geometry, (ix, ry - 4, w, max(1,line_h-10))))
-                    field_font = resolve_font(geometry, sent_font, 28)
+                    field_font = field_fonts[value] if value < len(field_fonts) else sent_font
                     fields[value] = rect
                     hovered = rect.collidepoint((pygame.mouse.get_pos()[0], pygame.mouse.get_pos()[1] + page.scroll)) and opened is None
                     pygame.draw.rect(surface, (233, 247, 240) if hovered else (247, 251, 255), rect, border_radius=8)
@@ -241,7 +300,8 @@ def run(question):
                         txt = field_font.render(options[value][selected[value]], True, navy)
                     else:
                         txt = field_font.render('Chọn', True, (140, 150, 162))
-                    surface.blit(txt, txt.get_rect(midleft=(rect.x + 14, rect.centery)))
+                    txt_rect = txt.get_rect(midleft=(rect.x + 14, rect.centery))
+                    surface.blit(txt, txt_rect, area=(0, 0, max(0, rect.width - 42), txt_rect.height))
                     cx, cy = rect.right - 20, rect.centery
                     pygame.draw.polygon(surface, navy, [(cx - 6, cy - 3), (cx + 6, cy - 3), (cx, cy + 4)])
             can = can_submit()
@@ -249,19 +309,28 @@ def run(question):
 
             menu = []
             if opened is not None and opened in fields:
-                f = fields[opened]; n = len(options[opened]); row_h = 44; pad = 6; gap = 3
-                mh = n * row_h + (n - 1) * gap + pad * 2
+                f = fields[opened]; total = len(options[opened]); row_h = 44; pad = 6; gap = 3
+                n = min(8, total)
+                footer = 23 if total > n else 0
+                mh = n * row_h + (n - 1) * gap + pad * 2 + footer
                 my = f.bottom + 4
                 if my + mh > 548 + page.scroll:
                     my = f.top - mh - 4
-                mr = pygame.Rect(rectangle(menu_geometry, (f.x, my, f.width, mh)))
-                row_h = max(1, (mr.height - (n-1)*gap - 2*pad)//n)
+                my = max(page.scroll, min(my, 548 + page.scroll - mh))
+                normal = resolve_font(slot_geometry[opened], resolve_font(menu_geometry, opt_font, 26), 26)
+                bold = resolve_font(slot_geometry[opened], resolve_font(menu_geometry, opt_bold, 26), 26)
+                widest = max(max(normal.size(o)[0], bold.size(o)[0]) for o in options[opened])
+                menu_width = min(910, max(f.width, widest + 2 * pad + 28))
+                menu_x = max(25, min(f.x, 935 - menu_width))
+                mr = pygame.Rect(rectangle(menu_geometry, (menu_x, my, menu_width, mh)))
+                row_h = max(1, (mr.height - (n-1)*gap - 2*pad - footer)//n)
                 pygame.draw.rect(surface, (214, 223, 233), mr.move(0, 4), border_radius=10)
                 pygame.draw.rect(surface, 'white', mr, border_radius=10)
                 pygame.draw.rect(surface, (170, 188, 208), mr, 1, border_radius=10)
                 mouse = (pygame.mouse.get_pos()[0], pygame.mouse.get_pos()[1] + page.scroll)
-                for j, o in enumerate(options[opened]):
-                    rr = pygame.Rect(mr.x + pad, mr.y + pad + j * (row_h + gap), mr.width - pad * 2, row_h)
+                for row, j in enumerate(range(menu_offset, menu_offset + n)):
+                    o = options[opened][j]
+                    rr = pygame.Rect(mr.x + pad, mr.y + pad + row * (row_h + gap), mr.width - pad * 2, row_h)
                     is_sel = selected.get(opened) == j
                     is_hover = rr.collidepoint(mouse)
                     if is_hover:
@@ -270,11 +339,14 @@ def run(question):
                     elif is_sel:
                         pygame.draw.rect(surface, (228, 240, 253), rr, border_radius=8)
                         pygame.draw.rect(surface, (150, 180, 214), rr, 1, border_radius=8)
-                    ft = resolve_font(slot_geometry[opened],
-                                      resolve_font(menu_geometry, opt_bold if is_sel else opt_font, 26), 26)
+                    ft = bold if is_sel else normal
                     label_surf = ft.render(o, True, navy)
-                    surface.blit(label_surf, label_surf.get_rect(midleft=(rr.x + 14, rr.centery)))
+                    label_rect = label_surf.get_rect(midleft=(rr.x + 14, rr.centery))
+                    surface.blit(label_surf, label_rect, area=(0, 0, max(0, rr.width - 20), label_rect.height))
                     menu.append((rr, j))
+                if footer:
+                    counter = hint_font.render(f'↕ {menu_offset + 1}–{menu_offset + n}/{total}', True, navy)
+                    surface.blit(counter, counter.get_rect(midtop=(mr.centerx, mr.bottom - footer)))
             page.present(question)
             page.complete(question, submit, small, can and opened is None)
             if zoom:
@@ -296,6 +368,9 @@ def run(question):
                 if event.type == pygame.QUIT:
                     if leave(): return None
                     continue
+                if opened is not None and event.type == pygame.MOUSEWHEEL:
+                    menu_offset = max(0, min(max(0, len(options[opened]) - 8), menu_offset - event.y))
+                    continue
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
                         if opened is not None:
@@ -314,14 +389,19 @@ def run(question):
                         zoom = z; continue
                     hit = next((j for rr, j in menu if rr.collidepoint(event.pos)), None)
                     if hit is not None:
-                        selected[opened] = hit; opened = None; continue
+                        selected[opened] = hit
+                        opened = None
+                        items, sentence_h = arrange()
+                        continue
                     if menu:
                         mr = menu[0][0].unionall([r for r, _ in menu])
                         if mr.inflate(6, 6).collidepoint(event.pos):
                             continue
                     fh = next((i for i, r in fields.items() if r.collidepoint(event.pos)), None)
                     if fh is not None:
-                        opened = None if opened == fh else fh; continue
+                        opened = None if opened == fh else fh
+                        menu_offset = 0
+                        continue
                     opened = None
             clock.tick(30)
     finally:

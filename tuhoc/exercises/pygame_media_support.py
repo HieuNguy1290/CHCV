@@ -60,15 +60,15 @@ class GifAnimation:
 
 
 class AnnotationPicture:
-    def __init__(self, pygame, path, max_size):
+    def __init__(self, pygame, path, max_size, *, fit=None):
         self.pg = pygame
         from tuhoc.ui.streamed_image import StreamedImage
-        self.source = StreamedImage(path, max_size)
+        self.source = StreamedImage(path, max_size, fit=fit)
         self.size = self.source.size
         self._last_source = self._last_frame = None
 
-    def frame(self, size):
-        source = self.source.frame()
+    def frame(self, size, *, visible=True):
+        source = self.source.frame(visible=visible)
         if self._last_source is not source or self._last_frame.get_size() != size:
             pixels = self.pg.image.frombytes(source.tobytes(), source.size, 'RGBA').convert_alpha()
             self._last_frame = pixels if pixels.get_size() == size else self.pg.transform.smoothscale(pixels, size)

@@ -132,7 +132,7 @@ def run(question):
     from tuhoc.studio.question_layout_runtime import element as layout_element, rectangle
     prompt = TextBlock(question.get('prompt', ''), layout_element(question, 'question_text'),
                        font, 22, (54, 90, 850), 28)
-    prompt_bottom = prompt.bottom
+    prompt_bottom = prompt.flow_bottom
     kind=question['type']
     note=image_message(question,picture) if kind=='image_multi_select' else ''
     passage=flow_wrap(str(question.get('passage','')).strip(),small,835) if kind=='text_multi_select' and str(question.get('passage','')).strip() else []

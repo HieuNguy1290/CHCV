@@ -70,8 +70,10 @@ class TextBlock:
         self.height = geometry.get('height', self.step * len(self.lines))
         self.clip = 'height' in geometry or 'width' in geometry
         self.bottom = self.y + self.height
+        self.flow_bottom = self.bottom if not geometry else TextBlock(
+            text, None, font, size, default, step, max_lines, markdown=markdown).bottom
 
-    def draw(self, surface, color, start=0, count=None, *, align=None):
+    def draw(self, surface, color, start=0, count=None, *, align=None, scroll=0):
         from tuhoc.exercises.question_rich_text import draw, width as rich_width
         import pygame
 
@@ -81,13 +83,14 @@ class TextBlock:
             return self.x + {'left': 0, 'center': (self.width-width)//2,
                              'right': self.width-width}[align]
 
+        top = self.y - scroll
         clip = surface.get_clip()
         if self.clip:
-            surface.set_clip(clip.clip(pygame.Rect(self.x, self.y, self.width, self.height)))
+            surface.set_clip(clip.clip(pygame.Rect(self.x, top, self.width, self.height)))
         try:
             end = len(self.lines) if count is None else min(len(self.lines), start + count)
             for i in range(start, end):
-                y = self.y + (i-start) * self.step
+                y = top + (i-start) * self.step
                 if self.styled is None:
                     line = self.lines[i]
                     x = self.x if align == 'left' else aligned_x(rich_width(self.font, line))

@@ -454,6 +454,10 @@ class LibraryMixin:
                 return self.library_article(key,mode)
             self.button(row, 'Đọc', lambda key=text_id: self.library_practice(key, 'read')).pack(side='right', padx=4)
             self.button(row, 'Chính tả', lambda key=text_id: self.library_practice(key, 'dictation')).pack(side='right', padx=4)
+            self.button(row, 'Sửa', lambda entry=article: edit_text(
+                self, store, topics, topic_id, entry,
+                lambda updated: self.library_topic(updated['topic_id'], mode),
+            )).pack(side='right', padx=4)
             morph=getattr(self,'morph',None)
             if morph:
                 morph.arrive(f'library-row:{text_id}',row)

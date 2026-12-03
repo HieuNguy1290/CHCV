@@ -19,7 +19,7 @@ GUIDES = {
 'multi_fill_blanks': ('Nhập nội dung có nhiều chỗ trống và khai báo đáp án tương ứng từng ô.', 'Câu: 2 + 3 = ....; 4 + 1 = ....\nĐáp án theo thứ tự: 5, 5'),
 'image_sentence_fill': ('Dùng .... để đánh dấu từng chỗ trống. Nhập mỗi đáp án trên một dòng theo thứ tự ô trống.', 'Câu: Em .... học.\nĐáp án: đi'),
 'image_letter_pick': ('Dùng .... để đánh dấu ô trống. Có thể nhóm bằng |a ... |a/, |b ... |b/ trong nội dung; khai báo |a đáp án 1, đáp án 2 ở phần đáp án. Đảo thứ tự trong cùng nhóm được chấp nhận khi bật chế độ nhóm. Câu cũ không dùng nhóm vẫn chấm theo thứ tự.', 'Nội dung:\nTừ chỉ hoạt động: |a ...., ...., .... |a/\nTừ chỉ sự vật: |b ...., .... |b/\n\nĐáp án:\n|a vẽ tranh, đánh cầu lông, đi học\n|b hoa hồng, quyển sách\n\nCó thể dùng |c ... |c/, |d ... |d/ ...'),
-'inline_dropdown_fill': ('Đặt ô lựa chọn ngay trong câu, khai báo phương án và đáp án đúng cho từng vị trí.', 'Câu: Hôm nay trời [nắng/mưa].\nĐáp án đúng: nắng'),
+'inline_dropdown_fill': ('Chèn ít nhất một ô chọn vào câu hoặc đoạn văn. Mỗi ô cần ít nhất hai từ hoặc cụm từ và một đáp án đúng.', 'Đoạn văn: Mẹ mua cho em một .... mới. Em rất .... chiếc cặp này.\nÔ 1: chiếc cặp / quyển vở. Đáp án: chiếc cặp.\nÔ 2: thích / quên. Đáp án: thích.'),
 }
 
 def show_help(parent, kind, labels):

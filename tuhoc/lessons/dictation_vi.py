@@ -83,14 +83,15 @@ class WaveformSeek(tk.Canvas):
     def redraw(self):
         self.delete('all')
         width = max(40, self.winfo_width())
-        height = max(60, self.winfo_height())
+        compact = self.wave_style == 'mini'
+        height = max(22 if compact else 60, self.winfo_height())
         left, right = 10, width - 10
         top, bottom = 18, height - 22
         center = (top + bottom) / 2
         usable_height = (bottom - top) / 2 - 2
         progressed_x = left + self.position * (right - left)
-        if self.wave_style == 'exercise':
-            top, bottom = 7, height - 12
+        if self.wave_style in ('exercise', 'mini'):
+            top, bottom = (3, height - 3) if compact else (7, height - 12)
             center = (top + bottom) / 2
             blue, pale = '#2866E8', '#A5C3F5'
             self.create_line(left, center, right, center, fill='#DAE4F6')
@@ -163,9 +164,13 @@ class WaveformSeek(tk.Canvas):
             self.create_text(label_x, 10, text=label, fill='white',
                              font=('Segoe UI', 9))
         if not self.loaded:
+            if compact:
+                label = 'Có thể tua' if self.failed else 'Đang tải sóng âm…'
+            else:
+                label = ('Không hiển thị được waveform (cần ffmpeg); vẫn nghe và tua được.'
+                         if self.failed else 'Đang phân tích waveform từ file nghe…')
             self.create_text(width / 2, height - 7,
-                             text='Không hiển thị được waveform (cần ffmpeg); vẫn nghe và tua được.' if self.failed
-                             else 'Đang phân tích waveform từ file nghe…',
+                             text=label,
                              fill='#667D70', font=('Segoe UI', 9))
 
 def should_show_floating_audio(inline_bottom, viewport_top, scroll_offset, margin=8):
@@ -188,6 +193,7 @@ class ModernAudioControls(tk.Canvas):
         self.on_forward=on_forward
         self.on_repeat=on_repeat
         self.playing=False
+        self.dark = False
         self.mode='once'
         self.targets={}
         self.bind('<Configure>', lambda _e: self.redraw())
@@ -218,21 +224,24 @@ class ModernAudioControls(tk.Canvas):
             'once':(repeat_left, repeat_top, repeat_left+92, repeat_top+36),
             'loop':(repeat_left+92, repeat_top, repeat_left+184, repeat_top+36),
         }
-        self.create_oval(cx-22,3,cx+22,47,fill='#F2F3F4',outline='')
-        self.create_text(cx-67,25,text='↶',fill='#285B48',font=('Segoe UI Symbol',22))
-        self.create_text(cx+67,25,text='↷',fill='#285B48',font=('Segoe UI Symbol',22))
+        button_fill, icon, play_ink, selected, selected_ink, muted = (
+            ('#354456', '#ABDFC9', '#EDF2F7', '#344B48', '#BAEBD4', '#C0CEDD') if self.dark else
+            ('#F2F3F4', '#285B48', '#111214', '#DDECE3', '#185E43', '#4D6357'))
+        self.create_oval(cx-22,3,cx+22,47,fill=button_fill,outline='')
+        self.create_text(cx-67,25,text='↶',fill=icon,font=('Segoe UI Symbol',22))
+        self.create_text(cx+67,25,text='↷',fill=icon,font=('Segoe UI Symbol',22))
         self.create_text(cx,25,text='Ⅱ' if self.playing else '▶',
-                         fill='#111214',font=('Segoe UI Symbol',19,'bold'))
+                         fill=play_ink,font=('Segoe UI Symbol',19,'bold'))
         # segmented repeat selector
         if self.mode=='once':
-            self._round_rect(*self.targets['once'],18,'#DDECE3')
+            self._round_rect(*self.targets['once'],18,selected)
         else:
-            self._round_rect(*self.targets['loop'],18,'#DDECE3')
+            self._round_rect(*self.targets['loop'],18,selected)
         self.create_text(repeat_left+46, repeat_top+18,text='Phát 1 lần',
-                         fill='#185E43' if self.mode=='once' else '#4D6357',
+                         fill=selected_ink if self.mode=='once' else muted,
                          font=('Segoe UI',10,'bold' if self.mode=='once' else 'normal'))
         self.create_text(repeat_left+138, repeat_top+18,text='Lặp liên tục',
-                         fill='#185E43' if self.mode=='loop' else '#4D6357',
+                         fill=selected_ink if self.mode=='loop' else muted,
                          font=('Segoe UI',10,'bold' if self.mode=='loop' else 'normal'))
 
     def _click(self, event):

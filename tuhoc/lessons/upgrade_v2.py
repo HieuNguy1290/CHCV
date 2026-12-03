@@ -314,8 +314,41 @@ class GameAppMixin:
         dragon_enabled=tk.BooleanVar(value=bool(settings.get('dragon_feedback_enabled',False)))
         tk.Checkbutton(c,text='Rồng Lân Ú: phát hoạt cảnh ngẫu nhiên khi trả lời',
                        variable=dragon_enabled,bg=COLORS['surface'],fg=COLORS['text'],activebackground=COLORS['tint'],activeforeground=COLORS['text'],selectcolor=COLORS['background'],font=font_at(12)).pack(anchor='w',pady=(4,10))
+        from tuhoc.exercises.cooldown import Cooldown
+        cooldown_defaults = Cooldown(settings)
+        cooldown_box = ttk.LabelFrame(c, text='Đồng hồ cooldown trong bài tập', padding=10)
+        cooldown_box.pack(fill='x', pady=(4, 8))
+        cooldown_row = ttk.Frame(cooldown_box)
+        cooldown_row.pack(fill='x')
+        cooldown_seconds = tk.StringVar(value=str(cooldown_defaults.seconds))
+        ttk.Label(cooldown_row, text='Thời lượng (giây)').pack(side='left')
+        ttk.Spinbox(cooldown_row, from_=1, to=3599, textvariable=cooldown_seconds,
+                    width=7).pack(side='left', padx=(8, 14))
+        cooldown_color = tk.StringVar(value='#{:02x}{:02x}{:02x}'.format(*cooldown_defaults.accent))
+
+        def choose_cooldown_color():
+            _, color = colorchooser.askcolor(color=cooldown_color.get(), title='Màu nhấn cooldown', parent=self)
+            if color:
+                cooldown_color.set(color)
+
+        ttk.Button(cooldown_row, text='Màu nhấn', command=choose_cooldown_color).pack(side='left')
+        ttk.Label(cooldown_row, textvariable=cooldown_color).pack(side='left', padx=8)
+        cooldown_shake = tk.BooleanVar(value=cooldown_defaults.shake)
+        cooldown_flash = tk.BooleanVar(value=cooldown_defaults.flash)
+        cooldown_per_question = tk.BooleanVar(value=cooldown_defaults.timed_questions)
+        ttk.Checkbutton(cooldown_box, text='Quy định thời gian cho mỗi câu',
+                       variable=cooldown_per_question).pack(anchor='w', pady=(6, 0))
+        ttk.Checkbutton(cooldown_box, text='Rung nhẹ khi hết giờ', variable=cooldown_shake).pack(anchor='w', pady=(6, 0))
+        ttk.Checkbutton(cooldown_box, text='Đổi màu màn hình khi hết giờ', variable=cooldown_flash).pack(anchor='w')
         update_preview()
         def save():
+            try:
+                seconds = int(cooldown_seconds.get())
+                if not 1 <= seconds <= 3599:
+                    raise ValueError
+            except ValueError:
+                messagebox.showerror('Thời lượng cooldown', 'Nhập số giây từ 1 đến 3599.', parent=self)
+                return
             for key,var in controls.items():settings[key]=var.get()
             for key,var in colors.items():settings[key]=var.get()
             # Keep text_size for older quiz/vocabulary views, without coupling it to lesson content.
@@ -325,6 +358,9 @@ class GameAppMixin:
             settings['auto_next']=auto.get()
             settings['dragon_feedback_enabled']=dragon_enabled.get()
             settings['feedback_sound']=sound.get()
+            settings.update(cooldown_seconds=seconds, cooldown_color=cooldown_color.get(),
+                            cooldown_shake=cooldown_shake.get(), cooldown_flash=cooldown_flash.get(),
+                            cooldown_per_question=cooldown_per_question.get())
             changed = settings.get('ui_appearance', 'forest') != appearance_ids[theme_choice.get()]
             settings['ui_appearance'] = appearance_ids[theme_choice.get()]
             self._save_display_settings()
@@ -593,7 +629,7 @@ class GameAppMixin:
                 self._quiz_exit_results()
                 return
             self._quiz_saved=True
-        rows=[dict(question=dict(q),answer=self._quiz_answer_text(q,answer),correct=ok)
+        rows=[dict(question=self._review_question(q),answer=self._quiz_answer_text(q,answer),response=answer,correct=ok)
               for q,answer,ok in self.s_answers]
         from tuhoc.ui.result_insights import summarize
         insights=summarize(self.s_answers)
@@ -765,11 +801,25 @@ class GameAppMixin:
 
     def _quiz_answer_text(self,q,answer):
         from tuhoc.exercises.new_exercise_runtime import NEW_TYPES, answer_text
+        if answer is None:
+            return ''
         if q.get('type') in NEW_TYPES:return answer_text(q,answer)
         if q.get('type')!='matching':return str(answer)
         pairs=self._quiz_pairs(q)
         if not isinstance(answer,dict):return ''
         return ' | '.join(f'{pairs[i][0]} → {pairs[j][1]}' for i,j in sorted(answer.items()) if 0<=i<len(pairs) and 0<=j<len(pairs))
+
+    def _review_question(self, question):
+        from tuhoc.exercises.pygame_exercises import prepare_preview_question
+        if question.get('type') == 'image_multi_choice' and not question.get('image_options'):
+            options = question.get('options') or []
+            if isinstance(options, str):
+                options = [option.strip() for option in options.split('|') if option.strip()]
+            question = dict(question, image_options=[{'image': option} for option in options])
+        item = prepare_preview_question(self, question)
+        if item.get('_resolved_audio'):
+            item['_pygame_audio'] = item['_resolved_audio']
+        return item
 
     def _return_to_home_lessons(self):
         """Return to the sidebar Bài học map, not the legacy level_lesson screen."""
@@ -862,7 +912,11 @@ class GameAppMixin:
                     if getattr(self,'_quiz_saved',False) or len(self.s_answers)!=expected_index:
                         return
                     from tuhoc.exercises.new_exercise_runtime import NEW_TYPES
-                    if question_kind in NEW_TYPES:
+                    from tuhoc.exercises.cooldown import TIME_EXPIRED
+                    timed_out = value is TIME_EXPIRED
+                    if timed_out:
+                        answer = None
+                    elif question_kind in NEW_TYPES:
                         answer=value
                     elif question_kind=='matching':
                         if not isinstance(value,dict): return
@@ -871,10 +925,11 @@ class GameAppMixin:
                     else:
                         answer=str(value).strip()
                         if not answer:return
-                    ok=self._quiz_correct(question,answer)
+                    ok=False if timed_out else self._quiz_correct(question,answer)
                     self._quiz_launch_retries=0
                     self.s_answers.append((question,answer,ok))
-                    self._sound_answer_feedback()
+                    if not timed_out:
+                        self._sound_answer_feedback()
                     self._save_quiz_draft()
                     if ok:self.s_combo+=1;self.s_xp+=10+min(self.s_combo,5)*2
                     else:self.s_combo=0
@@ -1147,27 +1202,9 @@ class GameAppMixin:
             elif duration>previous:msg='Bạn hoàn thành chậm hơn '+f'{duration-previous:.2f}'+' giây so với kỷ lục trước'
             else:msg='Bạn đã hoàn thành bằng kỷ lục hiện tại!'
         else:msg='Chưa đạt 100% đáp án đúng nên thời gian này không được ghi vào kỷ lục.'
-        def review_question(q):
-            item=dict(q)
-            for field in ('image','audio'):
-                if item.get(field):
-                    try:
-                        path=self.media_file(item[field])
-                        if path:item['_pygame_image' if field=='image' else '_pygame_audio']=str(path)
-                    except (OSError,ValueError,TypeError):pass
-            if item.get('type')=='image_multi_choice':
-                paths={}
-                for opt in item.get('image_options',[]):
-                    ref=str(opt.get('image','')) if isinstance(opt,dict) else str(opt)
-                    try:
-                        path=self.media_file(ref)
-                        if path:paths[ref]=str(path)
-                    except (OSError,ValueError,TypeError):pass
-                item['_choice_images']=paths
-            return item
         from tuhoc.ui.result_insights import summarize
         insights=summarize(self.s_answers)
-        payload=dict(stars=stars,correct=correct,total=total,insights=insights,percent=correct/max(total,1),duration=self._format_elapsed(duration),message=msg,unlock='Mở khóa level tiếp theo!' if stars else 'Cần ít nhất 75% để mở khóa level sau.',rows=[dict(question=review_question(q),answer=a if q.get('type')=='matching' else self._quiz_answer_text(q,a),correct=ok) for q,a,ok in self.s_answers])
+        payload=dict(stars=stars,correct=correct,total=total,insights=insights,percent=correct/max(total,1),duration=self._format_elapsed(duration),message=msg,unlock='Mở khóa level tiếp theo!' if stars else 'Cần ít nhất 75% để mở khóa level sau.',rows=[dict(question=self._review_question(q),answer=a if q.get('type')=='matching' else self._quiz_answer_text(q,a),response=a,correct=ok) for q,a,ok in self.s_answers])
         body=self.layout('🎉 Kết quả Level')
         from tuhoc.exercises.pygame_review_panel import show_review
         def action(name):

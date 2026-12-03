@@ -1,5 +1,6 @@
 from tuhoc.exercises.question_prompt import display_prompt
 from tuhoc.exercises.exercise_gfx import draw_question_progress, present_frame
+from tuhoc.exercises.cooldown import exercise_events
 from tuhoc.studio.extras_render import draw_extras
 from tuhoc.studio.question_layout_store import pixel_extras
 from tuhoc.exercises.question_rich_text import draw as draw_rich
@@ -636,7 +637,7 @@ def run(question):
                 from tuhoc.exercises.exercise_image_zoom import draw as draw_image_zoom
                 draw_image_zoom(letter_page.display if letter_page else choice_page_surface.display if choice_page_surface else screen, zoom_path)
             event_scroll = (letter_page.scroll if letter_page else choice_page_surface.scroll if choice_page_surface else 0)
-            for event in (letter_page.events(scroll_enabled=not bool(zoom_path)) if letter_page else choice_page_surface.events(scroll_enabled=not bool(zoom_path)) if choice_page_surface else exercise_tools.filter_events(pygame.event.get(), 0)):
+            for event in (letter_page.events(scroll_enabled=not bool(zoom_path)) if letter_page else choice_page_surface.events(scroll_enabled=not bool(zoom_path)) if choice_page_surface else exercise_tools.filter_events(exercise_events(), 0)):
                 if zoom_path:
                     if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                         zoom_path = None

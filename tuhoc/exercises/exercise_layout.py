@@ -1,6 +1,7 @@
 """Display-only flow layout and vertical scrolling for exercise windows."""
 from tuhoc.exercises.exercise_gfx import draw_rect as aa_rect, draw_question_progress
 from tuhoc.exercises.exercise_buttons import draw_complete
+from tuhoc.exercises.cooldown import exercise_events
 import pygame
 from tuhoc.exercises.pygame_scroll import ScrollThumb
 
@@ -117,7 +118,7 @@ class Page:
         visible_scroll = self.scroll
         from tuhoc.exercises import exercise_tools
         tools = exercise_tools.ACTIVE_TOOLS
-        for event in pygame.event.get():
+        for event in exercise_events():
             if tools is not None and tools.handle_event(event, visible_scroll):
                 continue
             if not scroll_enabled:

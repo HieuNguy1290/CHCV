@@ -68,8 +68,7 @@ def open_exercise_window(size=(960, 640)):
     return screen
 
 
-def draw_question_progress(surface, question):
-    """One identical counter badge across the Pygame question renderers."""
+def _progress_badge(surface, question):
     import pygame
     try:
         index = int(question.get('_index') or 0)
@@ -79,12 +78,20 @@ def draw_question_progress(surface, question):
     if index < 1 or total < 1:
         return
     font = pygame.font.SysFont('arial', 24, bold=True)
-    label = font.render(f'Câu: {min(index, total)}/{total}', True, (255, 255, 255))
-    padding_x, padding_y = 14, 8
-    w, h = label.get_width() + padding_x * 2, label.get_height() + padding_y * 2
+    title = f'Câu: {min(index, total)}/{total}'
+    tw, th = font.size(title)
+    w, h = tw + 28, th + 16
     rect = pygame.Rect(surface.get_width() - w - 42, 44, w, h)
-    draw_rect(surface, (33, 52, 79), rect, border_radius=10)
-    surface.blit(label, (rect.x + padding_x, rect.y + padding_y))
+    return rect, font, title
+
+
+def draw_question_progress(surface, question):
+    """One identical counter badge across the Pygame question renderers."""
+    badge = _progress_badge(surface, question)
+    if badge:
+        rect, font, title = badge
+        draw_rect(surface, (33, 52, 79), rect, border_radius=10)
+        surface.blit(font.render(title, True, 'white'), (rect.x + 14, rect.y + 8))
 
 
 def present_frame(question, regions=None, *, scroll=0, limit=0, fixed=()):
@@ -95,6 +102,13 @@ def present_frame(question, regions=None, *, scroll=0, limit=0, fixed=()):
     tools = exercise_tools.ACTIVE_TOOLS
     if tools is not None and not tools.external_draw:
         tools.draw(pygame.display.get_surface(), scroll)
+    from tuhoc.exercises.cooldown import ACTIVE_TIMER
+    timer = ACTIVE_TIMER.get()
+    if timer is not None:
+        surface = pygame.display.get_surface()
+        badge = _progress_badge(surface, question)
+        if badge:
+            timer.draw(surface, badge[0])
     pygame.display.flip()
     scene = question.get('_studio_scene')
     if scene is not None:

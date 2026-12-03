@@ -1,5 +1,6 @@
 from tuhoc.exercises.exercise_buttons import draw_complete
 from tuhoc.exercises.exercise_gfx import draw_question_progress, present_frame
+from tuhoc.exercises.cooldown import exercise_events
 from tuhoc.studio.extras_render import draw_extras
 from tuhoc.exercises.exercise_gfx import open_exercise_window
 """Nhìn hình - hoàn thành câu: bấm từ trong ngân hàng để tự điền vào chỗ chấm.
@@ -581,7 +582,7 @@ def run(question, letter_mode=False):
                 from tuhoc.ui.pygame_exit_dialog import confirm
                 return confirm(screen, clock, 'Thoát bài tập?', 'Bạn muốn rời bài tập này?')
 
-            for event in pygame.event.get():
+            for event in exercise_events():
                 if zoom:
                     if event.type in (pygame.MOUSEBUTTONDOWN, pygame.QUIT) or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                         zoom = None

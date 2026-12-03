@@ -13,6 +13,11 @@ TYPE_NAMES = {
     'passage_gaps': 'Điền đoạn văn', 'picture_missing_letters': 'Điền chữ',
     'error_correction': 'Sửa lỗi',
     'image_sentence_fill': 'Hoàn thành câu', 'image_letter_pick': 'Chọn chữ cái', 'inline_dropdown_fill': 'Chọn trong câu',
+    'dropdown_fill_blank': 'Chọn từ danh sách', 'multi_fill_blanks': 'Điền nhiều ô',
+    'image_multi_select': 'Nhìn hình, chọn nhiều đáp án', 'text_multi_select': 'Đọc, chọn nhiều đáp án',
+    'audio_multi_select': 'Nghe, chọn nhiều đáp án', 'image_write_answer': 'Nhìn hình, ghi đáp án',
+    'image_underline_choice': 'Nhìn hình, gạch chân', 'sentence_underline_words': 'Gạch chân từ',
+    'order': 'Sắp xếp', 'error': 'Sửa lỗi',
 }
 
 def summarize(answers):

@@ -1,5 +1,6 @@
 from tuhoc.paths import PROJECT_ROOT
 from tuhoc.exercises.exercise_gfx import draw_question_progress, present_frame
+from tuhoc.exercises.cooldown import QuestionTimeExpired, TIME_EXPIRED, exercise_events
 from tuhoc.studio.extras_render import draw_extras
 from tuhoc.exercises.question_rich_text import draw as draw_rich, wrap as wrap_rich
 """Optional Pygame exercise renderer. Does not own scoring, data, or navigation."""
@@ -329,6 +330,13 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
 
     # Optional effect, controlled from the existing Settings page.
     settings = getattr(parent, '_display_settings', {}) or {}
+    if allow_feedback and hasattr(parent, '_quiz_generation'):
+        from tuhoc.exercises.cooldown import Cooldown
+        generation = parent._quiz_generation
+        if getattr(parent, '_cooldown_generation', None) != generation:
+            parent._exercise_cooldown = Cooldown(settings)
+            parent._cooldown_generation = generation
+        prepared['_cooldown'] = parent._exercise_cooldown
     feedback_enabled = allow_feedback and bool(settings.get('dragon_feedback_enabled', False))
     feedback_enabled = feedback_enabled and hasattr(parent, '_quiz_correct')
     if feedback_enabled:
@@ -425,7 +433,7 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
                     except Exception:
                         pass
                 else:
-                    if feedback_enabled:
+                    if feedback_enabled and result is not TIME_EXPIRED:
                         try:
                             is_correct = bool(parent._quiz_correct(question, result))
                             feedback_jobs.put_nowait(is_correct)
@@ -463,11 +471,25 @@ def launch(parent, question, on_answer, on_cancel=None, *, allow_feedback=True, 
 def _run(question):
     """Run one question; the annotation tools are published for every renderer."""
     from tuhoc.exercises import exercise_tools
-    exercise_tools.begin(question)
+    from tuhoc.exercises.cooldown import ACTIVE_TIMER
+    timer = question.get('_cooldown')
+    if timer is not None:
+        timer.begin_question()
+    token = ACTIVE_TIMER.set(timer)
     try:
+        exercise_tools.begin(question)
         return _run_question(question)
+    except QuestionTimeExpired:
+        import pygame
+
+        if pygame.mixer.get_init():
+            pygame.mixer.music.stop()
+        return TIME_EXPIRED
     finally:
-        exercise_tools.end()
+        try:
+            exercise_tools.end()
+        finally:
+            ACTIVE_TIMER.reset(token)
 
 
 def _run_question(question):
@@ -1296,7 +1318,7 @@ def _run_question(question):
             if zoom_open:
                 from tuhoc.exercises.exercise_image_zoom import draw as draw_image_zoom
                 zoom_close_rect = draw_image_zoom(display_screen, zoom_image_path or image_path)
-            for ev in pygame.event.get():
+            for ev in exercise_events():
                 if _shutdown_requested.is_set() or _app_shutdown.is_set(): return None
                 # Zoom overlay owns its events; ESC closes only the overlay.
                 if zoom_open:

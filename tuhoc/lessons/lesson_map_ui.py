@@ -5,7 +5,7 @@ import tkinter.font as tkfont
 from tkinter import ttk
 import math
 from tuhoc.ui.theme_config import UI_COLORS as C
-from tuhoc.ui.ui_components import Card, Chip, ProgressBar, Tooltip, Toast, bind_hover
+from tuhoc.ui.ui_components import Card, Chip, ProgressBar, bind_hover
 from tuhoc.lessons.lesson_display_names import display_name
 from tuhoc.ui.ui_keys import GRID_MOVES, keyboard_button
 
@@ -100,7 +100,7 @@ class _ScrollIndicator(tk.Canvas):
 
 class LessonMap:
     def __init__(self, app, map_mode=False):
-        self.app=app; self.map_mode=map_mode; self.jobs=[]; self._level_animation=0; self._tip=None; self._tip_job=None
+        self.app=app; self.map_mode=map_mode; self.jobs=[]; self._level_animation=0
         self.themes=list(app._themes())
         self.theme=getattr(app,'_lesson_map_theme',None)
         if self.theme not in [x[0] for x in self.themes]: self.theme=self.themes[0][0] if self.themes else None
@@ -511,44 +511,15 @@ class LessonMap:
     def status(self,level):
         sid=self.app.student['id'];code=self.theme
         done=bool(self.app.db.lesson_completed(sid,f'{code}_{level}'))
-        unlocked=bool(self.app.learning.unlocked(sid,code,level))
-        return ('Done' if done else 'Current' if unlocked else 'Locked'),done,unlocked
+        return ('Đã hoàn thành' if done else 'Sẵn sàng'), done, True
 
     def _edge(self,n):
-        done,unlocked=self._info[n]
-        return C['primary'] if n==self.level else '#C99A24' if unlocked and not done else C['border']
-
-    def _tip_hide(self):
-        if self._tip_job:
-            try:self.app.after_cancel(self._tip_job)
-            except (tk.TclError,RuntimeError):pass
-            self._tip_job=None
-        if self._tip is not None:
-            try:self._tip.destroy()
-            except tk.TclError:pass
-            self._tip=None
-
-    def _tip_show(self,n):
-        # Delayed tip placed beside the pointer (never under it), driven by the
-        # same stable hover state, so it cannot trigger Enter/Leave loops.
-        self._tip_hide()
-        if self._info[n][1]:return
-        def go():
-            self._tip_job=None
-            card,_=self._cards[n]
-            if not card.winfo_exists() or not getattr(card,'_hover',False):return
-            x,y=card.winfo_pointerxy()
-            tip=tk.Toplevel(card);tip.wm_overrideredirect(True);tip.geometry(f'+{x+16}+{y+22}')
-            tk.Label(tip,text='Cần hoàn thành level trước để mở khóa.',bg=C['surface'],fg=C['text'],padx=8,pady=5).pack()
-            self._tip=tip
-        self._tip_job=self.app.after(350,go)
+        return C['primary'] if n==self.level else C['border']
 
     def _level_hover(self,n,active):
         card,base=self._cards[n]
         if not card.winfo_exists() or not getattr(card,'_ready',False):return
         card._hover=active
-        if active:self._tip_show(n)
-        else:self._tip_hide()
         color=C['tint'] if active else base
         card.configure(bg=color,highlightbackground=C['primary'] if active else self._edge(n))
         for child in card.winfo_children():child.configure(bg=color)
@@ -575,26 +546,26 @@ class LessonMap:
     def draw_levels(self,animate=True,delay=0,page=None):
         self._level_animation+=1
         generation=self._level_animation
-        cards=[];self._cards={};self._info={};self._titles=[]
+        cards=[];self._cards={};self._titles=[]
         for w in self.level_grid.winfo_children():w.destroy()
         maximum=self.app._max_level(self.theme)
-        if self.level>maximum or self.level<1 or not self.app.learning.unlocked(self.app.student['id'],self.theme,self.level):
-            self.level=next((n for n in range(1,maximum+1) if self.app.learning.unlocked(self.app.student['id'],self.theme,n) and not self.app.db.lesson_completed(self.app.student['id'],f'{self.theme}_{n}')),1)
+        if self.level>maximum or self.level<1:
+            self.level=next((n for n in range(1,maximum+1) if not self.app.db.lesson_completed(self.app.student['id'],f'{self.theme}_{n}')),1)
         page = (self.level - 1) // 15 if page is None else page
         first, last = page * 15 + 1, min(maximum, (page + 1) * 15)
         self.draw_pager(self.level_pager, page, maximum, 15, 'Level',
                         lambda target: self.draw_levels(animate=False, page=target))
         for col in range(5):self.level_grid.grid_columnconfigure(col,weight=1)
         for n in range(first, last + 1):
-            text,done,unlocked=self.status(n)
-            bg=C['tint'] if done else C['studying'] if unlocked else C['disabled']
-            edge=C['primary'] if n==self.level else '#C99A24' if unlocked and not done else C['border']
+            text,done,_=self.status(n)
+            bg=C['tint'] if done else C['surface']
+            edge=self._edge(n)
             slot=tk.Frame(self.level_grid,bg=C['background'],width=10)
             slot.grid(row=(n-first)//5,column=(n-first)%5,padx=5,pady=5,sticky='nsew')
             card=tk.Frame(self.level_grid,bg=bg,highlightbackground=edge,highlightthickness=2,
                           highlightcolor=C['focus'],takefocus=True,cursor='hand2')
             card._ready=False
-            self._cards[n]=(card,bg);self._info[n]=(done,unlocked)
+            self._cards[n]=(card,bg)
             cards.append((card,bg,n,2))
             title_lbl=self.label(card,display_name(self.app.curriculum.data_dir, 'level', self.theme, n),13,True,bg=bg)
             title_lbl.pack(pady=(13,5))
@@ -723,8 +694,6 @@ class LessonMap:
         self.select(max(1,min(self.app._max_level(self.theme),self.level+delta)))
 
     def select(self,n):
-        if not self.app.learning.unlocked(self.app.student['id'],self.theme,n):
-            Toast(self.app,'Level đang khóa');return
         morph=getattr(self.app,'morph',None)
         animate=self.map_mode and morph is not None and n!=self.level
         if animate and n in self._cards:
@@ -745,11 +714,10 @@ class LessonMap:
         self.app._selected_lesson=lesson
         if hasattr(self,'_lesson_list_canvas'):
             self.app._lesson_list_scroll=(self.theme,self.level,self._lesson_list_canvas.yview()[0])
-        morph=getattr(self.app,'morph',None)
-        if morph and mode=='lesson':
-            morph.begin(anchor,'lesson-heading',f'Lesson {lesson}')
         if mode=='lesson':
-            self.app.level_lesson(self.theme,self.level)
+            origin = None if anchor is None else (anchor.winfo_rootx() + anchor.winfo_width() / 2,
+                                                   anchor.winfo_rooty() + anchor.winfo_height() / 2)
+            self.app.level_lesson(self.theme,self.level,opening_origin=origin)
         else:
             self.app.level_quiz(self.theme,self.level,order=order)
 
@@ -793,7 +761,6 @@ class LessonMap:
                 offset=None
         list_frame.bind('<Configure>',update_region)
         completed=self.app.db.lesson_completed(self.app.student['id'],f'{self.theme}_{self.level}')
-        unlocked=self.app.learning.unlocked(self.app.student['id'],self.theme,self.level)
         items=[]
         for i in range(page * 10 + 1, min(lesson_total, (page + 1) * 10) + 1):
             slot=tk.Frame(list_frame,bg=C['surface'],width=10)
@@ -801,12 +768,12 @@ class LessonMap:
             row=tk.Frame(list_frame,bg=C['surface'],highlightthickness=1,highlightbackground=C['border'],padx=9,pady=7)
             accent=tk.Frame(row,bg=C['surface'],width=4);accent.place(x=0,y=0,relheight=1)
             # Legacy completion is tracked at theme/level granularity, not by lesson index.
-            status='Xong' if completed else 'Đang học' if unlocked else 'Chưa mở'
+            status='Xong' if completed else 'Sẵn sàng'
             self.label(row,display_name(self.app.curriculum.data_dir, 'lesson', self.theme, self.level, i),11,True,bg=C['surface']).pack(anchor='w')
             self.label(row,status,9,fg=C['muted'],bg=C['surface']).pack(anchor='w')
             actions=tk.Frame(row,bg=C['surface']);actions.pack(fill='x',pady=(5,0))
             for mode,text in [('lesson','Học'),('quiz','Bài tập')]:
-                b=tk.Button(actions,text=text,font=font_at(10, 'bold'),bg=C['surface'] if mode=='lesson' else C['primary'],fg=C['primary_text'] if mode=='lesson' else 'white',relief='solid',bd=1,padx=12,pady=5,cursor='hand2' if unlocked else 'arrow',state='normal' if unlocked else 'disabled',command=lambda k=i,m=mode,w=row:self.open_lesson(k,m,w))
+                b=tk.Button(actions,text=text,font=font_at(10, 'bold'),bg=C['surface'] if mode=='lesson' else C['primary'],fg=C['primary_text'] if mode=='lesson' else 'white',relief='solid',bd=1,padx=12,pady=5,cursor='hand2',command=lambda k=i,m=mode,w=row:self.open_lesson(k,m,w))
                 if mode == 'quiz':
                     from tuhoc.ui.quiz_order_popup import choose_quiz_order
                     b.configure(command=lambda k=i, button=b: choose_quiz_order(
@@ -814,14 +781,12 @@ class LessonMap:
                 b.pack(side='left',padx=(0,8))
                 keyboard_button(b)
                 b.configure(highlightcolor=C['focus'])
-                if unlocked:
-                    base=C['surface'] if mode=='lesson' else C['primary']
-                    over=C['tint'] if mode=='lesson' else C['primary_hover']
-                    b.bind('<Enter>',lambda e,w=b,color=over:w.configure(bg=color),add='+')
-                    b.bind('<Leave>',lambda e,w=b,color=base:w.configure(bg=color),add='+')
-                    b.bind('<FocusIn>',lambda e,w=b,color=over:w.configure(bg=color),add='+')
-                    b.bind('<FocusOut>',lambda e,w=b,color=base:w.configure(bg=color),add='+')
-                else:Tooltip(b,'Level chưa mở khóa')
+                base=C['surface'] if mode=='lesson' else C['primary']
+                over=C['tint'] if mode=='lesson' else C['primary_hover']
+                b.bind('<Enter>',lambda e,w=b,color=over:w.configure(bg=color),add='+')
+                b.bind('<Leave>',lambda e,w=b,color=base:w.configure(bg=color),add='+')
+                b.bind('<FocusIn>',lambda e,w=b,color=over:w.configure(bg=color),add='+')
+                b.bind('<FocusOut>',lambda e,w=b,color=base:w.configure(bg=color),add='+')
             def hover_row(_event, active, holder=row, accent=accent):
                 try:
                     if not holder.winfo_exists() or not holder.place_info():return

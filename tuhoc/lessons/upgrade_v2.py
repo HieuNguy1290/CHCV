@@ -80,11 +80,12 @@ class LearningService:
     def stars(self,sid,theme,level):
         row=self.db.conn.execute('SELECT stars FROM level_scores WHERE student_id=? AND theme=? AND level=?',(sid,self.key(theme),level)).fetchone()
         return int(row[0]) if row else 0
-    def unlocked(self,sid,theme,level):return level==1 or self.stars(sid,theme,level-1)>0
+    def unlocked(self,sid,theme,level):
+        return 1 <= level <= theme_max(self.content.data_dir,theme)
     def next_level(self,sid):
         for theme,*_ in theme_tuples(self.content.data_dir):
             for level in range(1,theme_max(self.content.data_dir,theme)+1):
-                if self.unlocked(sid,theme,level) and not self.stars(sid,theme,level):return theme,level
+                if not self.stars(sid,theme,level):return theme,level
         return theme_tuples(self.content.data_dir)[0][0],1
     def mastery(self,sid,word):
         row=self.db.conn.execute('SELECT correct,wrong FROM word_mastery WHERE student_id=? AND word=?',(sid,self.wordkey(str(word)).casefold())).fetchone()
@@ -431,13 +432,10 @@ class GameAppMixin:
             if not self.winfo_exists():
                 self._subject_loading = False
                 return
-            backdrop = None
             try:
                 if getattr(self,'morph',None):
                     self.morph.pending = None
-                from tuhoc.ui.theme_config import UI_COLORS
-                backdrop = self._page_slide.show_backdrop(UI_COLORS['background'])
-                self._handoff_layer = backdrop
+                self._handoff_layer = screen
                 try:
                     self.home()
                 finally:
@@ -446,10 +444,8 @@ class GameAppMixin:
                 def finish():
                     self._subject_loading = False
 
-                self._page_slide.start(self._shell.frame, 1, finish, backdrop=backdrop)
+                self._page_slide.cover_home(self._shell.frame, screen, finish)
             except Exception as exc:
-                if backdrop is not None:
-                    backdrop.destroy()
                 fail(exc)
 
         def prepare():
@@ -551,7 +547,6 @@ class GameAppMixin:
 
     def start_session(self,theme,level,quiz_only=False, *, lesson=None, questions=None):
         self._wrong_review_mode=False
-        if not self.learning.unlocked(self.student['id'],theme,level):messagebox.showwarning('Level đang khóa','Em cần vượt qua level trước với ít nhất 75%.');return
         self.s_theme=theme;self.s_level=level;self.s_lesson=lesson;self.s_started=time.monotonic()
         self.s_questions = questions if questions is not None else self.learning.select_questions(self.student['id'],theme,level)
         self._quiz_generation=getattr(self,'_quiz_generation',0)+1;self._quiz_pending_index=None;self._quiz_launch_retries=0;self.s_answers=[];self.s_wrong=[];self.s_combo=0;self.s_xp=0;self.s_retry=False;self._quiz_saved=False;self._quiz_duration=0;self._quiz_previous_best=None;self._quiz_timer_started=time.monotonic()
@@ -582,9 +577,6 @@ class GameAppMixin:
         'Practice only currently incorrect questions, without changing Level scores.'
         if not hasattr(self, 'learning'):
             self.setup_upgrade()
-        if not self.learning.unlocked(self.student['id'], theme, level):
-            messagebox.showwarning('Level đang khóa', 'Bạn chưa mở khóa Level này.', parent=self)
-            return
         requested = {str(qid) for qid in question_ids}
         selected = [q for q in self.curriculum.get('questions', theme, level)
                     if str(q.get('id')) in requested]
@@ -602,7 +594,7 @@ class GameAppMixin:
         self.session_quiz(0)
 
     def _finish_wrong_review(self):
-        'Record attempts/mastery, but do not award stars or unlock levels.'
+        'Record review attempts and mastery without awarding stars.'
         from tuhoc.exercises.pygame_review_panel import show_review
         total=len(self.s_questions)
         correct=sum(bool(ok) for _q,_answer,ok in self.s_answers)
@@ -635,7 +627,7 @@ class GameAppMixin:
         insights=summarize(self.s_answers)
         payload=dict(stars=0,correct=correct,total=total,insights=insights,
                      percent=correct/max(1,total),duration=self._format_elapsed(self._quiz_duration),
-                     message='Ôn tập câu sai hoàn thành. Kết quả này không thay đổi sao hoặc mở khóa Level.',
+                     message='Đã lưu kết quả ôn tập câu sai.',
                      unlock='Không thay đổi tiến độ Level.',rows=rows)
         ids=[str(q.get('id')) for q in self.s_questions]
         body=self.layout('📝 Kết quả ôn tập câu sai')
@@ -1204,7 +1196,7 @@ class GameAppMixin:
         else:msg='Chưa đạt 100% đáp án đúng nên thời gian này không được ghi vào kỷ lục.'
         from tuhoc.ui.result_insights import summarize
         insights=summarize(self.s_answers)
-        payload=dict(stars=stars,correct=correct,total=total,insights=insights,percent=correct/max(total,1),duration=self._format_elapsed(duration),message=msg,unlock='Mở khóa level tiếp theo!' if stars else 'Cần ít nhất 75% để mở khóa level sau.',rows=[dict(question=self._review_question(q),answer=a if q.get('type')=='matching' else self._quiz_answer_text(q,a),response=a,correct=ok) for q,a,ok in self.s_answers])
+        payload=dict(stars=stars,correct=correct,total=total,insights=insights,percent=correct/max(total,1),duration=self._format_elapsed(duration),message=msg,unlock='',rows=[dict(question=self._review_question(q),answer=a if q.get('type')=='matching' else self._quiz_answer_text(q,a),response=a,correct=ok) for q,a,ok in self.s_answers])
         body=self.layout('🎉 Kết quả Level')
         from tuhoc.exercises.pygame_review_panel import show_review
         def action(name):

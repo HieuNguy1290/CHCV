@@ -1,5 +1,5 @@
+"""Fullscreen lesson reader and annotation tools."""
 from tuhoc.exercises.pygame_session_guard import shutdown as _app_shutdown
-"""Fullscreen annotation companion for the existing Tkinter lesson layout."""
 from tuhoc.exercises.pygame_session_guard import launch as launch_guarded
 
 
@@ -47,7 +47,7 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
     clock = pygame.time.Clock()
     # Opening transition: scale the composed frame from the center to fullscreen.
     opening_started = pygame.time.get_ticks()
-    opening_duration_ms = 360
+    opening_duration_ms = 0 if settings.get('reduce_motion') else 360
     zoom, scroll, tool, dark = 1.0, 0.0, 'select', False
     annotations, redo, drawing = [], [], None
     undo = []
@@ -133,6 +133,42 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
     child_switch_at = -10000
     child_col = None           # visible right column of the current children block
     nav_hits = []              # arrows and dashes, in window coordinates
+    quiz_rect = None
+    quiz_menu = False
+    quiz_choices = []
+    footer_hits = []
+    request_quiz = settings.get('_on_quiz')
+    request_audio = settings.get('_on_audio')
+    open_vocabulary = settings.get('_on_vocabulary_list')
+    playing_ref = None
+
+    def stop_recorded_audio():
+        nonlocal playing_ref
+        if playing_ref and pygame.mixer.get_init():
+            pygame.mixer.music.stop()
+            pygame.mixer.music.unload()
+        playing_ref = None
+
+    def play_part(text, reference):
+        nonlocal playing_ref
+        if reference:
+            try:
+                if not pygame.mixer.get_init():
+                    pygame.mixer.init()
+                if playing_ref == reference and pygame.mixer.music.get_busy():
+                    stop_recorded_audio()
+                    return
+                stop_recorded_audio()
+                pygame.mixer.music.load(str(reference))
+                playing_ref = reference
+                pygame.mixer.music.play()
+                return
+            except (OSError, pygame.error):
+                stop_recorded_audio()
+        if text:
+            request_audio(text)
+
+    cleanup.callback(stop_recorded_audio)
     anchor_rects = {}          # anchor key -> (kind, encode rect, hit rect), document coords
     anchor_clips = {}          # anchor key -> clip rect, window coords
     field_texts = {}
@@ -614,7 +650,8 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
                 height = max(pic_h + 40, (len(lines) * (body.get_linesize()+5) + len(lines_title)*(heading.get_linesize()+5) + 100))
             result.append(('block', pygame.Rect(margin, y, content_w, height), block))
             y += height + 18
-        return result, y + 30 + (70 if paged else 0)
+        footer_space = 70 if paged else 58 if callable(request_quiz) else 0
+        return result, y + 30 + footer_space
     running = True
     while running and not _app_shutdown.is_set():
         tick_now = pygame.time.get_ticks()
@@ -649,6 +686,24 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
                 for i, color in enumerate(palette_colors):
                     palette_buttons.append((color, pygame.Rect(palette_x + i * 39, 10, 31, 31)))
         for ev in pygame.event.get():
+            if quiz_menu:
+                order = None
+                if ev.type == pygame.KEYDOWN:
+                    if ev.key == pygame.K_ESCAPE:
+                        quiz_menu = False
+                    elif ev.key in (pygame.K_1, pygame.K_KP1, pygame.K_RETURN):
+                        order = 'normal'
+                    elif ev.key in (pygame.K_2, pygame.K_KP2):
+                        order = 'shuffle'
+                elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                    order = next((name for name, rect in quiz_choices if rect.collidepoint(ev.pos)), None)
+                    if order is None:
+                        quiz_menu = False
+                if order is not None:
+                    request_quiz(order)
+                    return
+                if ev.type != pygame.QUIT:
+                    continue
             if ev.type == pygame.QUIT: closing_started = closing_started or pygame.time.get_ticks()
             elif ev.type == pygame.DROPFILE:
                 pending_picture = load_annotation_picture(pygame, ev.file, (340, 260))
@@ -681,6 +736,8 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
                     dark = not dark
                 elif ev.key in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS): apply_zoom(zoom + .1)
                 elif ev.key in (pygame.K_MINUS, pygame.K_KP_MINUS): apply_zoom(zoom - .1)
+                elif ev.key in (pygame.K_RETURN, pygame.K_KP_ENTER) and quiz_rect is not None:
+                    quiz_menu = True
                 elif paged and ev.key == pygame.K_LEFT: do_nav(('block', -1))
                 elif paged and ev.key == pygame.K_RIGHT: do_nav(('block', 1))
                 elif ev.key in (pygame.K_DOWN,pygame.K_PAGEDOWN):
@@ -697,6 +754,17 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
                 else: scroll -= ev.y*55
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 pos = ev.pos
+                if quiz_rect is not None and quiz_rect.collidepoint(pos):
+                    quiz_menu = True
+                    continue
+                footer = next((action for action, rect in footer_hits if rect.collidepoint(pos)), None)
+                if footer is not None:
+                    kind, *values = footer
+                    if kind == 'vocabulary':
+                        open_vocabulary()
+                        return
+                    play_part(*values)
+                    continue
                 if drawing and drawing['tool']=='text' and getattr(ev,'clicks',1)>=2:
                     if drawing.get('text','').strip(): add_annotation(drawing)
                     drawing = None
@@ -1029,9 +1097,61 @@ def _run_lesson(title, lesson, blocks, data_dir, settings, cleanup):
         pygame.draw.rect(screen,(35,52,94),(0,h-40,w,40))
         status=f'Cùng Học Cùng Vui  |  {tool}  '
         screen.blit(small.render(status,True,(255,255,255)),(22,h-31))
+        footer_hits.clear()
+        current = next((block for _, rect, block in regions
+                        if block is not None and rect.bottom - scroll > viewport.top), shown_items[0])
+        children = current.get('children') or []
+        content = children[pager.child]['content'] if children and is_image_children(current) else current.get('content', '')
+        footer_items = []
+        if callable(open_vocabulary):
+            footer_items.append(('Từ vựng', ('vocabulary',)))
+        if callable(request_audio):
+            for label, text, audio in (
+                ('Nghe nội dung', content, current.get('content_audio') or current.get('audio')),
+                ('Nghe tiêu đề', current.get('title', ''), current.get('title_audio')),
+            ):
+                if text or audio:
+                    footer_items.append((label, ('audio', text, audio)))
+        right = w - 16
+        for label, action in footer_items:
+            caption = small.render(label, True, 'white')
+            rect = pygame.Rect(right - caption.get_width() - 24, h - 35, caption.get_width() + 24, 30)
+            pygame.draw.rect(screen, (51, 69, 108), rect, border_radius=7)
+            screen.blit(caption, caption.get_rect(center=rect.center))
+            footer_hits.append((action, rect))
+            right = rect.left - 8
+
+        quiz_rect = None
+        quiz_choices = []
+        last_block = not paged or pager.block == len(items) - 1
+        last_child = pager.child == pager.child_count() - 1 if paged and pager.child_count() else scroll >= max_scroll - 1
+        if callable(request_quiz) and last_block and last_child:
+            quiz_rect = pygame.Rect(0, h - 92, 158, 40)
+            quiz_rect.centerx = w // 2
+            pygame.draw.rect(screen, (25, 148, 105) if quiz_rect.collidepoint(pygame.mouse.get_pos())
+                             else (28, 119, 88), quiz_rect, border_radius=10)
+            label = small.render('Bài tập', True, 'white')
+            screen.blit(label, label.get_rect(center=quiz_rect.center))
+            if quiz_menu:
+                shade = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+                shade.fill((18, 27, 48, 110))
+                screen.blit(shade, (0, 0))
+                panel = pygame.Rect(w // 2 - 140, h - 183, 280, 76)
+                pygame.draw.rect(screen, paper, panel, border_radius=14)
+                for i, (name, label) in enumerate((('normal', 'Normal'), ('shuffle', 'Shuffle'))):
+                    rect = pygame.Rect(panel.x + 12 + i * 130, panel.y + 17, 126, 42)
+                    pygame.draw.rect(screen, (35, 129, 98) if rect.collidepoint(pygame.mouse.get_pos())
+                                     else (46, 74, 115), rect, border_radius=9)
+                    text = small.render(label, True, 'white')
+                    screen.blit(text, text.get_rect(center=rect.center))
+                    quiz_choices.append((name, rect))
+        else:
+            quiz_menu = False
         # Closing transition: resize the REAL OS window, revealing Tkinter behind it.
         # A scaled frame inside a fullscreen surface would leave an opaque backdrop.
         if closing_started is not None:
+            if settings.get('reduce_motion'):
+                return
             snapshot = screen.copy()
             origin = settings.get('_opening_origin', (w / 2, h / 2))
             try:

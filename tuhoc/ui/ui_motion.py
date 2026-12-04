@@ -123,6 +123,39 @@ class PageSlide:
         backdrop.update_idletasks()
         return backdrop
 
+    def cover_home(self, widget, backdrop, on_complete=None):
+        """Slide Home in front of the completed subject loading screen."""
+        self.finish()
+        self.widget, self.backdrop, self.on_complete = widget, backdrop, on_complete
+        widget.place(x=0, y=0, relwidth=1, relheight=1)
+        widget.lower(backdrop)
+        if getattr(self.root, 'reduce_motion', False) or getattr(self.root, 'reduced_motion', False):
+            widget.lift()
+            self.finish()
+            return
+
+        started = None
+
+        def tick():
+            nonlocal started
+            if not widget.winfo_exists() or not backdrop.winfo_exists():
+                self.finish()
+                return
+            now = time.monotonic()
+            if started is None:
+                widget.place_configure(x=self.root.winfo_width())
+                widget.lift()
+                started = now
+            progress = min(1., (now - started) / .36)
+            if progress >= 1:
+                self.finish()
+                return
+            widget.place_configure(x=round(self.root.winfo_width() * (1 - smoothstep(progress))))
+            self.jobs.schedule(tick)
+
+        # Let the shell lay out before moving it, without native compositing.
+        self.jobs.schedule(tick)
+
     def start(self, widget, direction, on_complete=None, *, backdrop=None):
         self.finish()
         if widget.winfo_manager() == 'pack':

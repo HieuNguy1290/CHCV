@@ -322,376 +322,113 @@ class LevelFlowMixin:
                       bg=TOKEN_COLORS['surface'],fg='#26345E',font=font_at(11),
                       bd=0,padx=12,pady=9,cursor='hand2').pack(side='right',padx=8)
 
-    def level_lesson(self,theme,level):
-        body=self.layout(self._lesson_breadcrumb(theme, level, getattr(self, '_selected_lesson', 1) or 1))
-        morph=getattr(self,'morph',None)
-        if morph:
-            morph.arrive('lesson-heading',self._page_heading)
-        self._level_navigation(body,theme,level,'lesson')
-        # Presentation-only lesson heading: original lesson content and actions remain.
-        banner=tk.Frame(body,bg='#EDF1FF',padx=20,pady=15,
-                        highlightbackground='#DCE3FF',highlightthickness=1)
-        banner.pack(fill='x',pady=(0,14))
-        tk.Label(banner,text='HÀNH TRÌNH HỌC TẬP  /  BÀI HỌC',
-                 bg='#EDF1FF',fg='#5269E8',font=font_at(10, 'bold')).pack(anchor='w')
-        tk.Label(banner,text=self._lesson_breadcrumb(theme, level, getattr(self, '_selected_lesson', 1) or 1),
-                 bg='#EDF1FF',fg='#26345E',font=font_at(17, 'bold')).pack(anchor='w',pady=(5,3))
-        tk.Label(banner,text='Đọc nội dung, nghe phát âm và lưu từ mới bằng cách bôi đen.',
-                 bg='#EDF1FF',fg='#687694',font=font_at(10)).pack(anchor='w')
-        # Expanded Pygame companion; original Tkinter lesson stays intact.
-        def open_expanded_lesson():
-            from tuhoc.lessons.pygame_lesson_window import available, launch
-            if not available():
-                dialogs.showerror('Thieu pygame', 'Hay cai pygame de mo Lesson Studio.', parent=self)
+    def level_lesson(self, theme, level, *, opening_origin=None):
+        import queue
+        from threading import Event
+        from tuhoc.lessons.image_children import resolve_block_images
+        from tuhoc.lessons.pygame_lesson_window import available, launch
+
+        if not available():
+            dialogs.showerror('Thiếu Pygame', 'Hãy cài Pygame để mở bài học.', parent=self)
+            return
+
+        selected_lesson = getattr(self, '_selected_lesson', None)
+        title = self._lesson_breadcrumb(theme, level, selected_lesson or 1)
+        rows = self._row('lessons', theme, level)
+        lesson = rows[0] if rows else {'title': title, 'content': 'Nội dung đang được cập nhật.'}
+
+        def resolve_media(block):
+            item = resolve_block_images(block, self.media_file)
+            for field in ('audio', 'title_audio', 'content_audio'):
+                if item.get(field):
+                    item[field] = self.media_file(item[field])
+            return item
+
+        lesson = resolve_media(lesson)
+        blocks = [resolve_media(block) for block in self._row('blocks', theme, level)]
+        settings = dict(getattr(self, '_display_settings', {}) or {})
+        settings['reduce_motion'] = bool(getattr(self, 'reduce_motion', False))
+        if opening_origin is not None:
+            settings['_opening_origin'] = opening_origin
+
+        # The SDL worker only posts requests. Tk opens the next screen after
+        # the lesson worker has released the display and session guard.
+        requests = queue.Queue()
+        finished = Event()
+        settings['_on_quiz'] = lambda order: requests.put(('quiz', order))
+        settings['_on_add_vocabulary'] = lambda phrase: requests.put(('word', phrase))
+        settings['_on_audio'] = lambda text: requests.put(('speak', text))
+        settings['_on_vocabulary_list'] = lambda: requests.put(('vocabulary', None))
+        learner = self.student['id'] if self.student else None
+        language = self.lang
+        source = getattr(self, 'active_scroll_canvas', None)
+        owner = source if source is not None else self
+        word_key = self.learning.wordkey
+        destination = None
+        job = None
+
+        def same_context():
+            return (owner.winfo_exists() and self.student is not None
+                    and self.student['id'] == learner and self.lang == language
+                    and getattr(self, 'active_scroll_canvas', None) is source
+                    and getattr(self, '_selected_lesson', None) == selected_lesson)
+
+        def save_word(phrase):
+            meaning = '' if language == 'vi' else simpledialog.askstring(
+                'Thêm từ vựng', f'Nhập nghĩa hoặc ghi chú cho “{phrase}”:', parent=self)
+            if meaning is None or not same_context():
                 return
-            rows = self._row('lessons', theme, level)
-            lesson = rows[0] if rows else {'title': 'Bai hoc', 'content': ''}
-            blocks = self._row('blocks', theme, level)
-            # Pass resolved absolute media paths; the SDL thread must not call Tk.
-            from tuhoc.lessons.image_children import resolve_block_images
-            resolved = [resolve_block_images(block, self.media_file) for block in blocks]
-            lesson = dict(lesson)
-            if lesson.get('image'):
-                lesson['image'] = self.media_file(lesson['image']) or lesson['image']
-            # Capture the expansion button's screen position before launching Pygame.
-            self.update_idletasks()
-            origin = (expand_button.winfo_rootx() + expand_button.winfo_width() / 2,
-                      expand_button.winfo_rooty() + expand_button.winfo_height() / 2)
-            launch_settings = dict(getattr(self, '_display_settings', {}) or {})
-            launch_settings['_opening_origin'] = origin
-            # SDL runs on a worker thread: never open Tk dialogs or write the
-            # database there. Transfer selected text to the Tk event loop.
-            import queue
-            from threading import Event
-            vocabulary_requests = queue.Queue()
-            finished = Event()
-            learner = self.student['id'] if self.student else None
-            language = self.lang
-            word_key = self.learning.wordkey
-            launch_settings['_on_add_vocabulary'] = vocabulary_requests.put
+            try:
+                self.db.save_word_in_source(learner, word_key(phrase), meaning.strip(),
+                                            'lesson', theme, level, lang=language)
+                dialogs.showinfo('Đã lưu', f'Đã thêm “{phrase}” vào Flashcard.', parent=self)
+            except Exception as exc:
+                dialogs.showerror('Lỗi lưu từ vựng', str(exc), parent=self)
 
-            def same_context():
-                return (body.winfo_exists() and self.student is not None
-                        and self.student['id'] == learner and self.lang == language)
-
-            def process_vocabulary_requests():
-                try:
-                    if not same_context():
-                        return
-                    while True:
-                        try:
-                            phrase = vocabulary_requests.get_nowait()
-                        except queue.Empty:
-                            break
-                        if language == 'vi':
-                            meaning = ''
-                        else:
-                            meaning = simpledialog.askstring(
-                                'Thêm từ vựng',
-                                f'Nhập nghĩa hoặc ghi chú cho “{phrase}”:', parent=self)
-                            if meaning is None:
-                                continue
-                        if not same_context():
-                            return
-                        try:
-                            self.db.save_word_in_source(
-                                learner, word_key(phrase), meaning.strip(), 'lesson', theme, level,
-                                lang=language)
-                            dialogs.showinfo('Đã lưu',
-                                                f'Đã thêm “{phrase}” vào Flashcard.', parent=self)
-                        except Exception as exc:
-                            dialogs.showerror('Lỗi lưu từ vựng', str(exc), parent=self)
-                finally:
-                    if same_context() and (not finished.is_set() or not vocabulary_requests.empty()):
-                        poll_job[0] = body.after(200, poll)
-                    elif body.winfo_exists():
-                        body.unbind('<Destroy>', destroy_binding)
-
-            poll_job = [None]
-
-            def poll():
-                poll_job[0] = None
-                process_vocabulary_requests()
-
-            def cancel_poll(event):
-                if event.widget is body and poll_job[0] is not None:
-                    body.after_cancel(poll_job[0])
-                    poll_job[0] = None
-
-            started = launch(self._lesson_breadcrumb(theme, level, getattr(self, '_selected_lesson', 1) or 1), lesson, resolved,
-                             getattr(self, 'data_dir', None), launch_settings, finished=finished)
-            if started and learner is not None:
-                destroy_binding = body.bind('<Destroy>', cancel_poll, add='+')
-                poll_job[0] = body.after(200, poll)
-            elif not started:
-                dialogs.showinfo('Lesson Studio', 'Mot cua so Pygame khac dang mo.', parent=self)
-        expand_button = tk.Button(banner, text='⛶  MỞ RỘNG TOÀN MÀN HÌNH', command=open_expanded_lesson,
-                  font=font_at(10, 'bold'), bg='#405ED5', fg='white',
-                  bd=0, padx=12, pady=8, cursor='hand2')
-        expand_button.pack(anchor='e', pady=(6,0))
-        data=self._row('lessons',theme,level)
-        item=data[0] if data else {'title':'Cùng Học Cùng Vui','instructions':'Các em hãy đọc bài và ghi nhớ.','content':''}
-        settings=getattr(self,'_display_settings',{})
-        title_size=int(settings.get('title_size',20))
-        content_size=int(settings.get('content_size',settings.get('text_size',18)))
-        title_color=settings.get('title_color','#285D40')
-        content_color=settings.get('content_color','#233C2A')
-        tk.Label(body,text=item.get('title',t('lessons')),font=('Segoe UI',title_size,'bold'),
-                 fg=title_color,bg=body['bg'],anchor='w',justify='left',wraplength=950).pack(fill='x',pady=(0,8))
-        if item.get('instructions'):
-            self.label(body,item['instructions'],11,color='#607464').pack(anchor='w',pady=(0,12))
-        # One vocabulary action for the entire lesson (top-right), not one per block.
-        # Text widgets use exportselection=False so clicking the button retains selection.
-        selected_text=[None]
-        text_widgets=[]
-        def add_vocabulary():
-            ordered=([selected_text[0]] if selected_text[0] is not None else []) + [w for w in text_widgets if w is not selected_text[0]]
-            word=''
-            for widget in ordered:
-                try:
-                    candidate=widget.get('sel.first','sel.last').strip()
-                    if candidate:
-                        word=candidate
-                        break
-                except tk.TclError:
-                    continue
-            if not word:
-                dialogs.showinfo('Chọn từ', 'Hãy bôi đen một từ hoặc cụm từ trong nội dung bài học trước khi thêm.')
+        def stop_poll(event=None):
+            nonlocal job
+            if event is not None and event.widget is not owner:
                 return
-            if getattr(self, 'lang', 'en') == 'vi':
-                meaning = ''
-            else:
-                meaning = simpledialog.askstring('Thêm từ vựng', f'Nhập nghĩa hoặc ghi chú cho “{word}”:', parent=self)
-                if meaning is None:
-                    return
-            self.db.save_word_in_source(self.student['id'],self.learning.wordkey(word),meaning.strip(),'lesson',theme,level)
-            dialogs.showinfo('Đã lưu',f'Đã thêm “{word}” vào Flashcard.')
-        # Fixed overlay on root: independent of the scrollable lesson canvas.
-        # The recorder remains its own control in the upper-right corner.
-        self.show_floating_vocabulary(add_vocabulary)
-        blocks=sorted(self._row('blocks',theme,level),key=lambda b:int(b.get('order',1)))
-        if not blocks:
-            blocks=[{'title':item.get('title','Nội dung bài học'), 'content':item.get('content',''), 'image':item.get('image',''),'audio':item.get('audio','')}]
-        single_block = len(blocks) == 1
-        from tuhoc.lessons.image_children import (
-            SIDE_BY_SIDE_IMAGES, flatten_for_legacy, image_in_content, is_image_children, normalize_children,
-        )
+            if job is not None:
+                owner.after_cancel(job)
+                job = None
+            if event is None:
+                owner.unbind('<Destroy>', binding)
 
-        def play_part(value, relative):
-            if relative:
-                file = self.media_file(relative)
-                if file:
-                    self.play_learning_audio(file)
-                    return
-            self._speak(value)
-
-        def show_child_pages(outer, block, children):
-            from tuhoc.ui.animated_media import display_image
-
-            bg = TOKEN_COLORS['surface']
-            heading = str(block.get('title') or '')
-            if heading:
-                tk.Label(outer, text=heading, bg=bg, fg=title_color,
-                         font=('Segoe UI', title_size, 'bold')).pack(fill='x')
-            row = tk.Frame(outer, bg=bg)
-            row.pack(fill='x', pady=8)
-            picture = tk.Frame(row, bg=bg)
-            block_picture = tk.Frame(row, bg=bg)
-            column = tk.Frame(row, bg=bg)
-            column.pack(side='left', fill='both', expand=True)
-            heading_label = tk.Label(column, bg=bg, fg=title_color, font=('Segoe UI', title_size, 'bold'))
-            heading_label.pack(fill='x')
-            text = tk.Text(column, wrap='word', exportselection=False, bg=bg, fg=content_color,
-                           font=('Segoe UI', content_size), relief='flat')
-            text.pack(fill='x')
-            text_widgets.append(text)
-            self.bind_selection_plus(text, lambda w: add_vocabulary())
-            text.bind('<ButtonRelease-1>', lambda e: selected_text.__setitem__(0, text), add='+')
-            text.bind('<KeyRelease>', lambda e: selected_text.__setitem__(0, text), add='+')
-            controls = tk.Frame(outer, bg=bg)
-            page = tk.StringVar(master=outer)
-            index = 0
-            displayed_refs = {}
-
-            if block.get('title_audio'):
-                tk.Button(controls, text='Nghe tiêu đề',
-                          command=lambda: play_part(heading, block['title_audio'])).pack(side='left', padx=6)
-            content_audio = block.get('content_audio') or block.get('audio')
-            if content_audio:
-                tk.Button(controls, text='Nghe bài',
-                          command=lambda: play_part(children[index]['content'], content_audio)).pack(side='left', padx=6)
-
-            def show_picture(frame, refs):
-                for ref in dict.fromkeys(refs):
-                    path = self.media_file(ref)
-                    if path == displayed_refs.get(frame) and frame.winfo_children():
-                        return
-                    if not path:
-                        continue
-                    try:
-                        old_widgets = frame.winfo_children()
-                        display_image(frame, path, max(160, int(settings.get('image_width', 350))),
-                                      max(120, int(settings.get('image_height', 240))), bg=bg, stream=True)
-                    except (ImportError, OSError, ValueError, tk.TclError):
-                        continue
-                    for widget in old_widgets:
-                        widget.destroy()
-                    displayed_refs[frame] = path
-                    return
-                for widget in frame.winfo_children():
-                    widget.destroy()
-                displayed_refs.pop(frame, None)
-
-            def show(delta=0):
-                nonlocal index
-                index = min(max(0, index + delta), len(children) - 1)
-                child = children[index]
-                dual_images = child.get('image_position') == SIDE_BY_SIDE_IMAGES
-                picture.pack_forget()
-                block_picture.pack_forget()
-                if dual_images and block.get('image'):
-                    block_picture.pack(side='left', before=column, padx=(0, 18))
-                    show_picture(block_picture, (block.get('image'),))
-                else:
-                    show_picture(block_picture, ())
-                if image_in_content(child):
-                    picture.pack(in_=column, before=text, pady=6)
-                else:
-                    picture.pack(side='left', before=column, padx=(0, 18))
-                heading_label.configure(text=child['title'])
-                text.configure(state='normal')
-                text.delete('1.0', 'end')
-                text.insert('1.0', child['content'])
-                chars_per_line = max(18, int(550 / max(content_size, 10) * 1.6))
-                lines = sum(max(1, (len(line) + chars_per_line - 1) // chars_per_line)
-                            for line in child['content'].split('\n'))
-                text.configure(state='disabled', height=max(4, min(16, lines + 1)))
-                page.set(f'{index + 1} / {len(children)}')
-                previous.configure(state='normal' if index else 'disabled')
-                following.configure(state='normal' if index + 1 < len(children) else 'disabled')
-                refs = (child.get('image'),) if dual_images else (child.get('image'), block.get('image'))
-                show_picture(picture, refs)
-
-            previous = tk.Button(controls, text='← Mục trước', command=lambda: show(-1))
-            following = tk.Button(controls, text='Mục sau →', command=lambda: show(1))
-            if len(children) > 1:
-                previous.pack(side='left')
-                tk.Label(controls, textvariable=page, bg=bg, padx=12).pack(side='left')
-                following.pack(side='left')
-            if len(children) > 1 or block.get('title_audio') or content_audio:
-                controls.pack()
-            show()
-
-        for i,block in enumerate(blocks,1):
-            outer=tk.Frame(body,bg=TOKEN_COLORS['surface'],padx=20,pady=18,highlightbackground='#DFE5F4',highlightthickness=1)
-            outer.pack(fill='x',pady=10)
-            if is_image_children(block):
-                children = normalize_children(block)
-                if any(child.get('image') or image_in_content(child) for child in children):
-                    show_child_pages(outer, block, children)
-                    continue
-                block = flatten_for_legacy(block)
-            # Opt-in textbook layout. Existing navigation, data selection, audio,
-            # vocabulary, and legacy multi-block layouts remain unchanged.
-            layout_mode = str(block.get('layout') or 'auto')
-            if layout_mode == 'image_wrap_left' or (single_block and layout_mode == 'auto'):
-                from tuhoc.lessons.lesson_wrap_layout import render_wrapped_block
-                wrapped_text = render_wrapped_block(
-                    outer, block, self.media_file(block.get('image', '')),
-                    title_size, content_size, title_color, content_color,
-                    max(160, int(settings.get('image_width', 350))),
-                    max(120, int(settings.get('image_height', 240))))
-                if wrapped_text is not None:
-                    text_widgets.append(wrapped_text)
-                    self.bind_selection_plus(wrapped_text, lambda w: add_vocabulary())
-                    wrapped_text.bind('<ButtonRelease-1>',
-                        lambda e, w=wrapped_text: selected_text.__setitem__(0, w), add='+')
-                    wrapped_text.bind('<KeyRelease>',
-                        lambda e, w=wrapped_text: selected_text.__setitem__(0, w), add='+')
-                    continue
-            # Separate audio buttons are aligned with the title and content, not floating over the block.
-            title_audio=block.get('title_audio','')
-            content_audio=block.get('content_audio') or block.get('audio','')
-            title_value=str(block.get('title') or '').strip()
-            content_value=str(block.get('content') or '').strip()
-            w=int(getattr(self,'_display_settings',{}).get('image_width',350));h=int(getattr(self,'_display_settings',{}).get('image_height',240))
-            picture=tk.Frame(outer,bg='#F0F3FF',width=w+20,height=h+20)
-            picture.pack(side='left',padx=(0,18),anchor='n');picture.pack_propagate(False)
-            f=self.media_file(block.get('image',''))
-            shown=False
-            if f:
+        def poll():
+            nonlocal destination, job
+            job = None
+            if not same_context():
+                stop_poll()
+                return
+            while True:
                 try:
-                    from tuhoc.ui.animated_media import display_image
-                    display_image(picture,f,w,h,bg='#F0F3FF',expand=True,stream=True)
-                    shown=True
-                except (ImportError,OSError,ValueError,tk.TclError):
-                    pass
-            if not shown:
-                tk.Label(picture,text=self._theme(theme)[2],font=('Segoe UI Symbol',52),
-                         bg='#E8F3EB',fg='#39865B').pack(expand=True)
-            # Text instead of Label allows highlighting and selecting vocabulary.
-            content=str(block.get('content',''))
-            # A larger font needs more vertical space; keep long content scrollable.
-            chars_per_line=max(18,int(850/max(content_size,10)*1.6))
-            lines=max(4,min(16,sum(max(1,(len(line)+chars_per_line-1)//chars_per_line) for line in content.split('\n'))+1))
-            right_min_height=max(h+20,int(title_size*2.4)+int(content_size*1.9*lines)+28)
-            right=tk.Frame(outer,bg=TOKEN_COLORS['surface'],height=right_min_height)
-            right.pack(side='left',fill='both',expand=True)
-            right.pack_propagate(False)
-            content_wrap=tk.Frame(right,bg=TOKEN_COLORS['surface'])
-            # The pointer in the reference screenshot is at the CENTER of the
-            # right-hand content area (roughly X=874, Y=279). Center the actual
-            # title/content text on that point, not just the containing frame.
-            content_wrap.place(relx=0.5,rely=0.5,anchor='center',relwidth=1.0)
-            title_row=tk.Frame(content_wrap,bg=TOKEN_COLORS['surface'])
-            title_row.pack(fill='x',pady=(1,6))
-            title_label=tk.Label(title_row,text=title_value,
-                     font=('Segoe UI',title_size,'bold'),fg=title_color,bg=TOKEN_COLORS['surface'],
-                     anchor='center',justify='center',wraplength=480)
-            title_label.pack(side='left',fill='x',expand=True)
-            title_label.bind('<Configure>',lambda e,w=title_label:w.configure(wraplength=max(100,e.width-16)))
-            if title_value:
-                tk.Button(title_row,text='🔊',font=font_at(11),bg='#EDF5FF',fg='#2563A8',
-                          activebackground='#D9EBFF',bd=0,padx=7,pady=3,cursor='hand2',
-                          command=lambda value=title_value,audio=title_audio:play_part(value,audio)
-                          ).pack(side='right',padx=(6,0))
-            content_row=tk.Frame(content_wrap,bg=TOKEN_COLORS['surface'])
-            content_row.pack(fill='x')
-            if content_value:
-                tk.Button(content_row,text='🔊',font=font_at(11),bg='#EDF5FF',fg='#2563A8',
-                          activebackground='#D9EBFF',bd=0,padx=7,pady=3,cursor='hand2',
-                          command=lambda value=content_value,audio=content_audio:play_part(value,audio)
-                          ).pack(side='right',anchor='n',padx=(6,0))
-            text=tk.Text(content_row,height=lines,wrap='word',font=('Segoe UI',content_size),
-                         bg=TOKEN_COLORS['surface'],fg=content_color,relief='flat',borderwidth=0,
-                         exportselection=False,padx=0,pady=3)
-            text.insert('1.0',content)
-            text.tag_configure('centered',justify='center')
-            text.tag_add('centered','1.0','end')
-            text.config(state='disabled')
-            text.pack(fill='x')
-            text_widgets.append(text)
-            self.bind_selection_plus(text,lambda w: add_vocabulary())
-            text.bind('<ButtonRelease-1>',lambda e,w=text:selected_text.__setitem__(0,w),add='+')
-            text.bind('<KeyRelease>',lambda e,w=text:selected_text.__setitem__(0,w),add='+')
-        # The lesson view also shows the current vocabulary source, so edits to vocab.json
-        # are visible immediately rather than only in a separate vocabulary page.
-        words=self._row('vocab',theme,level)
-        if words:
-            vocab_panel=tk.Frame(body,bg='#F0F5FF',padx=20,pady=16);vocab_panel.pack(fill='x',pady=(12,8))
-            tk.Label(vocab_panel,text='TỪ VỰNG LEVEL NÀY ('+str(len(words))+' từ)',bg='#F0F5FF',fg='#5269E8',font=font_at(13, 'bold')).pack(anchor='w')
-            for entry in words:
-                label=str(entry.get('word',''))
-                example=str(entry.get('example','')).strip()
-                tk.Label(vocab_panel,text='• '+label+(' — '+example if example else ''),bg='#F0F5FF',fg='#26345E',font=font_at(11),wraplength=740,justify='left').pack(anchor='w',pady=3)
-        actions=tk.Frame(body,bg=body['bg']);actions.pack(fill='x',pady=8)
-        from tuhoc.ui.quiz_order_popup import choose_quiz_order
-        for caption,cb in [('✎  Bài tập của bài học',None),('☆  Từ vựng bài học',lambda:self.level_vocab(theme,level))]:
-            tile=tk.Button(actions,text=caption,command=cb,font=font_at(13, 'bold'),bg='#E8EDFF',fg='#354EB5',bd=0,padx=18,pady=18,cursor='hand2');tile.pack(side='left',fill='x',expand=True,padx=8)
-            if cb is None:
-                tile.configure(command=lambda button=tile: choose_quiz_order(
-                    button, lambda order: self.level_quiz(theme,level,order=order)))
-        self.button(body,'← Chọn level khác',lambda:self.level_list(theme,'lesson')).pack(anchor='w',pady=12)
+                    kind, value = requests.get_nowait()
+                except queue.Empty:
+                    break
+                if kind == 'word':
+                    save_word(value)
+                elif kind == 'speak':
+                    self._speak(value)
+                else:
+                    destination = kind, value
+            if not finished.is_set() or not requests.empty():
+                job = owner.after(60, poll)
+                return
+            stop_poll()
+            if destination and same_context():
+                kind, value = destination
+                if kind == 'quiz':
+                    self.level_quiz(theme, level, order=value)
+                elif kind == 'vocabulary':
+                    self.level_vocab(theme, level)
+
+        if launch(title, lesson, blocks, self.curriculum.data_dir, settings, finished=finished):
+            binding = owner.bind('<Destroy>', stop_poll, add='+')
+            job = owner.after(60, poll)
+        else:
+            dialogs.showinfo('Phòng học', 'Một cửa sổ Pygame khác đang mở.', parent=self)
+
     def _v8_open_reading(self,theme,level,item,back=None):
         from tuhoc.lessons.pygame_embedded_reader import EmbeddedReader, available
         if not available():

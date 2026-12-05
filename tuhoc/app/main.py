@@ -540,13 +540,12 @@ class Storage:
     def review(self, student, word_id, rating):
         word = self.conn.execute('SELECT * FROM vocabulary WHERE id=? AND student_id=?',(word_id,student)).fetchone()
         if not word: return
+        from tuhoc.lessons.flashcard_logic import review_schedule
+        days, due = review_schedule(word['interval_days'], rating, time.time())
         if rating == 'again':
-            days, reps, lapses = 0, 0, word['lapses']+1
-            due = time.time()+10*60
+            reps, lapses = 0, word['lapses']+1
         else:
             reps, lapses = word['repetitions']+1, word['lapses']
-            days = max(1, (word['interval_days'] or 1) * (2 if rating == 'good' else 1))
-            due = time.time()+days*86400
         with self.conn:
             self.conn.execute('UPDATE vocabulary SET due_at=?,interval_days=?,repetitions=?,lapses=? WHERE id=?',(due,days,reps,lapses,word_id))
             self.conn.execute('INSERT INTO reviews(student_id,vocabulary_id,rating,reviewed_at) VALUES(?,?,?,?)',(student,word_id,rating,time.time()))
@@ -2990,6 +2989,10 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         from tuhoc.exams.fixed_exam_page import show_fixed_exams
         show_fixed_exams(self)
 
+    def cambridge_exam_page(self):
+        from tuhoc.exams.fixed_exam_page import show_fixed_exams
+        show_fixed_exams(self, cambridge=True)
+
     def open_bank_exam(self):
         from tuhoc.exams.exam_pygame import run_exam
         if getattr(self, '_exam_thread', None) and self._exam_thread.is_alive():
@@ -3055,6 +3058,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         return self.db.words(self.student['id'],due=due,lang=self.lang)
 
     def _flashcard_source_name(self,group):
+        if group['source_type'] == 'cefr':
+            return group['source_title']
         custom=self.db.deck_custom_name(self.student['id'],group) if self.student else None
         if custom:return custom
         kind=group['source_type'];theme=group['theme'];level=group['level']
@@ -3203,6 +3208,9 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         bar.pack(fill='x', pady=8)
         self.action_button(bar, '＋ Thêm từ', self.add_word_manual).pack(side='right')
         self.action_button(bar, '＋ Tạo bộ', self.create_custom_deck).pack(side='right', padx=6)
+        if self.lang == 'en':
+            self.action_button(body, 'Từ vựng theo trình độ · A1–C2', self.flashcard_cefr_library).pack(
+                anchor='w', pady=(0, 8))
         ttk.Combobox(bar, textvariable=source, values=(all_sources, *sources.values()),
                      state='readonly', width=18).pack(side='right', padx=6)
         self.label(bar, 'Tìm bộ', 10).pack(side='left', padx=(0, 4))
@@ -3234,21 +3242,38 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
 
         self._flashcard_list(body, state, 12, 'bộ', rows, draw, query, source)
 
+    def flashcard_cefr_library(self):
+        from tuhoc.lessons.flashcard_cefr import LEVELS, source_notice
+
+        body = self.layout('Từ vựng theo trình độ')
+        self.action_button(body, '← Thư viện Flashcard', self.flashcards).pack(anchor='w', pady=(0, 8))
+        for level in LEVELS:
+            group = {'source_type': 'cefr', 'theme': '', 'level': level, 'source_title': f'{level} · Từ vựng'}
+            self.action_button(body, group['source_title'], lambda deck=group: self.flashcard_deck(deck)).pack(
+                anchor='w', fill='x', pady=4)
+        self.action_button(body, 'Nguồn học liệu', lambda: messagebox.showinfo(
+            'Nguồn từ vựng CEFR', source_notice(), parent=self)).pack(anchor='w', pady=(8, 0))
+
     def _deck_words(self,group,due=False):
         if group is None:
             linked={r[0] for r in self.db.conn.execute('SELECT vocabulary_id FROM vocabulary_sources WHERE student_id=?',(self.student['id'],))}
             return [w for w in self._language_words(due=due) if w['id'] not in linked]
+        if group['source_type'] == 'cefr':
+            from tuhoc.lessons import flashcard_cefr
+            return flashcard_cefr.words(self.db.conn, self.student['id'], group['level'], due, group.get('topic'))
         return self.db.words_in_source(self.student['id'],group['source_type'],group['theme'],group['level'],group['source_title'],due=due)
 
     def flashcard_deck(self, group):
-        words = self._deck_words(group)
-        due = self._deck_words(group, due=True)
+        bundled = group is not None and group['source_type'] == 'cefr'
+        library_group = {**group, 'topic': None} if bundled else group
+        words = self._deck_words(library_group)
+        due = self._deck_words(library_group, due=True)
         name = self._flashcard_source_name(group) if group is not None else 'Từ chưa phân loại'
         body = self.layout('🃏 ' + name)
         bar = tk.Frame(body, bg=body.cget('bg'))
         bar.pack(fill='x', pady=(0, 8))
-        self.action_button(bar, '← Thư viện', self.flashcards).pack(side='left')
-        if group is not None:
+        self.action_button(bar, '← Thư viện', self.flashcard_cefr_library if bundled else self.flashcards).pack(side='left')
+        if group is not None and not bundled:
             self.action_button(bar, '＋ Thêm từ', lambda: self.add_words_to_deck_dialog(group)).pack(
                 side='left', padx=6)
             self._flashcard_menu(bar, ('Sửa tên', lambda: self.rename_flashcard_deck(group)),
@@ -3256,11 +3281,22 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         if group is None and words:
             self.action_button(bar, 'Xóa tất cả', self.delete_all_unclassified_flashcard_words).pack(
                 side='left', padx=6)
+        topic = tk.StringVar(body, value='Tất cả chủ đề') if bundled else None
+        if bundled:
+            from tuhoc.lessons.flashcard_cefr import TOPICS
+            topics = {TOPICS[key]: key for key in dict.fromkeys(word['topic'] for word in words)}
+            topic.set(TOPICS.get(group.get('topic'), 'Tất cả chủ đề'))
+            ttk.Combobox(bar, textvariable=topic, values=('Tất cả chủ đề', *topics),
+                         state='readonly', width=18).pack(side='left', padx=6)
+
+        def selected_deck():
+            return {**group, 'topic': topics.get(topic.get())} if bundled else group
+
         if words:
-            self.action_button(bar, '▶ Ôn cả bộ', lambda: self.start_flashcard_session(group, False)).pack(
+            self.action_button(bar, '▶ Ôn cả bộ', lambda: self.start_flashcard_session(selected_deck(), False)).pack(
                 side='right', padx=4)
         if due:
-            self.action_button(bar, 'Ôn từ đến hạn', lambda: self.start_flashcard_session(group, True)).pack(
+            self.action_button(bar, 'Ôn từ đến hạn', lambda: self.start_flashcard_session(selected_deck(), True)).pack(
                 side='right', padx=4)
         self.label(body, f'{len(words)} từ trong bộ · {len(due)} từ đến hạn ôn', 12).pack(anchor='w')
         key = (tuple(group.get(k) for k in ('source_type', 'theme', 'level', 'source_title'))
@@ -3272,16 +3308,19 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
 
         def rows():
             needle = query.get().strip().casefold()
-            return [word for word in words if needle in str(word['word']).removeprefix('[VI] ').casefold()
-                    or needle in str(word['meaning'] or '').casefold()]
+            selected_topic = topics.get(topic.get()) if bundled else None
+            return [word for word in words if (not selected_topic or word['topic'] == selected_topic)
+                    and (needle in str(word['word']).removeprefix('[VI] ').casefold()
+                         or needle in str(word['meaning'] or '').casefold())]
 
         def draw(parent, word):
             row = self._flashcard_row(parent)
-            if group is not None:
+            if group is not None and not bundled:
                 self._flashcard_menu(row, ('Bỏ khỏi bộ', lambda: self.remove_word_from_deck(group, word['id'])))
-            else:
+            elif group is None:
                 self._flashcard_menu(row, ('Xóa từ', lambda: self.delete_unclassified_flashcard_word(word)))
-            self.action_button(row, 'Sửa', lambda: self.edit_flashcard_word(word, group)).pack(side='right')
+            if not bundled:
+                self.action_button(row, 'Sửa', lambda: self.edit_flashcard_word(word, group)).pack(side='right')
             text = tk.Frame(row, bg=row.cget('bg'))
             text.pack(side='left', fill='x', expand=True)
             text.columnconfigure(0, weight=1, uniform='word')
@@ -3290,7 +3329,8 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
                 row=0, column=0, sticky='w', padx=(0, 8))
             self.label(text, word['meaning'] or '', 11).grid(row=0, column=1, sticky='w')
 
-        self._flashcard_list(body, state, 25, 'từ', rows, draw, query)
+        filters = (query, topic) if bundled else (query,)
+        self._flashcard_list(body, state, 25, 'từ', rows, draw, *filters)
 
     def create_custom_deck(self):
         from tkinter import simpledialog
@@ -3639,6 +3679,10 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             return str(path) if path else ''
         cards=[{'id':w['id'],'word':str(w['word']),'meaning':w['meaning'] or '',
                 'word_image':stored(w['word_image']),'meaning_image':stored(w['meaning_image'])} for w in words]
+        if group is not None and group['source_type'] == 'cefr':
+            for card, word in zip(cards, words):
+                card.update(meaning=f"({word['part']}) {word['meaning']}",
+                            example=word['example'], translation=word['translation'])
         name=self._flashcard_source_name(group) if group is not None else 'Từ chưa phân loại'
         mode=self.choose_flashcard_mode(name,cards)
         if mode is None:return
@@ -3653,7 +3697,7 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
             try:
                 while True:
                     kind,first,second=events.get_nowait()
-                    if kind=='rate':self.db.review(self.student['id'],first,second)
+                    if kind=='rate':self._rate_flashcard(group,first,second)
                     elif kind=='speak':self._speak(first)
                     elif kind=='done':
                         self.flashcard_deck(group);return
@@ -3687,13 +3731,24 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self.label(body,clean,28,True).pack(anchor='center',pady=25)
         self.action_button(body,'🔊 Phát âm',lambda:self._speak(clean)).pack(pady=5)
         answer=self.label(body,'Nhấn lật thẻ để xem nghĩa',15);answer.pack(pady=8)
-        self.button(body,'Lật thẻ',lambda:answer.config(text=word['meaning'] or 'Từ đã lưu')).pack(pady=8)
+        meaning = word['meaning'] or 'Từ đã lưu'
+        if group is not None and group['source_type'] == 'cefr':
+            lines = (f"({word['part']}) {meaning}", word['example'], word['translation'])
+            meaning = '\n'.join(line for line in lines if line)
+        self.button(body,'Lật thẻ',lambda:answer.config(text=meaning)).pack(pady=8)
         row=tk.Frame(body,bg=BG);row.pack(pady=20)
         for rating,name in [('again','Chưa nhớ'),('hard','Hơi nhớ'),('good','Đã nhớ')]:
             self.button(row,name,lambda r=rating,w=word['id'],i=index,g=group,d=due_only:self.rate_card(w,r,i,g,d)).pack(side='left',padx=7)
 
+    def _rate_flashcard(self, group, word_id, rating):
+        if group is not None and group['source_type'] == 'cefr':
+            from tuhoc.lessons import flashcard_cefr
+            flashcard_cefr.rate(self.db.conn, self.student['id'], word_id, rating)
+        else:
+            self.db.review(self.student['id'], word_id, rating)
+
     def rate_card(self,word_id,rating,index=0,group=None,due_only=True):
-        self.db.review(self.student['id'],word_id,rating)
+        self._rate_flashcard(group,word_id,rating)
         remaining=self._deck_words(group,due=due_only)
         if not remaining:self.flashcard_deck(group)
         elif not due_only and index+1>=len(remaining):self.flashcard_deck(group)

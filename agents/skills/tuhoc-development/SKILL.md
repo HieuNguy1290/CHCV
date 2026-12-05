@@ -7,6 +7,8 @@ description: Phát triển, kiểm thử hoặc vận hành ứng dụng desktop
 
 Đọc quy tắc bắt buộc trong `AGENTS.md` và trạng thái tại `docs/STATE.md`. Xác định luồng và điểm gọi thực tế trước khi sửa; dùng `rg` để đọc đúng phần của các tệp lớn.
 
+Với Toán thủ (`Games/Toán Thủ`), dùng tiếng Việt miền Nam tự nhiên và nhất quán trong nhãn, hướng dẫn và thông báo. Dùng **lụm đồ** cho thao tác lấy đồ rơi, ví dụ **Tự lụm đồ và kim cương**, **Chạm vô đồ trên sân để lụm nghen!**. Cập nhật chuỗi nguồn rồi dựng lại `main.html` bằng `python -X utf8 -B build.py` trong thư mục game và đồng bộ `assets/toan_thu/main.html`.
+
 Tra [tuhoc-reference.md](references/tuhoc-reference.md) theo mục liên quan, không cần đọc toàn bộ:
 
 - **Công nghệ và phụ thuộc**, **Kiến trúc và luồng dữ liệu**, **Bản đồ tệp theo trách nhiệm**: tìm thành phần và đường dữ liệu.

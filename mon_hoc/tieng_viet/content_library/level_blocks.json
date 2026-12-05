@@ -2123,5 +2123,505 @@
     "image": "",
     "content": "",
     "layout": "image_wrap_left"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 2,
+    "lesson": 2,
+    "order": 1,
+    "title": "",
+    "image": "media/dau_sac_v4.gif",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-0e44a6f32a",
+        "title": "",
+        "content": "Dấu Sắc",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-27de898eb3",
+        "title": "",
+        "content": "Cá",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-94dfa92b55",
+        "title": "",
+        "content": "Má",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-63fee4a835",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/dau_sac.png",
+        "image_position": "content_right"
+      }
+    ],
+    "block_id": "blk-73789c750b"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 2,
+    "lesson": 2,
+    "order": 2,
+    "title": "",
+    "image": "media/dau_huyen_v4.gif",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-96c0aa2bbc",
+        "title": "",
+        "content": "Dấu Huyền",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-6e793a40b3",
+        "title": "",
+        "content": "Bà",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-6600ce9a3f",
+        "title": "",
+        "content": "Cà",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        },
+        "image_position": "content_right"
+      },
+      {
+        "id": "ch-baf3747dfb",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image_position": "content_right",
+        "image": "media/dau_huyen.png"
+      }
+    ],
+    "block_id": "blk-b716dd4efa"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 2,
+    "lesson": 2,
+    "order": 3,
+    "title": "",
+    "image": "media/dau_nga_v4.gif",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-c939d6dc01",
+        "title": "",
+        "content": "Dấu Ngã",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-6ec03095be",
+        "title": "",
+        "content": "Ngã",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-1098130e7d",
+        "title": "",
+        "content": "Sẽ",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-c529c0a778",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/dau_nga.png",
+        "image_position": "content_right"
+      }
+    ],
+    "block_id": "blk-2bc838f98d"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 2,
+    "lesson": 2,
+    "order": 4,
+    "title": "",
+    "image": "media/dau_hoi_v4.gif",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-0ad06e0879",
+        "title": "",
+        "content": "Dấu Hỏi",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-ac2a1537f8",
+        "title": "",
+        "content": "Cỏ",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-b545f50dc2",
+        "title": "",
+        "content": "Mỏ",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-b829925ee5",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/dau_hoi.png",
+        "image_position": "content_right"
+      }
+    ],
+    "block_id": "blk-d4218c31c5"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 2,
+    "lesson": 2,
+    "order": 5,
+    "title": "",
+    "image": "media/dau_nang_v4.gif",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-d5eb89beee",
+        "title": "",
+        "content": "Dấu Nặng",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        },
+        "image_position": "content_right"
+      },
+      {
+        "id": "ch-0428ae0fce",
+        "title": "",
+        "content": "Cọ",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-d06ad8c876",
+        "title": "",
+        "content": "Cọp",
+        "format": {
+          "font": "",
+          "size": 96,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        }
+      },
+      {
+        "id": "ch-1f8f6a8907",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image_position": "content_right",
+        "image": "media/dau_nang.png"
+      }
+    ],
+    "block_id": "blk-a910773e4a"
+  },
+  {
+    "theme": "Family & Friends",
+    "level": 1,
+    "lesson": 5,
+    "order": 1,
+    "title": "",
+    "image": "",
+    "content": "",
+    "layout": "image_children",
+    "children": [
+      {
+        "id": "ch-10a3019930",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "Times New Roman",
+          "size": 50,
+          "color": "",
+          "bold": true,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 0.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-e411291f69",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 1.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-cff74f47d9",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 2.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-396a48a611",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 3.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-c5e5cdc4f1",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 4.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-96f7ffc57c",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 5.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-bfbad01af7",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 6.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-c3dde44929",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 7.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-52c7575f44",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 8.png",
+        "image_position": "content_center"
+      },
+      {
+        "id": "ch-1758e05bee",
+        "title": "",
+        "content": "",
+        "format": {
+          "font": "",
+          "size": 0,
+          "color": "",
+          "bold": false,
+          "italic": false,
+          "underline": false
+        },
+        "image": "media/số 9.png",
+        "image_position": "content_center"
+      }
+    ],
+    "block_id": "blk-bb0e5ec1bb"
   }
 ]

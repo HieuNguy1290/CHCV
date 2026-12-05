@@ -136,7 +136,7 @@ def run(question):
     kind=question.get('type');words=TOKEN.findall(question.get('source_text',''))
     options=list(question.get('options') or []) if kind==TYPES[0] else words
     chosen=set();picture=None
-    if kind==TYPES[0] and question.get('_pygame_image'):
+    if question.get('_pygame_image'):
         try:picture=_image(question['_pygame_image'],(500,285))
         except (pygame.error,OSError,ValueError):pass
     def wrap(text,face,max_width):
@@ -153,12 +153,14 @@ def run(question):
     prompt = TextBlock(question.get('prompt') or 'Gạch chân đáp án đúng',
                        layout_element(question, 'question_text'), title, 28, (55, 95, 850), 38)
     prompt_bottom = prompt.flow_bottom
+    prompt_bottom = page.place_audio(question, prompt_bottom, small)
     image_geometry = layout_element(question, 'question_image')
     image_rect = None
+    image_frame = None
     natural_image_height = picture.get_height() if picture is not None else 0
     if picture is not None and image_geometry:
         from tuhoc.studio.layout_images import pygame_image
-        picture, image_rect, _ = pygame_image(question['_pygame_image'], image_geometry,
+        picture, image_rect, image_frame = pygame_image(question['_pygame_image'], image_geometry,
                                                (0, 0, *picture.get_size()))
     # Optional layout applies to the answer group; without it, preserve legacy geometry.
     answer_layout = layout_element(question, 'answer_area')
@@ -210,6 +212,7 @@ def run(question):
             screen=page.begin(content_extent)
             screen.fill(bg);pygame.draw.rect(screen,(255,255,255),(25,25,910,screen.get_height()-50),border_radius=18)
             prompt.draw(screen, navy)
+            page.draw_audio()
             if picture:screen.blit(picture,image_rect or picture.get_rect(midtop=(480,group_top)))
             elif note:screen.blit(small.render(note,True,navy),(55,group_top))
             hit=[]
@@ -248,7 +251,7 @@ def run(question):
                 for rect, index in hit:
                     word_regions[index] = word_regions[index].union(rect) if index in word_regions else rect
                 regions = {'question_text': text_rect(prompt),
-                           'question_image': (image_rect or picture.get_rect(midtop=(480, group_top))) if picture else None,
+                           'question_image': image_frame or (image_rect or picture.get_rect(midtop=(480, group_top))) if picture else None,
                            'answer_area': enclosing(word_regions.values())}
                 regions.update(option_rects((rect, i) for i, rect in word_regions.items()))
             page.frame(question, regions)
@@ -268,4 +271,5 @@ def run(question):
                             break
             clock.tick(45)
     finally:
+        page.stop_audio()
         pass  # Session worker owns the shared SDL display

@@ -5236,6 +5236,2187 @@
     "answer": "Trời hôm nay thật mát mẻ.",
     "accepted_answers": [],
     "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.1",
+    "prompt": "Em hãy gạch dưới những từ viết chưa đúng chính tả:",
+    "level": 1,
+    "lesson": 5,
+    "type": "sentence_underline_words",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "option_5": {
+          "x": 298,
+          "y": 172,
+          "width": 58,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_8": {
+          "x": 431,
+          "y": 172,
+          "width": 61,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_4": {
+          "x": 254,
+          "y": 172,
+          "width": 41,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_0": {
+          "x": 80,
+          "y": 172,
+          "width": 42,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_9": {
+          "x": 495,
+          "y": 172,
+          "width": 32,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_3": {
+          "x": 216,
+          "y": 172,
+          "width": 35,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_6": {
+          "x": 359,
+          "y": 172,
+          "width": 32,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_10": {
+          "x": 530,
+          "y": 171,
+          "width": 28,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_1": {
+          "x": 125,
+          "y": 172,
+          "width": 45,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_7": {
+          "x": 395,
+          "y": 172,
+          "width": 34,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_2": {
+          "x": 173,
+          "y": 172,
+          "width": 40,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        },
+        "option_11": {
+          "x": 561,
+          "y": 172,
+          "width": 66,
+          "height": 41,
+          "font_size": 22,
+          "italic": true
+        }
+      },
+      "extras": []
+    },
+    "source_text": "Kẹo kéo, kân đo, con chim, kái túi, thước cẻ, kế hoạch",
+    "correct_word_indices": [
+      2,
+      6,
+      9
+    ],
+    "options": [],
+    "answer": "kân | kái | cẻ,",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.2",
+    "prompt": "Bạn hãy chọn đáp án đúng:",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_text": {
+          "x": 64,
+          "y": 79,
+          "width": 825,
+          "height": 31,
+          "font_size": 24
+        },
+        "question_image": {
+          "x": 64,
+          "y": 115,
+          "width": 243,
+          "height": 125
+        },
+        "option_0": {
+          "x": 66,
+          "y": 323,
+          "width": 828,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 66,
+          "y": 437,
+          "width": 828,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 66,
+          "y": 380,
+          "width": 828,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_3": {
+          "x": 66,
+          "y": 494,
+          "width": 828,
+          "height": 50,
+          "font_size": 18
+        }
+      },
+      "extras": [
+        {
+          "id": "text_94ae3f6f7a3d4d4992d053445b3e1df5",
+          "kind": "text",
+          "text": "Xe bus đang chở 27 người. Đến trạm có 3 người xuống xe. Hỏi lúc này trong xe còn lại bao nhiêu người?",
+          "desktop": {
+            "height": 70,
+            "x": 70,
+            "y": 246,
+            "width": 774
+          },
+          "font_size": 22,
+          "bold": true,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        }
+      ]
+    },
+    "options": [
+      "23 người.",
+      "24 người.",
+      "22 người.",
+      "25 người."
+    ],
+    "answer": "24 người.",
+    "accepted_answers": [],
+    "image": "media/câu 2_abf45f2d26b5.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.3",
+    "prompt": "Em hãy chọn đáp án đúng:",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_image": {
+          "x": 69,
+          "y": 92,
+          "width": 469,
+          "height": 242
+        },
+        "question_text": {
+          "x": 64,
+          "y": 51,
+          "width": 825,
+          "height": 31,
+          "font_size": 24
+        },
+        "option_0": {
+          "x": 98,
+          "y": 402,
+          "width": 180,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 290,
+          "y": 402,
+          "width": 180,
+          "height": 50,
+          "font_size": 18
+        }
+      },
+      "extras": [
+        {
+          "id": "text_f80aac09152e444c951bbdf5a79205c0",
+          "kind": "text",
+          "text": "Phép tính của bạn nào đúng?",
+          "desktop": {
+            "height": 29,
+            "x": 114,
+            "y": 343,
+            "width": 306
+          },
+          "font_size": 22,
+          "bold": true,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        }
+      ]
+    },
+    "options": [
+      "Bạn Minh.",
+      "Bạn Huy."
+    ],
+    "answer": "Bạn Huy.",
+    "accepted_answers": [],
+    "image": "media/câu 3_b19210161129.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.4",
+    "prompt": "Em hãy điền vào chỗ trống \"c\" hoặc \"k\":",
+    "level": 1,
+    "lesson": 5,
+    "type": "multi_fill_blanks",
+    "layout": {},
+    "blank_text": "- Có [[1]]ông mài sắt có ngày nên [[2]]im.\n- [[3]]ần tải, [[4]]ải nhừ.\n- [[5]]iến tha lâu [[6]]ũng đầy tổ.\n- [[7]]iếm [[8]]ủi ba năm thiêu một giờ.\n(viết hoa chữ cái đầu dòng)",
+    "blank_answers": [
+      "c",
+      "k",
+      "C",
+      "c",
+      "K",
+      "c",
+      "K",
+      "c"
+    ],
+    "answer": "c | k | C | c | K | c | K | c",
+    "options": [],
+    "image": "",
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.5",
+    "prompt": "Bạn hãy chọn đáp án đúng:",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_text": {
+          "x": 64,
+          "y": 79,
+          "width": 825,
+          "height": 31,
+          "font_size": 24
+        },
+        "question_image": {
+          "x": 64,
+          "y": 115,
+          "width": 243,
+          "height": 125
+        },
+        "option_0": {
+          "x": 66,
+          "y": 323,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 500,
+          "y": 400,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 500,
+          "y": 323,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_3": {
+          "x": 66,
+          "y": 400,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        }
+      },
+      "extras": [
+        {
+          "id": "text_fdbdf794c621490882f6de15d8ce79e6",
+          "kind": "text",
+          "text": "Trên xe buýt có 28 hành khách. Đến trạm dừng, có 5 hành khách xuống xe. Hỏi lúc này trên xe còn bao nhiêu hành khách?",
+          "desktop": {
+            "height": 65,
+            "x": 53,
+            "y": 245,
+            "width": 802
+          },
+          "font_size": 22,
+          "bold": true,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        }
+      ]
+    },
+    "options": [
+      "23 người.",
+      "24 người.",
+      "22 người.",
+      "25 người."
+    ],
+    "answer": "23 người.",
+    "accepted_answers": [],
+    "image": "media/câu 2_abf45f2d26b5.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.6",
+    "prompt": "Hôm nay bạn Minh ngủ dậy trễ vì quên cài báo thức. Lúc 7 giờ 15 phút, Minh mới thức dậy. Minh vội vàng rửa mặt, đánh răng và thay quần áo. Mình ăn sáng nhanh để đến trường đúng giờ. Trên đường đi đến trường, Minh chạy thật nhanh để không bị trễ. Đến lớp, Minh thở hổn hển. Cô giáo nói: \"Minh ơi, con phải ngủ sớm và dậy sớm để có thời gian chuẩn bị nữa nha!\". Minh gật đầu \"Dạ\" và hứa sẽ không để chuyện này xảy ra nữa.\nCâu hỏi: Minh thức dậy lúc mấy giờ?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Lúc 7 giờ 15 phút.",
+      "Lúc 7 giờ đúng.",
+      "Lúc 6 giờ 45 phút.",
+      "Lúc 7 giờ 25 phút."
+    ],
+    "answer": "Lúc 7 giờ 15 phút.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.7",
+    "prompt": "Em hãy chọn đáp án đúng.\nMột đoàn tàu xe lửa đồ chơi có 13 toa tàu. Bạn Hoa gắn thêm 2 toa tàu nữa. Hỏi sau khi gắn, xe lửa có bao nhiêu toa tàu?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "17 toa tàu.",
+      "18 toa tàu.",
+      "15 toa tàu.",
+      "16 toa tàu."
+    ],
+    "answer": "15 toa tàu.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.8",
+    "prompt": "Em hãy chọn đáp án đúng.\nHà có 5 trái táo. Trang cho Hà thêm 2 trái táo. Hỏi Hà có tất cả bao nhiêu trái táo?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "6 trái táo.",
+      "7 trái táo.",
+      "8 trái táo.",
+      "9 trái táo."
+    ],
+    "answer": "7 trái táo.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.9",
+    "prompt": "Em hãy chọn đáp án đúng.\nTrái banh nào có đáp án của phép tính 6 + 8?",
+    "level": 1,
+    "lesson": 5,
+    "type": "image_multi_choice",
+    "layout": {},
+    "image_options": [
+      {
+        "image": "media/câu 9 1.png"
+      },
+      {
+        "image": "media/câu 9 2.png"
+      },
+      {
+        "image": "media/câu 9 3.png"
+      }
+    ],
+    "options": [
+      "media/câu 9 1.png",
+      "media/câu 9 2.png",
+      "media/câu 9 3.png"
+    ],
+    "answer": "media/câu 9 3.png",
+    "correct_index": 2,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.10",
+    "prompt": "Em hãy chọn cột bên trái nối với cột bên phải để tạo từ viết đúng chính tả:",
+    "level": 1,
+    "lesson": 5,
+    "type": "matching",
+    "layout": {},
+    "matching_mode": "Chữ ↔ Chữ",
+    "options": [
+      "c - k = ....on ....ênh",
+      "k - k = ....ẽo ....ẹt",
+      "c - c = ....on ....ua",
+      "k - c = ....éo ....o"
+    ],
+    "answer": "c - k = ....on ....ênh | k - k = ....ẽo ....ẹt | c - c = ....on ....ua | k - c = ....éo ....o",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.11",
+    "prompt": "Em hãy nối cột trái với cột phải để tạo thành chữ đúng chính tả:",
+    "level": 1,
+    "lesson": 5,
+    "type": "matching",
+    "layout": {},
+    "matching_mode": "Chữ ↔ Chữ",
+    "options": [
+      "k - c = ....ính ....ẩn",
+      "c - c = ....ánh ....ổng",
+      "c - k = ....ái ....ẹp",
+      "k - k = ....iêu ....ì"
+    ],
+    "answer": "k - c = ....ính ....ẩn | c - c = ....ánh ....ổng | c - k = ....ái ....ẹp | k - k = ....iêu ....ì",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.12",
+    "prompt": "Hôm nay bạn Minh ngủ dậy trễ vì quên cài báo thức. Lúc 7 giờ 15 phút, Minh mới thức dậy. Minh vội vàng rửa mặt, đánh răng và thay quần áo. Mình ăn sáng nhanh để đến trường đúng giờ. Trên đường đi đến trường, Minh chạy thật nhanh để không bị trễ. Đến lớp, Minh thở hổn hển. Cô giáo nói: \"Minh ơi, con phải ngủ sớm và dậy sớm để có thời gian chuẩn bị nữa nha!\". Minh gật đầu \"Dạ\" và hứa sẽ không để chuyện này xảy ra nữa.\nCâu hỏi: Tại sao bạn Minh ngủ dậy trễ?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Vì quên ăn tối.",
+      "Vì ngủ ngon.",
+      "Vì quên cài báo thức.",
+      "Vì ba mẹ không gọi Minh dậy."
+    ],
+    "answer": "Vì quên cài báo thức.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.13",
+    "prompt": "Em hãy hoàn thanh chữ đúng chính tả.",
+    "level": 1,
+    "lesson": 5,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "....ung ....ính",
+    "blank_answers": [
+      "c",
+      "k"
+    ],
+    "distractors": [],
+    "options": [
+      "c",
+      "k"
+    ],
+    "answer": "c | k",
+    "image": "",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.14",
+    "prompt": "Em hãy chọn đáp án đúng.\nMột cửa hàng có số xe đạp bằng số tròn chục liền sau của 63. Cửa hàng bán được 40 chiếc xe đạp. Hỏi cửa hàng còn lại bao nhiêu chiếc xe đạp?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "43 xe đạp.",
+      "23 xe đạp.",
+      "30 xe đạp.",
+      "20 xe đạp."
+    ],
+    "answer": "30 xe đạp.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.15",
+    "prompt": "Em hãy viết đáp án đúng vào ô trống:",
+    "level": 1,
+    "lesson": 5,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_text": {
+          "x": 50,
+          "y": 32,
+          "width": 461,
+          "height": 31,
+          "font_size": 24
+        },
+        "question_image": {
+          "x": 56,
+          "y": 65,
+          "width": 322,
+          "height": 196
+        },
+        "input_area": {
+          "x": 261,
+          "y": 325,
+          "width": 100,
+          "height": 66
+        }
+      },
+      "extras": [
+        {
+          "id": "text_130647f39c8c4c21b7b563b5cbdfc123",
+          "kind": "text",
+          "text": "Có: 5 con thuyền.",
+          "desktop": {
+            "height": 65,
+            "x": 75,
+            "y": 264,
+            "width": 225
+          },
+          "font_size": 22,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        },
+        {
+          "id": "text_e6d1d00c9f3441e88f3c03ff9a381214",
+          "kind": "text",
+          "text": "Thêm: 4 con thuyền.",
+          "desktop": {
+            "height": 65,
+            "x": 75,
+            "y": 300,
+            "width": 225
+          },
+          "font_size": 22,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 1
+        },
+        {
+          "id": "text_f2090b3fdb984132ac20d85a68aa901f",
+          "kind": "text",
+          "text": "Trả lời: có tất cả là ",
+          "desktop": {
+            "height": 65,
+            "x": 85,
+            "y": 347,
+            "width": 225
+          },
+          "font_size": 22,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 2
+        },
+        {
+          "id": "text_f4e7f7382ee541f9970fe97372574253",
+          "kind": "text",
+          "text": "con thuyền.",
+          "desktop": {
+            "height": 65,
+            "x": 363,
+            "y": 347,
+            "width": 225
+          },
+          "font_size": 22,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 3
+        }
+      ]
+    },
+    "options": [],
+    "answer": "9",
+    "accepted_answers": [
+      "9"
+    ],
+    "image": "media/câu 15_1eeb5461b6c7.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.16",
+    "prompt": "Em hãy điền vào ô trống \"c\" hoặc \"k\":",
+    "level": 1,
+    "lesson": 5,
+    "type": "multi_fill_blanks",
+    "layout": {},
+    "blank_text": "[[1]]ái [[2]]éo, [[3]]ây xoài, [[4]]ây thước.",
+    "blank_answers": [
+      "c",
+      "k",
+      "c",
+      "c"
+    ],
+    "answer": "c | k | c | c",
+    "options": [],
+    "image": "",
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.17",
+    "prompt": "Em hãy điền \"c\" hoặc \"k\" vào ô trống:",
+    "level": 1,
+    "lesson": 5,
+    "type": "multi_fill_blanks",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_image": {
+          "x": 66,
+          "y": 141,
+          "width": 248,
+          "height": 175
+        }
+      }
+    },
+    "blank_text": "Hoa [[1]]úc.",
+    "blank_answers": [
+      "c"
+    ],
+    "answer": "c",
+    "options": [],
+    "image": "media/câu 17_ab2ccdd0491d.png",
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.18",
+    "prompt": "Sau giờ học, ba bạn gồm có Tú, Hà và Bình hẹn nhau học nhóm tại nhà Tú. Các bạn cùng làm bài tập Toán và ôn lại bài Tiếng Việt. Khi gặp bài khó, các bạn cùng nhau thảo luận để tìm ra đáp án. Tú giỏi Toán nên giúp Hà và Bình hiểu bài. Hà viết chữ đẹp nên hướng dẫn hai bạn cách viết cho đúng. Bình đọc lớn và rõ ràng nên được giao nhiệm vụ đọc bài cho cả nhóm nghe. Sau 1 tiếng học nhóm, ba bạn đã hoàn thành xong bài tập và hiểu bài một cách tốt hơn. Các bạn nhận ra rằng học nhóm giúp học hiệu quả hơn học một mình.\nTại sao việc học nhóm lại hiệu quả?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Vì có nhiều người cùng học hơn.",
+      "Vì có thể chơi trong lúc học với mọi người.",
+      "Vì không phải học một mình.",
+      "Vì mỗi người có điểm mạnh riêng."
+    ],
+    "answer": "Vì mỗi người có điểm mạnh riêng.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.19",
+    "prompt": "Em hãy điền \"c\" hoặc \"k\" vào ô trống.",
+    "level": 1,
+    "lesson": 5,
+    "type": "multi_fill_blanks",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_image": {
+          "x": 78,
+          "y": 134,
+          "width": 210,
+          "height": 175
+        }
+      }
+    },
+    "blank_text": "Con [[1]]iến.",
+    "blank_answers": [
+      "k"
+    ],
+    "answer": "k",
+    "options": [],
+    "image": "media/câu 18_a4787ca505b1.png",
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5,20",
+    "prompt": "Hôm nay bạn Minh ngủ dậy trễ vì quên cài báo thức. Lúc 7 giờ 15 phút, Minh mới thức dậy. Minh vội vàng rửa mặt, đánh răng và thay quần áo. Mình ăn sáng nhanh để đến trường đúng giờ. Trên đường đi đến trường, Minh chạy thật nhanh để không bị trễ. Đến lớp, Minh thở hổn hển. Cô giáo nói: \"Minh ơi, con phải ngủ sớm và dậy sớm để có thời gian chuẩn bị nữa nha!\". Minh gật đầu \"Dạ\" và hứa sẽ không để chuyện này xảy ra nữa.\nCâu hỏi: Cô giáo nói với Minh điều gì?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Phải ngủ sớm và dậy sớm.",
+      "Phải chạy nhanh hơn khi đi trễ.",
+      "Phải ăn sáng đầy đủ.",
+      "Phải nhớ đặt đồng hồ báo thức."
+    ],
+    "answer": "Phải ngủ sớm và dậy sớm.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.21",
+    "prompt": "Hãy chọn câu trả lời đúng.",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_text": {
+          "x": 63,
+          "y": 36,
+          "width": 825,
+          "height": 47,
+          "font_size": 24
+        },
+        "question_image": {
+          "x": 68,
+          "y": 76,
+          "width": 450,
+          "height": 250
+        },
+        "option_0": {
+          "x": 65,
+          "y": 341,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 330,
+          "y": 341,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 65,
+          "y": 405,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_3": {
+          "x": 329,
+          "y": 405,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        }
+      }
+    },
+    "options": [
+      "5 + 6 = 11",
+      "6 + 6 = 12",
+      "6 + 6 = 11",
+      "5 + 6 = 12"
+    ],
+    "answer": "5 + 6 = 11",
+    "accepted_answers": [],
+    "image": "media/câu 21_5355fea16dd4.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.22",
+    "prompt": "Em hãy chọn đáp án đúng:\nMột cửa hàng có số xe đạp bằng số tròn chục liền sau của 47. Cửa hàng bán được 10 xe đạp. Hỏi còn lại bao nhiêu xe đạp trong cửa hàng?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "57",
+      "30",
+      "37",
+      "40"
+    ],
+    "answer": "40",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.23",
+    "prompt": "Hãy chọn câu trả lời đúng:\nTrên bàn có 10 trái táo. Bạn Mai để lên bàn thêm 6 trái táo. Hỏi đáp án nào dưới đây là số liền sau của tổng số trái táo trên bàn?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "15",
+      "17",
+      "18",
+      "16"
+    ],
+    "answer": "17",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.24",
+    "prompt": "Hãy chọn đáp án đúng:\nChú chó con sẽ chọn cho mình chén thức ăn nào dưới đây?",
+    "level": 1,
+    "lesson": 5,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "option_0": {
+          "x": 54,
+          "y": 396,
+          "width": 235,
+          "height": 118,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 614,
+          "y": 396,
+          "width": 235,
+          "height": 118,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 334,
+          "y": 396,
+          "width": 235,
+          "height": 118,
+          "font_size": 18
+        },
+        "question_image": {
+          "x": 98,
+          "y": 178,
+          "width": 186,
+          "height": 198
+        },
+        "question_text": {
+          "x": 38,
+          "y": 91,
+          "width": 845,
+          "height": 89,
+          "font_size": 24
+        }
+      }
+    },
+    "image_options": [
+      {
+        "image": "media/câu 24 1.png"
+      },
+      {
+        "image": "media/câu 24 2.png"
+      },
+      {
+        "image": "media/câu 24 3.png"
+      }
+    ],
+    "options": [
+      "media/câu 24 1.png",
+      "media/câu 24 2.png",
+      "media/câu 24 3.png"
+    ],
+    "answer": "media/câu 24 1.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "media/câu 24_a0be4d43306b.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.25",
+    "prompt": "Em hãy chọn đáp án đúng chính tả:",
+    "level": 1,
+    "lesson": 5,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "Bạn nhỏ đang giúp bà ....",
+    "blank_answers": [
+      "xỏ kim"
+    ],
+    "distractors": [
+      "xỏ cim"
+    ],
+    "options": [
+      "xỏ kim",
+      "xỏ cim"
+    ],
+    "answer": "xỏ kim",
+    "image": "",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.26",
+    "prompt": "Em hãy điền vào ô trống:\nMột cửa hàng buổi sáng bán được 4 chiếc xe đạp, buổi chiều bán được 7 chiếc xe đạp. Hỏi buổi sáng và buổi chiều bán được tổng cộng bao nhiều chiếc xe đạp.",
+    "level": 1,
+    "lesson": 5,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_text": {
+          "x": 60,
+          "y": 61,
+          "width": 825,
+          "height": 145,
+          "font_size": 24
+        },
+        "input_area": {
+          "x": 251,
+          "y": 188,
+          "width": 100,
+          "height": 66
+        },
+        "question_image": {
+          "x": 63,
+          "y": 272,
+          "width": 515,
+          "height": 298
+        }
+      },
+      "extras": [
+        {
+          "id": "text_e4a1e70c8f984b72935e37a198101081",
+          "kind": "text",
+          "text": "Trả lời:",
+          "desktop": {
+            "height": 65,
+            "x": 154,
+            "y": 198,
+            "width": 225
+          },
+          "font_size": 30,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        },
+        {
+          "id": "text_0b120bd31c044feeb4dc79a9809bb77d",
+          "kind": "text",
+          "text": "chiếc xe đạp.",
+          "desktop": {
+            "height": 65,
+            "x": 360,
+            "y": 198,
+            "width": 225
+          },
+          "font_size": 30,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 1
+        }
+      ]
+    },
+    "options": [],
+    "answer": "11",
+    "accepted_answers": [
+      "11"
+    ],
+    "image": "media/câu 26.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.27",
+    "prompt": "Hãy điền đáp án vào ô trống:\nBạn Mai có 12 tờ giấy màu. Mai mua thêm 2 tờ giấy màu và xài 5 tờ giấy màu để cắt dán bức tranh. Hỏi bạn Mai còn lại bao nhiêu tờ giấy màu.",
+    "level": 1,
+    "lesson": 5,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "input_area": {
+          "x": 194,
+          "y": 238,
+          "width": 198,
+          "height": 66
+        }
+      },
+      "extras": [
+        {
+          "id": "text_18a038e7ff4a4d5b967083f4f8f07381",
+          "kind": "text",
+          "text": "Trả lời:",
+          "desktop": {
+            "height": 65,
+            "x": 106,
+            "y": 248,
+            "width": 225
+          },
+          "font_size": 30,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        },
+        {
+          "id": "text_6e0473bdc15f497eb5c6a0900ab94364",
+          "kind": "text",
+          "text": "tờ giấy màu.",
+          "desktop": {
+            "height": 65,
+            "x": 402,
+            "y": 248,
+            "width": 225
+          },
+          "font_size": 30,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 1
+        }
+      ]
+    },
+    "options": [],
+    "answer": "9",
+    "accepted_answers": [
+      "9"
+    ],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.28",
+    "prompt": "Em hãy gạch chân từ sai chính tả:",
+    "level": 1,
+    "lesson": 5,
+    "type": "sentence_underline_words",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "option_5": {
+          "x": 314,
+          "y": 159,
+          "width": 56,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_8": {
+          "x": 474,
+          "y": 159,
+          "width": 55,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_4": {
+          "x": 284,
+          "y": 159,
+          "width": 27,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_0": {
+          "x": 88,
+          "y": 159,
+          "width": 58,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_9": {
+          "x": 532,
+          "y": 159,
+          "width": 35,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_3": {
+          "x": 238,
+          "y": 159,
+          "width": 43,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_6": {
+          "x": 373,
+          "y": 159,
+          "width": 41,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_10": {
+          "x": 570,
+          "y": 159,
+          "width": 32,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 149,
+          "y": 159,
+          "width": 56,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_7": {
+          "x": 417,
+          "y": 159,
+          "width": 54,
+          "height": 41,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 208,
+          "y": 159,
+          "width": 27,
+          "height": 41,
+          "font_size": 18
+        }
+      }
+    },
+    "source_text": "Hàng ngày, cá nhỏ và nòng nọc kùng nhau bơi lội.",
+    "correct_word_indices": [
+      7
+    ],
+    "options": [],
+    "answer": "kùng",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.29",
+    "prompt": "Hãy chọn câu trả lời đúng.\nBạn An có 32 ngôi sao. Số ngôi sao của bạn Đức bằng số ngôi sao của bạn An cộng thêm 5 ngôi sao. Bạn Hiền cho bạn Đức 22 ngôi sao. Hỏi khi đó bạn Đức có bao nhiêu ngôi sao?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "60 ngôi sao.",
+      "58 ngôi sao.",
+      "57 ngôi sao.",
+      "59 ngôi sao."
+    ],
+    "answer": "59 ngôi sao.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve5.30",
+    "prompt": "Trong giờ thể dục, bạn Nga lỡ đụng trúng người bạn An, bạn Nga nên làm gì?",
+    "level": 1,
+    "lesson": 5,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Giả bộ như không có chuyện gì.",
+      "Cười với bạn An.",
+      "Xin lỗi bạn An.",
+      "Thôi kệ."
+    ],
+    "answer": "Xin lỗi bạn An.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.1",
+    "prompt": "Trong giờ học Toán hôm nay, cô giáo giao một bài tập khó về phép cộng có nhớ. Hầu hết các bạn trong lớp đều làm được, chỉ có Minh ngồi nhìn vở với vẻ mặt lo lắng. Minh cố gắng suy nghĩ, cố tính toán nhưng cứ ra kết quả sai. Cô giáo đi kiểm tra, thấy bài của Minh sai nhiều, nhắc nhở: \"Con phải cố gắng hơn nữa!\".\n\nMinh cảm thấy rất buồn và áp lực. Bạn Dũng ngồi cạnh, để ý thấy Minh đang gặp khó khăn. Dũng đã làm xong bài của mình rồi, nhưng thay vì nghỉ ngơi hay ngồi chơi, Dũng quyết định giúp bạn. Dũng nghiêng người sang, thì thầm: \"Minh à, bạn không giải bài được phải không? Để mình giúp bạn nhé!\".\n\nDũng kiên nhẫn giải thích cho Minh cách làm: \"Trước tiên, bạn cộng hàng đơn vị. Nếu tổng lớn hơn 10 thì bạn viết số hàng đơn vị, rồi nhớ 1 sang hàng chục. Sau đó cộng hàng chục và cộng thêm số nhớ. Bạn thử làm xem!\". Minh làm theo hướng dẫn và làm đúng! Minh vui quá: \"Mình hiểu rồi! Cảm ơn bạn nhiều!\".\n\nNhờ sự giúp đỡ của Dũng, Minh đã hiểu bài và làm đúng những bài tập còn lại. Minh cảm thấy biết ơn bạn nhiều lắm, hứa sẽ giúp Dũng khi bạn gặp khó khăn. Từ đó, hai bạn trở nên thân thiết hơn, luôn sát cánh bên nhau trong học tập và cuộc sống.\n\nBạn Minh gặp khó khăn về điều gì?",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Đề quá dài.",
+      "Bài tập viết.",
+      "Toán cộng có nhớ.",
+      "Vẽ tranh."
+    ],
+    "answer": "Toán cộng có nhớ.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.2",
+    "prompt": "Em hãy đọc và trả lời:\nNhà em có một cái tủ lạnh. Ba em đã mua nó được một năm. Cái tủ lạnh cao khoảng chính mươi xăng - ti - mét, màu đen. Bên trong tủ gồm một ngăn lạnh và một ngăn mát. Cái tủ lạnh đã giúp gia đình em bảo quản thực phẩm. Đây là một đồ dùng rất hữu ích.\nĐồ vật được giới thiệu có màu gì?",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Màu đen.",
+      "Màu đỏ",
+      "Màu hồng.",
+      "Màu kim cương."
+    ],
+    "answer": "Màu đen.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.3",
+    "prompt": "Em hãy chọn đáp án đúng.\nĐồ vật quen thuộc là đồ vật gì?",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Đồ vật ít khi thấy.",
+      "Đồ vật chỉ thấy một lần.",
+      "Đồ vật dùng hằng ngày.",
+      "Đồ vật bình thường."
+    ],
+    "answer": "Đồ vật dùng hằng ngày.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.1-copy-075ecf4262",
+    "prompt": "Trong giờ học Toán hôm nay, cô giáo giao một bài tập khó về phép cộng có nhớ. Hầu hết các bạn trong lớp đều làm được, chỉ có Minh ngồi nhìn vở với vẻ mặt lo lắng. Minh cố gắng suy nghĩ, cố tính toán nhưng cứ ra kết quả sai. Cô giáo đi kiểm tra, thấy bài của Minh sai nhiều, nhắc nhở: \"Con phải cố gắng hơn nữa!\".\n\nMinh cảm thấy rất buồn và áp lực. Bạn Dũng ngồi cạnh, để ý thấy Minh đang gặp khó khăn. Dũng đã làm xong bài của mình rồi, nhưng thay vì nghỉ ngơi hay ngồi chơi, Dũng quyết định giúp bạn. Dũng nghiêng người sang, thì thầm: \"Minh à, bạn không giải bài được phải không? Để mình giúp bạn nhé!\".\n\nDũng kiên nhẫn giải thích cho Minh cách làm: \"Trước tiên, bạn cộng hàng đơn vị. Nếu tổng lớn hơn 10 thì bạn viết số hàng đơn vị, rồi nhớ 1 sang hàng chục. Sau đó cộng hàng chục và cộng thêm số nhớ. Bạn thử làm xem!\". Minh làm theo hướng dẫn và làm đúng! Minh vui quá: \"Mình hiểu rồi! Cảm ơn bạn nhiều!\".\n\nNhờ sự giúp đỡ của Dũng, Minh đã hiểu bài và làm đúng những bài tập còn lại. Minh cảm thấy biết ơn bạn nhiều lắm, hứa sẽ giúp Dũng khi bạn gặp khó khăn. Từ đó, hai bạn trở nên thân thiết hơn, luôn sát cánh bên nhau trong học tập và cuộc sống.\n\nBạn Dũng giúp mình bằng cách nào?",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Làm dùm Minh.",
+      "Cho Minh chép bài của mình.",
+      "Giải thích cách làm từng bước.",
+      "Nhờ cô giáo làm phụ."
+    ],
+    "answer": "Giải thích cách làm từng bước.",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.5",
+    "prompt": "Thư viện trường là nơi yêu thích nhất của bạn Mai, mỗi lần vào thư viện, Mai như được đưa vào thế giới của những cuốn sách đủ màu sắc. Trong thư viện luôn có cô Hoa thủ thư rất hiền lành và thân thiện, lúc nào cũng mỉm cười chào các bạn nhỏ. Mỗi khi Mai chưa tìm được quyển sách hay, cô Hoa lại ân cần hỏi bạn Mai \"con muốn đọc gì?\", rồi nhẹ nhàng chọn giúp những cuốn truyện cổ tích thật hay. Cô còn kiên nhẫn chỉ cho Mai cách tìm sách đúng kệ, đúng chủ đề để sau này Mai có thể tự tìm. Không những vậy, cô luôn nhắc nhở các bạn phải giữ sách cẩn thận, không được làm cong góc giấy để sách luôn đẹp và dùng được lâu.\nCô Hoa dặn dò các bạn điều gì?",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "runs": [
+            {
+              "start": 42,
+              "end": 49,
+              "bold": true
+            }
+          ]
+        },
+        "option_3": {
+          "width": 828,
+          "x": 55,
+          "y": 728,
+          "height": 50
+        },
+        "option_2": {
+          "width": 828,
+          "x": 55,
+          "y": 671,
+          "height": 50
+        },
+        "option_0": {
+          "width": 828,
+          "x": 55,
+          "y": 557,
+          "height": 50
+        },
+        "option_1": {
+          "width": 828,
+          "x": 55,
+          "y": 614,
+          "height": 50
+        }
+      },
+      "extras": []
+    },
+    "options": [
+      "Đi ngủ sớm và dậy sớm.",
+      "Không được làm cong góc giấy.",
+      "Không được vào thư viện.",
+      "Phải đọc sách thật nhanh."
+    ],
+    "answer": "Không được làm cong góc giấy.",
+    "accepted_answers": [],
+    "image": "",
     "audio": ""
+  },
+  {
+    "id": "ve6.6",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nChìa khóa nào dưới đây mở được ổ khóa trên?",
+    "answer": "media/vioedu-vi-l1-lesson6-recovered-06-3.png",
+    "options": [
+      "media/vioedu-vi-l1-lesson6-recovered-06-1.png",
+      "media/vioedu-vi-l1-lesson6-recovered-06-2.png",
+      "media/vioedu-vi-l1-lesson6-recovered-06-3.png"
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-06.png",
+    "image_options": [
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-06-1.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-06-2.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-06-3.png"
+      }
+    ],
+    "correct_index": 2
+  },
+  {
+    "id": "ve6.7",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Em hãy đọc đoạn văn sau và trả lời câu hỏi.\nNhà em có một chiếc tủ lạnh. Bố đã mua nó được một năm. Chiếc tủ cao khoảng chín mươi xăng-ti-mét, có màu đen. Bên trong tủ gồm có một ngăn lạnh và một ngăn mát. Chiếc tủ đã giúp gia đình em bảo quản thực phẩm. Đây là một đồ dùng rất hữu ích.\n\nĐoạn văn trên giới thiệu về đồ vật gì?",
+    "answer": "tủ lạnh",
+    "options": [
+      "quạt máy",
+      "đèn bàn",
+      "máy giặt",
+      "tủ lạnh"
+    ]
+  },
+  {
+    "id": "ve6.8",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nSố 5 có phải là kết quả của phép tính 11 − 7 không?",
+    "answer": "Không.",
+    "options": [
+      "Không.",
+      "Có."
+    ]
+  },
+  {
+    "id": "ve6.9",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "prompt": "Bạn hãy chọn đáp án thích hợp điền vào ô trống.\nCho hình sau:",
+    "answer": "5",
+    "options": [],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-09.png",
+    "blank_text": "Phép tính ghi trên giỏ của bạn Sóc có kết quả bằng .... .",
+    "blank_options": [
+      [
+        "5",
+        "4",
+        "6"
+      ]
+    ],
+    "blank_answers": [
+      "5"
+    ]
+  },
+  {
+    "id": "ve6.10",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nKết quả của phép tính trên là bao nhiêu?",
+    "answer": "8",
+    "options": [
+      "6",
+      "7",
+      "9",
+      "8"
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-10.png"
+  },
+  {
+    "id": "ve6.11",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nHãy giúp gà con tìm đúng mẹ mình nhé!",
+    "answer": "media/vioedu-vi-l1-lesson6-recovered-11-3.png",
+    "options": [
+      "media/vioedu-vi-l1-lesson6-recovered-11-1.png",
+      "media/vioedu-vi-l1-lesson6-recovered-11-2.png",
+      "media/vioedu-vi-l1-lesson6-recovered-11-3.png"
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-11.png",
+    "image_options": [
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-11-1.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-11-2.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-11-3.png"
+      }
+    ],
+    "correct_index": 2
+  },
+  {
+    "id": "ve6.12",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_sentence_fill",
+    "prompt": "Hãy chọn đáp án thích hợp điền vào chỗ trống để hoàn thành câu sau:",
+    "answer": "hình dáng của đồ vật",
+    "options": [],
+    "blank_text": "Khi giới thiệu đồ vật, em có thể nêu .....",
+    "blank_answers": [
+      "hình dáng của đồ vật"
+    ],
+    "distractors": [
+      "mùi thơm của bữa cơm",
+      "màu tóc của mẹ em"
+    ]
+  },
+  {
+    "id": "ve6.13",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.",
+    "answer": "media/vioedu-vi-l1-lesson6-recovered-13-3.png",
+    "options": [
+      "media/vioedu-vi-l1-lesson6-recovered-13-1.png",
+      "media/vioedu-vi-l1-lesson6-recovered-13-2.png",
+      "media/vioedu-vi-l1-lesson6-recovered-13-3.png"
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-13.png",
+    "image_options": [
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-13-1.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-13-2.png"
+      },
+      {
+        "image": "media/vioedu-vi-l1-lesson6-recovered-13-3.png"
+      }
+    ],
+    "correct_index": 2
+  },
+  {
+    "id": "ve6.14",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Linh là một em bé rất thích đọc sách. Mỗi ngày sau khi làm xong bài tập, em đều dành thời gian đọc truyện. Phòng của Linh có một kệ sách nhỏ đầy ắp truyện hay. Em đọc từ truyện cổ tích đến sách khoa học dành cho trẻ em. Nhờ đọc nhiều sách, Linh biết rất nhiều điều thú vị và kể chuyện cho bạn bè nghe. Các bạn trong lớp đều thích nghe Linh kể chuyện và xin em mượn sách.\n\nNhờ đọc nhiều sách, Linh có được điều gì?",
+    "answer": "Kiến thức thú vị, hay ho",
+    "options": [
+      "Kiến thức thú vị, hay ho",
+      "Lời khen từ cô giáo",
+      "Nhiều cuốn sách đẹp đẽ",
+      "Điểm số cao trong thi cử"
+    ]
+  },
+  {
+    "id": "ve6.15",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "prompt": "Bạn hãy điền số thích hợp vào ô trống.\nSố thích hợp điền vào dấu ? trong hình trên là",
+    "answer": "8",
+    "options": [],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-15.png"
+  },
+  {
+    "id": "ve6.16",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Lan là một học sinh lớp 2. Mỗi sáng, Lan đều dậy sớm để ôn bài cũ và đọc bài mới. Ở lớp, Lan luôn chú ý nghe giảng và tích cực phát biểu. Khi về nhà, Lan hoàn thành bài tập một cách cẩn thận trước khi chơi. Những lúc không hiểu bài, Lan hỏi cô giáo và bạn bè. Nhờ học tập chăm chỉ, Lan luôn đạt điểm cao và được cô giáo khen ngợi. Bạn bè trong lớp đều thương mến và học tập theo Lan.\n\nTại sao Lan luôn đạt điểm cao?",
+    "answer": "Vì Lan học tập chăm chỉ",
+    "options": [
+      "Vì Lan thông minh hơn bạn bè",
+      "Vì Lan học tập chăm chỉ",
+      "Vì Lan may mắn",
+      "Vì cô giáo thiên vị Lan"
+    ]
+  },
+  {
+    "id": "ve6.17",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Câu văn nào dưới đây nêu đúng công dụng của chiếc rổ?",
+    "answer": "Dùng để đựng rau, thịt, hoa quả.",
+    "options": [
+      "Dùng để chiếu sáng.",
+      "Dùng để giặt quần áo.",
+      "Dùng để cắm hoa.",
+      "Dùng để đựng rau, thịt, hoa quả."
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-17.png"
+  },
+  {
+    "id": "ve6.18",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "prompt": "Bạn hãy điền số thích hợp vào ô trống.\nLan có 15 viên kẹo, Lan đã cho em 8 viên kẹo. Hỏi Lan còn lại bao nhiêu viên kẹo?\nTrả lời: .... viên kẹo.",
+    "answer": "7",
+    "options": []
+  },
+  {
+    "id": "ve6.19",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nDấu thích hợp cần điền vào chỗ chấm là",
+    "answer": "=",
+    "options": [
+      "<",
+      ">",
+      "="
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-19.png"
+  },
+  {
+    "id": "ve6.20",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nCho phép tính:\nSố thích hợp điền vào ô trống để được phép tính đúng từ trái sang phải lần lượt là",
+    "answer": "4 và 14.",
+    "options": [
+      "4 và 16.",
+      "4 và 14.",
+      "5 và 14."
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-20.png"
+  },
+  {
+    "id": "ve6.21",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nSố cần điền vào ô màu xanh và ô màu đỏ lần lượt là:",
+    "answer": "3 và 10",
+    "options": [
+      "3 và 10",
+      "4 và 10",
+      "3 và 7"
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-21.png"
+  },
+  {
+    "id": "ve6.22",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "prompt": "Bạn hãy chọn đáp án thích hợp điền vào ô trống.",
+    "answer": "lớn hơn",
+    "options": [],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-22.png",
+    "blank_text": "Phép tính cô giáo đưa ra có kết quả .... 6.",
+    "blank_options": [
+      [
+        "lớn hơn",
+        "bằng",
+        "bé hơn"
+      ]
+    ],
+    "blank_answers": [
+      "lớn hơn"
+    ]
+  },
+  {
+    "id": "ve6.23",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Thư viện trường là nơi yêu thích nhất của Mai, bởi mỗi lần bước vào, Mai như được lạc vào thế giới của những cuốn sách đủ màu sắc. Trong thư viện luôn có cô Hoa thủ thư rất hiền và thân thiện, lúc nào cũng mỉm cười chào các bạn nhỏ. Mỗi khi Mai chưa tìm được cuốn sách hay, cô Hoa lại ân cần hỏi Mai muốn đọc gì rồi nhẹ nhàng chọn giúp những cuốn truyện cổ tích thật thú vị. Cô còn kiên nhẫn chỉ cho Mai cách tìm sách đúng kệ, đúng chủ đề để sau này Mai có thể tự tìm. Không những vậy, cô luôn nhắc nhở các bạn phải giữ sách cẩn thận, không được gấp mép trang giấy để sách luôn đẹp và dùng được lâu.\n\nHành động lựa chọn giúp Mai có thể hiện phẩm chất gì của cô Hoa?",
+    "answer": "Tận tâm, nhiệt tình",
+    "options": [
+      "Khó tính, cầu toàn",
+      "Vui tính, hài hước",
+      "Tận tâm, nhiệt tình",
+      "Hung dữ, hay cáu gắt"
+    ]
+  },
+  {
+    "id": "ve6.24",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Nhà em có một chiếc tủ đựng quần áo. Nó được làm bằng nhôm. Lớp sơn bên ngoài màu vàng. Nó vừa to lại vừa cao. Chiếc tủ gồm có hai ngăn lớn. Mỗi ngăn đều có ổ khóa ở bên ngoài cánh tủ. Chiếc tủ giúp em để được rất nhiều quần áo.\n\nEm hãy đọc đoạn văn trên và cho biết đoạn văn giới thiệu về đồ vật nào?",
+    "answer": "Tủ đựng quần áo",
+    "options": [
+      "Nhà em",
+      "Ổ khóa",
+      "Quần áo",
+      "Tủ đựng quần áo"
+    ]
+  },
+  {
+    "id": "ve6.25",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nVườn nhà Huệ có 4 cây bưởi và 7 cây hồng xiêm. Hỏi vườn nhà Huệ có tất cả bao nhiêu cây bưởi và cây hồng xiêm?",
+    "answer": "11 cây.",
+    "options": [
+      "12 cây.",
+      "9 cây.",
+      "11 cây.",
+      "10 cây."
+    ]
+  },
+  {
+    "id": "ve6.26",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Thư viện trường là nơi yêu thích nhất của Mai, bởi mỗi lần bước vào, Mai như được lạc vào thế giới của những cuốn sách đủ màu sắc. Trong thư viện luôn có cô Hoa thủ thư rất hiền và thân thiện, lúc nào cũng mỉm cười chào các bạn nhỏ. Mỗi khi Mai chưa tìm được cuốn sách hay, cô Hoa lại ân cần hỏi Mai muốn đọc gì rồi nhẹ nhàng chọn giúp những cuốn truyện cổ tích thật thú vị. Cô còn kiên nhẫn chỉ cho Mai cách tìm sách đúng kệ, đúng chủ đề để sau này Mai có thể tự tìm. Không những vậy, cô luôn nhắc nhở các bạn phải giữ sách cẩn thận, không được gấp mép trang giấy để sách luôn đẹp và dùng được lâu.\n\nQua bài đọc, em học được bài học gì khi đến thư viện?",
+    "answer": "Khi mượn sách phải biết xin phép và giữ gìn cuốn sách",
+    "options": [
+      "Có thể mang sách về nhà không cần xin phép",
+      "Khi mượn sách phải biết xin phép và giữ gìn cuốn sách",
+      "Cần nói chuyện trong thư viện",
+      "Chỉ nên đọc truyện tranh giải trí"
+    ]
+  },
+  {
+    "id": "ve6.27",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "prompt": "Trong giờ học Toán, cô giáo ra một bài toán khó. Nhiều bạn trong lớp không biết cách giải và bỏ cuộc. Chỉ có Quang vẫn kiên trì suy nghĩ và thử nhiều cách khác nhau. Em vẽ hình, liệt kê số liệu và tính toán cẩn thận. Sau 15 phút, Quang đã tìm ra đáp án đúng. Cô giáo khen Quang có tinh thần không bỏ cuộc và cách tư duy logic. Các bạn trong lớp đều thán phục sự kiên trì của Quang.\n\nHành động của Quang cho em hiểu được bài học gì?",
+    "answer": "Kiên trì và không bỏ cuộc",
+    "options": [
+      "Bài toán khó cần giải từ từ",
+      "Phải vẽ hình mới giải được toán",
+      "Kiên trì và không bỏ cuộc",
+      "Học giỏi toán cần có tài năng"
+    ]
+  },
+  {
+    "theme": "Vioedu",
+    "id": "ve6.30",
+    "prompt": "Em hãy hoàn thành đoạn văn:",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "layout": {},
+    "blank_text": "Đầu năm học, mẹ mua cho em một .... Cái cặp bự hơn cả cái màng hình vi tính của ba em. Toàn .... là màu xanh dương, với những con ngựa cầu vòng lấp lánh. Cặp có hai ngăn, với hai cỡ lớn nhỏ khác nhau cho em tiện sử dụng. Nhờ có cái cặp .... em có thể đem theo nhiều sách vở, bút và thước mà vẫn gọn gàng, tiện lợi. em .... cái cặp mẹ mua cho em.",
+    "blank_options": [
+      [
+        "cái áo.",
+        "cái cặp.",
+        "cây bút."
+      ],
+      [
+        "thân cặp",
+        "bên trong cặp",
+        "quai cặp"
+      ],
+      [
+        "chật chội,",
+        "lớn,",
+        "nhỏ xíu,"
+      ],
+      [
+        "bực mình",
+        "rất thích",
+        "rất ghét"
+      ]
+    ],
+    "blank_answers": [
+      "cái cặp.",
+      "thân cặp",
+      "lớn,",
+      "rất thích"
+    ],
+    "preselect": false,
+    "options": [],
+    "answer": "cái cặp. | thân cặp | lớn, | rất thích",
+    "image": "",
+    "accepted_answers": [],
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "id": "ve6.29",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nMai tách 16 que tính thành hai nhóm và lập được bảng sau:\nBiết bảng Mai lập đã bị khuyết mất ba vị trí số (1), số (2) và số (3).\nHỏi tổng các số ở ba vị trí đã khuyết trong bảng là bao nhiêu?",
+    "answer": "26.",
+    "options": [
+      "26.",
+      "24.",
+      "25.",
+      "23."
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-29.png"
+  },
+  {
+    "id": "ve6.30-recovered",
+    "theme": "Vioedu",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "prompt": "Bạn hãy chọn đáp án đúng.\nCho hình sau:\nHỏi chú thỏ nào ôm củ cà rốt có kết quả lớn nhất?",
+    "answer": "Chú thỏ D.",
+    "options": [
+      "Chú thỏ A.",
+      "Chú thỏ C.",
+      "Chú thỏ D.",
+      "Chú thỏ B."
+    ],
+    "image": "media/vioedu-vi-l1-lesson6-recovered-30.png"
+  },
+  {
+    "theme": "Family & Friends",
+    "id": "td.1",
+    "prompt": "Dấu sắc",
+    "level": 2,
+    "lesson": 2,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "font_size": 50,
+          "bold": true,
+          "y": 133,
+          "x": 356,
+          "width": 288,
+          "height": 67
+        },
+        "option_1": {
+          "x": 545,
+          "y": 264,
+          "width": 262,
+          "height": 265,
+          "font_size": 18
+        },
+        "option_0": {
+          "x": 90,
+          "y": 264,
+          "width": 262,
+          "height": 265,
+          "font_size": 18
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/dau_huyen.png"
+      },
+      {
+        "image": "media/dau_sac.png"
+      }
+    ],
+    "options": [
+      "media/dau_huyen.png",
+      "media/dau_sac.png"
+    ],
+    "answer": "media/dau_sac.png",
+    "correct_index": 1,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Family & Friends",
+    "id": "td.2",
+    "prompt": "Dấu Huyền",
+    "level": 2,
+    "lesson": 2,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "font_size": 50,
+          "bold": true,
+          "y": 112,
+          "x": 332,
+          "width": 324,
+          "height": 67
+        },
+        "option_0": {
+          "y": 227,
+          "x": 62,
+          "width": 365,
+          "height": 295
+        },
+        "option_1": {
+          "y": 227,
+          "x": 497,
+          "width": 365,
+          "height": 295
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/dau_huyen.png"
+      },
+      {
+        "image": "media/dau_sac.png"
+      }
+    ],
+    "options": [
+      "media/dau_huyen.png",
+      "media/dau_sac.png"
+    ],
+    "answer": "media/dau_huyen.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Family & Friends",
+    "id": "td.3",
+    "prompt": "Dấu Hỏi",
+    "level": 2,
+    "lesson": 2,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "font_size": 50,
+          "bold": true,
+          "y": 105,
+          "x": 394,
+          "width": 233,
+          "height": 67
+        },
+        "option_0": {
+          "y": 212,
+          "x": 85,
+          "width": 372,
+          "height": 322
+        },
+        "option_1": {
+          "y": 212,
+          "x": 528,
+          "width": 372,
+          "height": 322
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/dau_hoi.png"
+      },
+      {
+        "image": "media/dau_sac.png"
+      }
+    ],
+    "options": [
+      "media/dau_hoi.png",
+      "media/dau_sac.png"
+    ],
+    "answer": "media/dau_hoi.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Family & Friends",
+    "id": "td.4",
+    "prompt": "Dấu Ngã",
+    "level": 2,
+    "lesson": 2,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "font_size": 50,
+          "bold": true,
+          "y": 131,
+          "x": 363,
+          "width": 225,
+          "height": 67
+        },
+        "option_0": {
+          "y": 219,
+          "x": 85,
+          "width": 365,
+          "height": 298
+        },
+        "option_1": {
+          "y": 219,
+          "x": 520,
+          "width": 365,
+          "height": 298
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/dau_nga.png"
+      },
+      {
+        "image": "media/dau_hoi.png"
+      }
+    ],
+    "options": [
+      "media/dau_nga.png",
+      "media/dau_hoi.png"
+    ],
+    "answer": "media/dau_nga.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "Family & Friends",
+    "id": "td.5",
+    "prompt": "Dấu Nặng",
+    "level": 2,
+    "lesson": 2,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "font_size": 50,
+          "bold": true,
+          "y": 113,
+          "x": 374,
+          "width": 273,
+          "height": 67
+        },
+        "option_0": {
+          "y": 202,
+          "x": 94,
+          "width": 364,
+          "height": 324
+        },
+        "option_1": {
+          "y": 202,
+          "x": 528,
+          "width": 364,
+          "height": 324
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/dau_nang.png"
+      },
+      {
+        "image": "media/dau_nga.png"
+      }
+    ],
+    "options": [
+      "media/dau_nang.png",
+      "media/dau_nga.png"
+    ],
+    "answer": "media/dau_nang.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
   }
 ]

@@ -1,0 +1,55 @@
+{
+  "display": "Cấp độ: CEFR-J Wordlist 1.5, Tono Laboratory (TUFS); Octanove Vocabulary Profile C1/C2 1.0, Octanove Labs.\nhttps://github.com/openlanguageprofiles/olp-en-cefrj\n\nNghĩa Việt: Từ điển Anh–Việt thichhoc.com (thichhoc-dict). Nguồn gốc: Princeton WordNet 3.1, CMUdict, Wiktionary.\nhttps://github.com/thichhoc-org/thichhoc-dict\n\nNghĩa và ví dụ bổ sung: MinhQND và skypediacode; ví dụ và chủ đề bổ sung: Word Atlas contributors（词光）.\nhttps://dict.minhqnd.com · https://github.com/skypediacode/english-vietnamese-dictionary\nhttps://github.com/designfuchen/word-atlas\n\nDữ liệu đã được chọn lọc, ghép và chỉnh sửa, phát hành theo CC BY-SA 4.0. Một phần nghĩa và ví dụ nguồn do AI hỗ trợ biên soạn.\nhttps://creativecommons.org/licenses/by-sa/4.0/",
+  "license": "CC BY-SA 4.0",
+  "sources": [
+    {
+      "credit": "Tono Laboratory, Tokyo University of Foreign Studies, CEFR-J Wordlist 1.5",
+      "url": "https://cefr-j.org/download_eng",
+      "use": "CEFR A1–B2 và từ loại"
+    },
+    {
+      "credit": "Octanove Labs, Octanove Vocabulary Profile C1/C2 1.0",
+      "url": "https://github.com/openlanguageprofiles/olp-en-cefrj",
+      "license": "CC BY-SA 4.0",
+      "use": "CEFR C1–C2 và từ loại"
+    },
+    {
+      "credit": "thichhoc-dict, thichhoc.com",
+      "url": "https://github.com/thichhoc-org/thichhoc-dict/tree/4d6e92e8bcf8e3e762410c2b0a9f98fea8e62e5b",
+      "license": "CC BY-SA 4.0",
+      "use": "Nghĩa Việt đã chọn lọc và đối chiếu theo từ loại"
+    },
+    {
+      "credit": "MinhQND và skypediacode",
+      "url": "https://github.com/skypediacode/english-vietnamese-dictionary/tree/1b702312fa422f0bf85a805c0e0cbc7dc2122237",
+      "upstream": "https://dict.minhqnd.com",
+      "license": "CC BY-SA 4.0",
+      "use": "Nghĩa Việt và ví dụ bổ sung"
+    },
+    {
+      "credit": "Word Atlas contributors（词光）",
+      "url": "https://github.com/designfuchen/word-atlas/tree/c7bc4eef9fd93a09e84be584044ec441bac0b47b",
+      "license": "CC BY 4.0",
+      "use": "Chủ đề ánh xạ và ví dụ Anh được chọn lọc"
+    }
+  ],
+  "upstream_notice_thichhoc": "LICENSE — dữ liệu từ điển Anh–Việt (dict-en-vi)\n================================================\n\nMã nguồn trong repo này theo giấy phép MIT (xem ../LICENSE).\nTài liệu này chỉ nói về DỮ LIỆU.\n\nToàn bộ dữ liệu phát hành theo **CC BY-SA 4.0**, đây là điều kiện bắt buộc do\nkế thừa từ các nguồn share-alike bên dưới.\n\n    https://creativecommons.org/licenses/by-sa/4.0/legalcode.vi\n\n\nGHI NGUỒN THẾ NÀO\n------------------\n\nCC BY-SA 4.0 §3.a cho phép bên cấp phép **cung cấp sẵn** phần ghi nguồn, và\nbuộc người dùng lại phải giữ nguyên phần đó. Đây là phần ghi nguồn được cung\ncấp sẵn. Nó là điều kiện của giấy phép, không phải điều kiện bổ sung — CC\nBY-SA cấm áp thêm điều kiện, và tài liệu này không áp thêm điều kiện nào.\n\nPhát hành lại bộ dữ liệu này, hoặc nhúng nó vào phần mềm của bạn, thì bạn phải\nđặt khối dưới đây ở nơi **người dùng cuối đọc được** — màn hình \"Giới\nthiệu\"/\"Credits\" của phần mềm, hoặc trang thông tin của từ điển. Chôn nó vào\nmột file kèm theo mà giao diện không bao giờ mở đến thì không đạt: nghĩa vụ là\nghi nguồn \"theo cách hợp lý với phương tiện\", và với phần mềm có giao diện thì\ncách hợp lý là người dùng thấy được.\n\n    Dữ liệu từ điển: Từ điển Anh–Việt thichhoc.com (thichhoc-dict),\n    giấy phép CC BY-SA 4.0.\n    https://github.com/thichhoc-org/thichhoc-dict\n    Nguồn gốc: WordNet 3.1 (Princeton), CMUdict (CMU), Wiktionary.\n    [Đã chỉnh sửa dữ liệu. / Giữ nguyên, không chỉnh sửa.]\n\nKèm theo đó, giấy phép buộc bạn:\n\n  - **nêu rõ nếu đã chỉnh sửa** — dòng cuối của khối trên, giữ đúng một vế;\n  - **phát hành bản phái sinh theo chính CC BY-SA 4.0** (share-alike). Lưu ý\n    phạm vi: nghĩa vụ này áp lên bản phái sinh của *dữ liệu*, không lan sang\n    mã nguồn phần mềm chỉ đọc/đóng gói dữ liệu mà không sửa nó — phần mềm đó\n    giữ giấy phép riêng của bạn, kể cả giấy phép độc quyền;\n  - **không áp thêm** điều kiện pháp lý hay biện pháp kỹ thuật nào ngăn người\n    khác làm những gì giấy phép này cho phép;\n  - **giữ nguyên phần ghi nguồn của các nguồn gốc** liệt kê bên dưới. WordNet\n    và CMUdict có yêu cầu ghi nguồn riêng, độc lập với CC BY-SA — cách gọn\n    nhất để thỏa cả ba là kèm nguyên file ATTRIBUTION.txt của bản phát hành.\n\nGhi nguồn đi kèm sản phẩm ở ba chỗ, không cần bạn tự dựng lại:\n\n  1. `ATTRIBUTION.txt` trong mỗi bản phát hành — bản đầy đủ, chính là file này\n     kèm phần đầu ghi rõ nghĩa vụ;\n  2. metadata của chính file từ điển — `description` + `website` trong .ifo\n     của StarDict, `dc:rights` + `dc:publisher` trong OPF của MOBI;\n  3. **một mục từ ghi nguồn nằm trong chính từ điển** — tra `thichhoc` là ra.\n     Định dạng Kobo không có chỗ chứa metadata nên đây là đường duy nhất tới\n     người dùng Kobo. Gỡ mục đó khỏi bản phát hành lại là gỡ đúng phần ghi\n     nguồn mà giấy phép buộc phải giữ.\n\n\nNGUỒN ĐANG DÙNG\n----------------\n\n1. Princeton WordNet 3.1\n   - Dùng cho: danh mục mục từ (lemma + từ loại), định nghĩa tiếng Anh ngắn,\n     danh sách dạng bất quy tắc (noun.exc / verb.exc / adj.exc / adv.exc)\n   - License: WordNet License (kiểu BSD, chỉ yêu cầu ghi nguồn)\n   - https://wordnet.princeton.edu/\n   - Ghi nguồn bắt buộc:\n       WordNet 3.1 Copyright 2011 The Trustees of Princeton University.\n       All rights reserved.\n\n2. CMUdict (cmusphinx/cmudict)\n   - Dùng cho: phiên âm. Ta chuyển ARPAbet sang IPA bằng bảng ánh xạ\n     deterministic trong pipeline/s1_ipa.py — IPA sinh ra là tác phẩm phái sinh.\n   - License: BSD 2-clause, Carnegie Mellon University\n   - https://github.com/cmusphinx/cmudict\n\n3. wordfreq (rspeer/wordfreq)\n   - Dùng cho: xếp tầng tần suất (freq_tier) phục vụ ưu tiên QA\n   - License: MIT (mã) — dữ liệu tần suất tổng hợp từ nhiều nguồn mở\n   - https://github.com/rspeer/wordfreq\n\n4. LemmInflect (bjascob/LemmInflect)\n   - Dùng cho: sinh biến thể từ\n   - License: MIT\n   - https://github.com/bjascob/LemmInflect\n\n5. Hunspell en_US (đóng gói qua wooorm/dictionaries)\n   - Dùng cho: đối chiếu, loại bỏ dạng sinh sai. **Chỉ dùng làm bộ kiểm tra,\n     không đưa từ điển này vào sản phẩm phát hành.**\n   - License: LGPL / MPL / BSD (tri-license) cho wordlist en_US;\n     lớp đóng gói MIT\n   - https://github.com/wooorm/dictionaries\n\n6. Wiktionary EN (qua bản dump đã parse của kaikki.org)\n   - Dùng cho: nghĩa, thành ngữ, phrasal verb, phiên âm bổ sung\n   - License: CC BY-SA — đây là nguồn khiến toàn bộ dữ liệu buộc phải\n     share-alike, và là lý do CC BY-SA 4.0 không phải một lựa chọn tự do\n\n\nTUYỆT ĐỐI KHÔNG DÙNG\n---------------------\n\nKhông sử dụng dữ liệu của bất kỳ từ điển thương mại hay bộ MDX trôi nổi nào —\n**dưới mọi hình thức**, kể cả:\n\n  - sao chép trực tiếp\n  - viết lại / diễn giải (paraphrase vẫn là tác phẩm phái sinh)\n  - đưa vào prompt cho LLM để dịch hay tham khảo\n\nĐược phép dùng chúng làm **benchmark đối chiếu chất lượng** khi chấm mẫu ngẫu\nnhiên (kế hoạch §7.4) — đọc để so sánh, không đưa nội dung vào dữ liệu hay\npipeline.\n\nLý do không phải chỉ là pháp lý: điều này cho phép thichhoc.com đứng tên công\nkhai với tư cách pháp nhân, và cho phép người khác fork, sửa, phát hành lại —\nđúng hai điểm mà các bản từ điển gộp nguồn không làm được.\n\n\nGHI NGUỒN TRONG SẢN PHẨM\n-------------------------\n\nMỗi bản phát hành kèm file ATTRIBUTION.txt liệt kê đầy đủ các nguồn trên.\nDữ liệu tải về nằm trong data/source/raw/ và KHÔNG được commit vào git —\nxem data/source/MANIFEST.md để biết chính xác đã tải gì, từ đâu.\n",
+  "curation": {
+    "unchanged_original_cards": 120,
+    "duplicate_exclusions": 125,
+    "excluded_source_rows": [
+      [
+        "A2",
+        "latter",
+        "adv"
+      ],
+      [
+        "C2",
+        "porten",
+        "n"
+      ]
+    ],
+    "examples": "Ví dụ chỉ lấy khi có căn cứ khớp nghĩa. Bản dịch câu ví dụ hiện có trên các thẻ TuHoc gốc.",
+    "note": "Phân cấp của các nguồn theo từ và từ loại, không bảo đảm bao phủ từng nghĩa của từ."
+  }
+}

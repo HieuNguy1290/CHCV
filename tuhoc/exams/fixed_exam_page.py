@@ -31,9 +31,9 @@ EXAMPLE = {
 }
 
 
-def show_fixed_exams(app):
+def show_fixed_exams(app, *, cambridge=False):
     store = FixedExamStore(app.data_dir)
-    body = app.layout('Kiểm tra / Bộ đề')
+    body = app.layout('Kiểm tra / Cambridge' if cambridge else 'Kiểm tra / Bộ đề')
 
     def launch(data, preview=False):
         from tuhoc.exams.exam_pygame import run_fixed_exam
@@ -93,8 +93,9 @@ def show_fixed_exams(app):
 
     actions = tk.Frame(body, bg=COLORS['background'])
     actions.pack(fill='x', pady=(0, 12))
-    RoundedButton(actions, 'Soạn bộ đề', edit).pack(side='left')
-    RoundedButton(actions, 'Nhập gói bộ đề', import_shared).pack(side='left', padx=8)
+    if not cambridge:
+        RoundedButton(actions, 'Soạn bộ đề', edit).pack(side='left')
+        RoundedButton(actions, 'Nhập gói bộ đề', import_shared).pack(side='left', padx=8)
     listing = tk.Frame(body, bg=COLORS['background'])
     listing.pack(fill='x')
 
@@ -105,6 +106,9 @@ def show_fixed_exams(app):
             widget.destroy()
         try:
             exams = store.published()
+            if cambridge:
+                exams = [item for item in exams if item.get('series') == 'cambridge'
+                         and item.get('subject') == 'tieng_anh']
         except (OSError, ValueError) as exc:
             EmptyState(listing, str(exc)).pack(fill='x')
             return
@@ -125,7 +129,7 @@ def show_fixed_exams(app):
     refresh()
     app._fixed_morph_header = listing
     morph = getattr(app,'morph',None)
-    if morph:
+    if morph and not cambridge:
         morph.arrive('fixed-list',listing)
 
 

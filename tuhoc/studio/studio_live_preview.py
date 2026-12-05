@@ -87,8 +87,10 @@ def _render_worker(pipe, question):
         if command == 'close':
             raise EOFError
         if command == 'layout':
-            revision, layout, reset, image = payload
+            revision, layout, reset, image, *prompt = payload
             question['_pygame_image'] = image or original_image
+            if prompt and prompt[0] is not None:
+                question['prompt'] = prompt[0]
             restore_scroll = 0 if reset else latest_scroll
             pending.clear()
             raise _RestartPreview

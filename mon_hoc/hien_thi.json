@@ -8,7 +8,7 @@
   "title_color": "#400040",
   "content_color": "#000000",
   "auto_next": true,
-  "dragon_feedback_enabled": false,
+  "dragon_feedback_enabled": true,
   "ui_font_scale": "medium",
   "reduce_motion": false,
   "feedback_sound": false,
@@ -16,11 +16,16 @@
     "id": "navy",
     "image": "9b26761bcb4c.jpg"
   },
-  "flashcard_mode_en": "shuffle",
+  "flashcard_mode_en": "forward",
   "library_reading": {
     "theme": "dark",
-    "zoom": 1.0,
+    "zoom": 1.7,
     "spacing": 1.95
   },
-  "ui_appearance": "dark"
+  "ui_appearance": "forest",
+  "cooldown_seconds": 10,
+  "cooldown_color": "#fb4040",
+  "cooldown_shake": true,
+  "cooldown_flash": true,
+  "cooldown_per_question": false
 }

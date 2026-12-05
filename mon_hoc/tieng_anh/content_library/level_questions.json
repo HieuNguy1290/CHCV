@@ -15684,7 +15684,7 @@
     "id": "VioeduEng-L1-B6-Q1",
     "theme": "VioeduEng",
     "level": 1,
-    "lesson": 6,
+    "lesson": 4,
     "type": "image_sentence_fill",
     "prompt": "Look and choose:",
     "schema_version": "2.0",
@@ -15701,13 +15701,15 @@
     "answer": "sun",
     "distractors": [
       "sail"
-    ]
+    ],
+    "layout": {},
+    "audio": ""
   },
   {
     "id": "VioeduEng-L1-B6-Q2",
     "theme": "VioeduEng",
     "level": 1,
-    "lesson": 6,
+    "lesson": 4,
     "type": "listening_image_choice",
     "prompt": "Choose the correct answer:",
     "schema_version": "2.0",
@@ -15723,7 +15725,14 @@
         "label": "sail"
       }
     ],
-    "answer": "media/VioeduEng-L1-B6-Q2-option-2.png"
+    "answer": "media/VioeduEng-L1-B6-Q2-option-2.png",
+    "layout": {},
+    "options": [
+      "media/VioeduEng-L1-B6-Q2-option-1.png",
+      "media/VioeduEng-L1-B6-Q2-option-2.png"
+    ],
+    "correct_index": 1,
+    "image": ""
   },
   {
     "id": "VioeduEng-L1-B5-Q1",
@@ -15920,5 +15929,1264 @@
       "Let’s ses!"
     ],
     "answer": "Let’s see!"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.1",
+    "prompt": "Choose the correct answer:",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_image": {
+          "width": 106,
+          "y": 258,
+          "x": 119,
+          "height": 185
+        },
+        "option_0": {
+          "x": 70,
+          "y": 470,
+          "width": 150,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_2": {
+          "x": 590,
+          "y": 476,
+          "width": 150,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 330,
+          "y": 470,
+          "width": 150,
+          "height": 50,
+          "font_size": 18
+        },
+        "answer_area": {
+          "width": 699,
+          "y": 470,
+          "x": 69,
+          "height": 56
+        }
+      },
+      "extras": []
+    },
+    "options": [
+      "Stand",
+      "Him",
+      "Land"
+    ],
+    "answer": "Stand",
+    "accepted_answers": [],
+    "image": "media/câu 1.webp",
+    "audio": "media/1_1ebfd6fae634.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.2",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "option_0": {
+          "x": 344,
+          "y": 476,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "option_1": {
+          "x": 59,
+          "y": 476,
+          "width": 200,
+          "height": 50,
+          "font_size": 18
+        },
+        "question_image": {
+          "width": 222,
+          "y": 102,
+          "x": 76,
+          "height": 355
+        },
+        "question_text": {
+          "width": 574,
+          "y": 61,
+          "x": 70,
+          "height": 31
+        }
+      }
+    },
+    "options": [
+      "mother",
+      "father"
+    ],
+    "answer": "father",
+    "accepted_answers": [],
+    "image": "media/câu 2.webp",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.3",
+    "prompt": "Odd one out:",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {},
+    "options": [
+      "Sand",
+      "Kitten",
+      "Dog"
+    ],
+    "answer": "Sand",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.4",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "width": 258,
+          "y": 64,
+          "x": 73,
+          "height": 31
+        },
+        "question_image": {
+          "width": 385,
+          "y": 94,
+          "x": 97,
+          "height": 198
+        },
+        "option_1": {
+          "width": 828,
+          "y": 428,
+          "x": 65,
+          "height": 50
+        },
+        "option_0": {
+          "width": 828,
+          "y": 371,
+          "x": 65,
+          "height": 50
+        }
+      },
+      "extras": [
+        {
+          "id": "text_a981c3c93b6e498d9ddb2545ca28d117",
+          "kind": "text",
+          "text": "The sand is green.",
+          "desktop": {
+            "width": 225,
+            "y": 307,
+            "x": 70,
+            "height": 65
+          },
+          "font_size": 25,
+          "bold": true,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0,
+          "font_family": "Be Vietnam Pro"
+        }
+      ]
+    },
+    "options": [
+      "True",
+      "False"
+    ],
+    "answer": "False",
+    "accepted_answers": [],
+    "image": "media/cau 3.webp",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.5",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_text": {
+          "width": 401,
+          "y": 69,
+          "x": 60,
+          "height": 44
+        },
+        "question_image": {
+          "width": 456,
+          "y": 98,
+          "x": 67,
+          "height": 335
+        },
+        "option_1": {
+          "width": 828,
+          "y": 506,
+          "x": 59,
+          "height": 50
+        },
+        "option_0": {
+          "width": 828,
+          "y": 448,
+          "x": 59,
+          "height": 50
+        }
+      }
+    },
+    "options": [
+      "kite",
+      "sea"
+    ],
+    "answer": "kite",
+    "accepted_answers": [],
+    "image": "media/cau 5.webp",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.6",
+    "prompt": "Choose the correct answer:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "audio_player": {
+          "width": 366,
+          "y": 156,
+          "x": 240,
+          "height": 75
+        },
+        "option_1": {
+          "width": 328,
+          "y": 274,
+          "x": 485,
+          "height": 225
+        },
+        "option_0": {
+          "width": 328,
+          "y": 274,
+          "x": 95,
+          "height": 225
+        },
+        "question_text": {
+          "width": 845,
+          "y": 100,
+          "x": 51,
+          "height": 27,
+          "bold": true
+        }
+      },
+      "extras": []
+    },
+    "image_options": [
+      {
+        "image": "media/cau 6 1.webp"
+      },
+      {
+        "image": "media/cau 6 2.webp"
+      }
+    ],
+    "options": [
+      "media/cau 6 1.webp",
+      "media/cau 6 2.webp"
+    ],
+    "answer": "media/cau 6 2.webp",
+    "correct_index": 1,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "media/2_3697c6f7ddf7.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.7",
+    "prompt": "Choose the correct answer",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {},
+    "options": [
+      "Dance",
+      "Play",
+      "Sing"
+    ],
+    "answer": "Sing",
+    "accepted_answers": [],
+    "image": "media/cau 7.webp",
+    "audio": "media/3.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.8",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_text": {
+          "x": 62,
+          "width": 825,
+          "height": 31,
+          "y": 63
+        },
+        "question_image": {
+          "x": 63,
+          "width": 195,
+          "height": 195,
+          "y": 99
+        }
+      }
+    },
+    "options": [
+      "Bird",
+      "Fish",
+      "Lion"
+    ],
+    "answer": "Fish",
+    "accepted_answers": [],
+    "image": "media/cau 8.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.9",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_text": {
+          "x": 61,
+          "width": 825,
+          "height": 31,
+          "y": 61
+        },
+        "question_image": {
+          "x": 66,
+          "width": 295,
+          "height": 198,
+          "y": 92
+        }
+      }
+    },
+    "options": [
+      "Sad",
+      "San",
+      "Sand"
+    ],
+    "answer": "Sand",
+    "accepted_answers": [],
+    "image": "media/cau 9.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.10",
+    "prompt": "Choose the correct word:",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_text": {
+          "bold": true,
+          "font_size": 26
+        }
+      },
+      "extras": []
+    },
+    "blank_text": "The boat has a ....",
+    "blank_options": [
+      [
+        "sea",
+        "sail",
+        "water"
+      ]
+    ],
+    "blank_answers": [
+      "sail"
+    ],
+    "preselect": false,
+    "options": [],
+    "answer": "sail",
+    "image": "",
+    "accepted_answers": [],
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.11",
+    "prompt": "Listen and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "See you ....",
+    "blank_answers": [
+      "soon"
+    ],
+    "distractors": [
+      "xun",
+      "again",
+      "sun"
+    ],
+    "options": [
+      "soon",
+      "xun",
+      "again",
+      "sun"
+    ],
+    "answer": "soon",
+    "image": "",
+    "unordered_groups": false,
+    "audio": "media/4.mp3",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.12",
+    "prompt": "Look and choose the correct word:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": ".... eat pizza!",
+    "blank_answers": [
+      "Let's"
+    ],
+    "distractors": [
+      "Let'z",
+      "Les's"
+    ],
+    "options": [
+      "Let's",
+      "Let'z",
+      "Les's"
+    ],
+    "answer": "Let's",
+    "image": "media/cau 12.png",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0",
+    "blank_group_ids": [
+      "1"
+    ]
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.13",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "They are at the ....",
+    "blank_answers": [
+      "seaside"
+    ],
+    "distractors": [
+      "home",
+      "school"
+    ],
+    "options": [
+      "seaside",
+      "home",
+      "school"
+    ],
+    "answer": "seaside",
+    "image": "media/cau 13.png",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.14",
+    "prompt": "Listen and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "option_1": {
+          "x": 477,
+          "width": 337,
+          "height": 201,
+          "y": 315
+        },
+        "option_0": {
+          "x": 75,
+          "width": 337,
+          "height": 201,
+          "y": 315
+        },
+        "audio_player": {
+          "x": 254,
+          "width": 382,
+          "height": 92,
+          "y": 168
+        }
+      }
+    },
+    "image_options": [
+      {
+        "image": "media/cau 14 1.png"
+      },
+      {
+        "image": "media/cau 14 2.png"
+      }
+    ],
+    "options": [
+      "media/cau 14 1.png",
+      "media/cau 14 2.png"
+    ],
+    "answer": "media/cau 14 1.png",
+    "correct_index": 0,
+    "image_size": [
+      120,
+      80
+    ],
+    "accepted_answers": [],
+    "image": "",
+    "audio": "media/5.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.15",
+    "prompt": "Choose all the correct answers:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_multi_select",
+    "layout": {},
+    "options": [
+      "The sea is blue.",
+      "The sail is blue.",
+      "The sea is green.",
+      "The sail is white"
+    ],
+    "answers": [
+      "The sea is blue.",
+      "The sail is white"
+    ],
+    "answer": "The sea is blue. | The sail is white",
+    "image": "media/cau 15.png",
+    "audio": "",
+    "passage": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.16",
+    "prompt": "Look and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "layout": {
+      "version": 4,
+      "desktop": {
+        "question_image": {
+          "x": 65,
+          "width": 385,
+          "height": 258,
+          "y": 144
+        },
+        "dropdown_area": {
+          "x": 85,
+          "width": 810,
+          "height": 52,
+          "y": 430
+        },
+        "question_text": {
+          "x": 53,
+          "width": 845,
+          "height": 42,
+          "y": 88,
+          "font_size": 28,
+          "bold": true
+        }
+      },
+      "extras": []
+    },
+    "blank_text": "Look at the ....",
+    "blank_options": [
+      [
+        "wave",
+        "sand",
+        "sail"
+      ]
+    ],
+    "blank_answers": [
+      "wave"
+    ],
+    "preselect": false,
+    "options": [],
+    "answer": "wave",
+    "image": "media/cau 16.png",
+    "accepted_answers": [],
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.17",
+    "prompt": "Choose the correct answer:",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_text": {
+          "x": 62,
+          "width": 825,
+          "height": 31,
+          "y": 74
+        },
+        "question_image": {
+          "x": 65,
+          "width": 338,
+          "height": 201,
+          "y": 103
+        },
+        "option_2": {
+          "x": 65,
+          "width": 828,
+          "height": 50,
+          "y": 444
+        },
+        "option_1": {
+          "x": 65,
+          "width": 828,
+          "height": 50,
+          "y": 387
+        },
+        "option_0": {
+          "x": 65,
+          "width": 828,
+          "height": 50,
+          "y": 330
+        }
+      }
+    },
+    "options": [
+      "d",
+      "s",
+      "e"
+    ],
+    "answer": "s",
+    "accepted_answers": [],
+    "image": "media/cau 17.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.18",
+    "prompt": "Listen and choose",
+    "level": 1,
+    "lesson": 6,
+    "type": "listening_choice",
+    "layout": {},
+    "options": [
+      "Step",
+      "Left",
+      "Ctep",
+      "Prep"
+    ],
+    "answer": "Step",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "media/6_e28ed643f072.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.19",
+    "prompt": "Look and choose",
+    "level": 1,
+    "lesson": 6,
+    "type": "picture_choice",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "question_image": {
+          "x": 66,
+          "width": 250,
+          "height": 169,
+          "y": 120
+        },
+        "question_text": {
+          "x": 60,
+          "width": 825,
+          "height": 31,
+          "y": 86
+        }
+      }
+    },
+    "options": [
+      "Sandcastle",
+      "Kitchen",
+      "Backyard"
+    ],
+    "answer": "Sandcastle",
+    "accepted_answers": [],
+    "image": "media/cau 19.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.20",
+    "prompt": "Look and write:",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "input_area": {
+          "x": 164,
+          "width": 100,
+          "height": 66,
+          "y": 406
+        },
+        "question_image": {
+          "x": 66,
+          "width": 266,
+          "height": 220,
+          "y": 165
+        }
+      },
+      "extras": [
+        {
+          "id": "text_9594b4ccbdeb40f69d6a937d4d77e092",
+          "kind": "text",
+          "text": "Let's f",
+          "desktop": {
+            "x": 95,
+            "width": 225,
+            "height": 65,
+            "y": 422
+          },
+          "font_size": 25,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        },
+        {
+          "id": "text_04996a25811c4893957f25c137631b6e",
+          "kind": "text",
+          "text": "a kite!",
+          "desktop": {
+            "x": 269,
+            "width": 225,
+            "height": 65,
+            "y": 422
+          },
+          "font_size": 25,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 1
+        }
+      ]
+    },
+    "options": [],
+    "answer": "ly",
+    "accepted_answers": [
+      "ly"
+    ],
+    "image": "media/cau 20.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.21",
+    "prompt": "Choose the correct answer:",
+    "level": 1,
+    "lesson": 6,
+    "type": "inline_dropdown_fill",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "dropdown_area": {
+          "x": 70,
+          "width": 810,
+          "height": 52,
+          "y": 445
+        },
+        "question_image": {
+          "x": 70,
+          "width": 282,
+          "height": 286,
+          "y": 144
+        }
+      }
+    },
+    "blank_text": "Let's .... hide and seek!",
+    "blank_options": [
+      [
+        "play",
+        "plays",
+        "sees"
+      ]
+    ],
+    "blank_answers": [
+      "play"
+    ],
+    "preselect": false,
+    "options": [],
+    "answer": "play",
+    "image": "media/cau 21.png",
+    "accepted_answers": [],
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.22",
+    "prompt": "Look and make sentence:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "let's look .... .... ....",
+    "blank_answers": [
+      "at",
+      "the",
+      "mountain"
+    ],
+    "distractors": [
+      "sea",
+      "to",
+      "looks"
+    ],
+    "options": [
+      "at",
+      "the",
+      "mountain",
+      "sea",
+      "to",
+      "looks"
+    ],
+    "answer": "at | the | mountain",
+    "image": "media/cau 22.png",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.23",
+    "prompt": "Underline the incorrect word:",
+    "level": 1,
+    "lesson": 6,
+    "type": "sentence_underline_words",
+    "layout": {
+      "version": 2,
+      "desktop": {
+        "option_4": {
+          "x": 402,
+          "width": 68,
+          "height": 46,
+          "y": 163,
+          "font_size": 27
+        },
+        "option_3": {
+          "x": 346,
+          "width": 52,
+          "height": 46,
+          "y": 163,
+          "font_size": 27
+        },
+        "option_2": {
+          "x": 276,
+          "width": 67,
+          "height": 46,
+          "y": 163,
+          "font_size": 27
+        },
+        "option_1": {
+          "x": 213,
+          "width": 58,
+          "height": 46,
+          "y": 163,
+          "font_size": 27
+        },
+        "option_0": {
+          "x": 150,
+          "width": 59,
+          "height": 46,
+          "y": 163,
+          "font_size": 27
+        }
+      }
+    },
+    "source_text": "She can sees the cow.",
+    "correct_word_indices": [
+      2
+    ],
+    "options": [],
+    "answer": "sees",
+    "accepted_answers": [],
+    "image": "",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.24",
+    "prompt": "Look and make sentence:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": ".... .... .... ....",
+    "blank_answers": [
+      "I",
+      "love",
+      "the",
+      "beach."
+    ],
+    "distractors": [],
+    "options": [
+      "I",
+      "love",
+      "the",
+      "beach."
+    ],
+    "answer": "I | love | the | beach.",
+    "image": "media/cau 24.png",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.25",
+    "prompt": "Look and write:",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "question_text": {
+          "x": 65,
+          "width": 825,
+          "height": 31,
+          "y": 44
+        },
+        "question_image": {
+          "x": 68,
+          "width": 267,
+          "height": 167,
+          "y": 76
+        },
+        "input_area": {
+          "x": 234,
+          "width": 100,
+          "height": 51,
+          "y": 294
+        }
+      },
+      "extras": [
+        {
+          "id": "text_062577d8c6bc40508bb0674298aefe20",
+          "kind": "text",
+          "text": "Let's",
+          "desktop": {
+            "x": 176,
+            "width": 225,
+            "height": 65,
+            "y": 301
+          },
+          "font_size": 27,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        },
+        {
+          "id": "text_a414b5545bc84861bd0c24ae0f2ca010",
+          "kind": "text",
+          "text": "soccer.",
+          "desktop": {
+            "x": 338,
+            "width": 225,
+            "height": 65,
+            "y": 300
+          },
+          "font_size": 27,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 1
+        }
+      ]
+    },
+    "options": [],
+    "answer": "play",
+    "accepted_answers": [
+      "play"
+    ],
+    "image": "media/cau 25.png",
+    "audio": "",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.26",
+    "prompt": "Make the correct sentence:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": ".... .... .... .... ....!",
+    "blank_answers": [
+      "Let's",
+      "look",
+      "at",
+      "the",
+      "tree"
+    ],
+    "distractors": [
+      "plays",
+      "looking",
+      "Les't"
+    ],
+    "options": [
+      "Let's",
+      "look",
+      "at",
+      "the",
+      "tree",
+      "plays",
+      "looking",
+      "Les't"
+    ],
+    "answer": "Let's | look | at | the | tree",
+    "image": "",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.27",
+    "prompt": "Listen and choose:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": "Jack: Hi Emma, .... up, please!\nEmma: OK!",
+    "blank_answers": [
+      "stand"
+    ],
+    "distractors": [
+      "sand",
+      "xtand",
+      "tand"
+    ],
+    "options": [
+      "stand",
+      "sand",
+      "xtand",
+      "tand"
+    ],
+    "answer": "stand",
+    "image": "",
+    "unordered_groups": false,
+    "audio": "media/7_d1290e976596.mp3",
+    "accepted_answers": [],
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.28",
+    "prompt": "Listen and write:",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "input_area": {
+          "x": 200,
+          "width": 108,
+          "height": 56,
+          "y": 306
+        }
+      },
+      "extras": [
+        {
+          "id": "text_163c6c2ead6842fbb9db62af00103902",
+          "kind": "text",
+          "text": "I love the",
+          "desktop": {
+            "x": 93,
+            "width": 225,
+            "height": 65,
+            "y": 316
+          },
+          "font_size": 27,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        }
+      ]
+    },
+    "options": [],
+    "answer": "sea",
+    "accepted_answers": [
+      "sea"
+    ],
+    "image": "",
+    "audio": "media/8_6fbd13e18492.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.29",
+    "prompt": "Listen and write",
+    "level": 1,
+    "lesson": 6,
+    "type": "fill",
+    "layout": {
+      "version": 3,
+      "desktop": {
+        "input_area": {
+          "x": 419,
+          "width": 100,
+          "height": 66,
+          "y": 299
+        }
+      },
+      "extras": [
+        {
+          "id": "text_ac5ba89716df4de38e2d7c9c21d7e7c6",
+          "kind": "text",
+          "text": "I want to go to the",
+          "desktop": {
+            "x": 222,
+            "width": 225,
+            "height": 65,
+            "y": 316
+          },
+          "font_size": 25,
+          "bold": false,
+          "italic": false,
+          "color": "#1e293b",
+          "bg": "",
+          "align": "left",
+          "z": 0
+        }
+      ]
+    },
+    "options": [],
+    "answer": "sea",
+    "accepted_answers": [
+      "sea"
+    ],
+    "image": "",
+    "audio": "media/9_48b13cabddac.mp3",
+    "schema_version": "2.0"
+  },
+  {
+    "theme": "VioeduEng",
+    "id": "veng6.30",
+    "prompt": "Look and make the correct word:",
+    "level": 1,
+    "lesson": 6,
+    "type": "image_letter_pick",
+    "layout": {},
+    "blank_text": ".... .... .... ....",
+    "blank_answers": [
+      "s",
+      "a",
+      "n",
+      "d"
+    ],
+    "distractors": [
+      "e",
+      "m",
+      "t"
+    ],
+    "options": [
+      "s",
+      "a",
+      "n",
+      "d",
+      "e",
+      "m",
+      "t"
+    ],
+    "answer": "s | a | n | d",
+    "image": "media/cau 30.png",
+    "unordered_groups": false,
+    "audio": "",
+    "accepted_answers": []
   }
 ]

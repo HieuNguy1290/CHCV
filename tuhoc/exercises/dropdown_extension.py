@@ -85,11 +85,13 @@ def run(question):
     prompt = TextBlock(question.get('prompt') or 'Chọn đáp án thích hợp để điền vào ô trống.',
                        layout_element(question, 'question_text'), font, 23, (55, 96, 850), 33)
     bottom = prompt.flow_bottom
+    bottom = page.place_audio(question, bottom, small)
     image_geometry = layout_element(question, 'question_image')
     image_rect = None
+    image_frame = None
     if picture is not None and image_geometry:
         from tuhoc.studio.layout_images import pygame_image
-        picture, image_rect, _ = pygame_image(question['_pygame_image'], image_geometry,
+        picture, image_rect, image_frame = pygame_image(question['_pygame_image'], image_geometry,
                                                (0, 0, *picture.get_size()))
     note=image_message(question,picture)
     media_height=picture.get_height()+22 if picture else 32 if note else 0
@@ -119,6 +121,7 @@ def run(question):
             screen.fill(bg)
             pygame.draw.rect(screen,'white',(25,25,910,screen.get_height()-50),border_radius=18)
             prompt.draw(screen, navy)
+            page.draw_audio()
             if picture:screen.blit(picture,image_rect or picture.get_rect(midtop=(480,group_top)))
             elif note:screen.blit(small.render(note,True,(140,90,90)),(55,group_top))
             screen.blit(font.render('Trả lời:',True,navy),(max(30,field_x-110),field_y+10))
@@ -158,11 +161,11 @@ def run(question):
             if question.get('_studio_scene'):
                 from tuhoc.studio.studio_live_preview import option_rects, text_rect
                 regions = {'question_text': text_rect(prompt), 'dropdown_area': field,
-                           'question_image': (image_rect or picture.get_rect(midtop=(480, group_top))) if picture else None,
+                           'question_image': image_frame or (image_rect or picture.get_rect(midtop=(480, group_top))) if picture else None,
                            'answer_menu': menu_rect if opened else None}
                 regions.update(option_rects(menu))
             page.frame(question, regions)
-            for event in page.events(scroll_enabled=not opened):
+            for event in page.events(scroll_enabled=not opened, audio_enabled=not opened):
                 if event.type==pygame.QUIT:return None
                 if event.type==pygame.KEYDOWN:
                     if event.key==pygame.K_ESCAPE:return None
@@ -183,4 +186,5 @@ def run(question):
                     else:opened=False
             clock.tick(45)
     finally:
+        page.stop_audio()
         pass  # Session worker owns the shared SDL display

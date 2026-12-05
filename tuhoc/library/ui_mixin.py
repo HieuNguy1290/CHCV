@@ -116,6 +116,11 @@ class LibraryMixin:
             heading = tk.Frame(body, bg=body.cget('bg'))
             heading.pack(fill='x', pady=(0, 10))
             self.label(heading, 'Thư viện luyện tập', 16, True).pack(side='left')
+            if self.lang in ('en', 'vi'):
+                from tuhoc.library.writing_view import show_writing
+                label = 'Viết' if self.lang == 'vi' else 'Writing'
+                self.action_button(heading, label, lambda: self._navigate_to(
+                    lambda: show_writing(self, mode))).pack(side='right', padx=(8, 0))
             self.action_button(heading, '＋ Chủ đề mới', lambda: edit_topic(
                 self, store, None, self._library_subject(), lambda topic: self.library_page(mode),
             )).pack(side='right')

@@ -1,4 +1,4 @@
-"""Entry page for the two exam modes."""
+"""Entry page for the exam modes."""
 
 import tkinter as tk
 
@@ -15,6 +15,9 @@ def show_exam_modes(app):
         ('Kiểm tra', 'Ngân hàng câu hỏi', 'Tạo đề theo môn, Level, Lesson và tỷ lệ M1–M5.',
          app.open_bank_exam),
     )
+    if getattr(app, 'lang', None) == 'en':
+        choices += (('Cambridge', 'IELTS Academic', 'Luyện đề Reading theo bộ Cambridge.',
+                     lambda: app._navigate_to(app.cambridge_exam_page)),)
     buttons = []
     for index, (name, heading, description, command) in enumerate(choices):
         grid.columnconfigure(index, weight=1, uniform='exam-mode')
@@ -38,6 +41,5 @@ def show_exam_modes(app):
         button.pack(pady=(14, 0))
         buttons.append(button)
     for index, button in enumerate(buttons):
-        other = buttons[1 - index]
-        button.bind('<Left>', lambda _event, target=other: target.focus_set())
-        button.bind('<Right>', lambda _event, target=other: target.focus_set())
+        button.bind('<Left>', lambda _event, target=buttons[index - 1]: target.focus_set())
+        button.bind('<Right>', lambda _event, target=buttons[(index + 1) % len(buttons)]: target.focus_set())

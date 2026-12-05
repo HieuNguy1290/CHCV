@@ -42,7 +42,10 @@ def resize_rect(start, mode, dx, dy, screen, *, keep_ratio=False):
     return {**start,'x':x,'y':y,'width':right-x,'height':bottom-y}
 
 
-def edit_layout(parent, question, initial=None, *, preview=None, templates=None, clipboard=None, live_question=None):
+def edit_layout(parent, question, initial=None, *, preview=None, templates=None, clipboard=None,
+                live_question=None, on_prompt_saved=None):
+    question = dict(question)
+    saved_prompt = str(question.get('prompt') or '')
     """Open a modal editor. Return validated layout, or None if cancelled."""
     initial = validate_layout(initial or {})
     stored = initial
@@ -503,9 +506,12 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             result.update(version=3, extras=list(extras.values()))
         return validate_layout(result)
 
-    def dirty():
+    def layout_dirty():
         return (desktop_layout != saved_layout or mobile_layout != saved_mobile
                 or extras != saved_extras or pending_image is not None)
+
+    def dirty():
+        return layout_dirty() or str(question.get('prompt') or '') != saved_prompt
 
     def show_frame(size, pixels):
         nonlocal preview_image
@@ -520,12 +526,16 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             if hasattr(parent, 'media_file'):
                 win.media_file = parent.media_file
             current_layout = draft()
+            current_prompt = question.get('prompt', '')
 
             def show_current_frame(size, pixels):
-                if draft() == current_layout:
+                if draft() == current_layout and question.get('prompt', '') == current_prompt:
                     show_frame(size, pixels)
 
-            preview(current_layout, win, show_current_frame)
+            if on_prompt_saved is None:
+                preview(current_layout, win, show_current_frame)
+            else:
+                preview(current_layout, win, show_current_frame, prompt_override=current_prompt)
         except (ValueError, RuntimeError, OSError) as exc:
             messagebox.showwarning('Xem trước', str(exc), parent=win)
 
@@ -534,7 +544,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         if live_renderer is None or working is mobile_layout or practice:
             return
         try:
-            target = (draft(), str(pending_image) if pending_image else None)
+            target = (draft(), str(pending_image) if pending_image else None, question.get('prompt'))
         except ValueError:
             return
         changed = target != requested
@@ -554,9 +564,9 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             # render in flight so continuous pointer motion cannot starve it.
             return
         sent_revision += 1
-        layout, image = requested
+        layout, image, prompt = requested
         sent_layout = layout
-        send_live('layout', (sent_revision, layout, reset, image))
+        send_live('layout', (sent_revision, layout, reset, image, prompt))
 
     def send_live(command, payload=None):
         nonlocal scene_error
@@ -649,7 +659,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         if menu_button is not None:
             menu_button.state(['disabled'] if practice else ['!disabled'])
         practice_button.configure(text='Chỉnh bố cục' if practice else 'Thử làm bài')
-        requested = (draft(), str(pending_image) if pending_image else None)
+        requested = (draft(), str(pending_image) if pending_image else None, question.get('prompt'))
         send_live('play', practice)
         if live_job is not None:
             win.after_cancel(live_job)
@@ -727,7 +737,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         redraw()
 
     def capture():
-        return deepcopy(desktop_layout), deepcopy(mobile_layout), deepcopy(extras), locked.copy(), hidden.copy(), image_path, pending_image
+        return (deepcopy(desktop_layout), deepcopy(mobile_layout), deepcopy(extras), locked.copy(),
+                hidden.copy(), image_path, pending_image, question.get('prompt'))
 
     def snapshot():
         nonlocal preview_image
@@ -829,10 +840,10 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         if 0 <= value <= 80:
             change_text_style(line_spacing=value)
 
-    def edit_text_ranges():
+    def edit_text_ranges(key=None):
         from tuhoc.studio.studio_text_format import display_text, open_text_format
 
-        key = active[0]
+        key = key or active[0]
         if not key or key in locked:
             return
         source = extras[key] if key in extras else current(key)
@@ -861,35 +872,75 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         return 'break'
 
     def edit_text(event):
-        nonlocal edit_widget, finish_text_edit
         key, mode = hit(canvas.canvasx(event.x), canvas.canvasy(event.y))
-        if practice or mode != 'move' or key not in extras or key in locked:
+        if mode == 'move' and key == 'question_text' and not practice and key not in locked:
+            return format_prompt()
+        if mode != 'move' or not can_edit_text(key):
             return down(event)
+        return open_text_editor(key)
+
+    def format_prompt():
+        release()
+        select('question_text')
+        redraw()
+        edit_text_ranges('question_text')
+        return 'break'
+
+    def edit_selected_text(_event):
+        if practice or active[0] in locked:
+            return
+        if active[0] == 'question_text':
+            return format_prompt()
+        if can_edit_text(active[0]):
+            return open_text_editor(active[0])
+
+    def can_edit_text(key):
+        return (not practice and key in boxes and key not in locked
+                and (key in extras or key == 'question_text' and on_prompt_saved is not None))
+
+    def open_text_editor(key):
+        nonlocal edit_widget, finish_text_edit
         if edit_widget is not None:
             return 'break'
         release()
+        select(key)
         x1,y1,x2,y2 = boxes[key]
+        is_prompt = key == 'question_text'
+        original = str(question.get('prompt') or '') if is_prompt else extras[key]['text']
         editor = tk.Text(canvas, wrap='word', undo=True, height=2)
         edit_widget = editor
-        editor.insert('1.0', extras[key]['text'])
+        editor.insert('1.0', original)
         editor.tag_add('sel', '1.0', 'end-1c')
         window = canvas.create_window(x1,y1,window=editor,anchor='nw',
-                                      width=max(70,x2-x1),height=max(36,y2-y1))
+                                      width=max(160 if is_prompt else 70,x2-x1),
+                                      height=max(76 if is_prompt else 36,y2-y1))
         def finish(commit, refocus=True):
             nonlocal edit_widget, finish_text_edit
             if edit_widget is not editor:
                 return 'break'
             value = editor.get('1.0','end-1c')
-            if commit and len(value) > 500:
-                status.set('Hộp văn bản có tối đa 500 ký tự.')
+            if is_prompt:
+                value = value.strip()
+            error = ''
+            if is_prompt and not value and question.get('type') != 'picture_missing_letters':
+                error = 'Đề bài không được để trống.'
+            elif not is_prompt and len(value) > 500:
+                error = 'Hộp văn bản có tối đa 500 ký tự.'
+            if commit and error:
+                status.set(error)
                 editor.after_idle(editor.focus_set)
                 return False
             edit_widget = None
             finish_text_edit = None
             canvas.delete(window)
             editor.destroy()
-            if commit:
-                change_text_style(target=key, text=value)
+            if commit and value != original:
+                if is_prompt:
+                    snapshot()
+                    question['prompt'] = value
+                    redraw()
+                else:
+                    change_text_style(target=key, text=value)
             if refocus:
                 canvas.focus_set()
             return True
@@ -897,10 +948,12 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         def edit_key(commit):
             finish(commit)
             return 'break'
-        editor.bind('<Return>',lambda _e:edit_key(True))
+        editor.bind('<Control-Return>' if is_prompt else '<Return>',lambda _e:edit_key(True))
         editor.bind('<Escape>',lambda _e:edit_key(False))
         editor.bind('<FocusOut>',lambda _e:finish(True, False))
         editor.focus_set()
+        if is_prompt:
+            status.set('Enter xuống dòng · Ctrl+Enter xác nhận · Esc hủy sửa')
         return 'break'
 
     handles = {'nw':(0,0), 'n':(.5,0), 'ne':(1,0), 'w':(0,.5),
@@ -1090,7 +1143,15 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             for name,(rx,ry) in handles.items():
                 if abs(x-(a+rx*(c-a)))<=10 and abs(y-(b+ry*(d-b)))<=10:
                     return selected,name
+        # Broad answer areas are grouping controls. They must not intercept a
+        # click on the audio player when the user places it inside that area.
+        audio_overlap = 'audio_player' in boxes and 'audio_player' in block_order
+        if audio_overlap:
+            a,b,c,d = boxes['audio_player']
+            audio_overlap = a <= x <= c and b <= y <= d
         for el in reversed(block_order):
+            if audio_overlap and el in {'answer_area', 'word_bank', 'answer_passage'}:
+                continue
             a,b,c,d=boxes[el]
             if a<=x<=c and b<=y<=d:
                 return el,('se' if len(selected_keys)<=1 and el not in locked and x>=c-12 and y>=d-12 else 'move')
@@ -1348,6 +1409,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         hidden.clear()
         hidden.update(state[4])
         image_path,pending_image=state[5:7]
+        question['prompt'] = state[7]
         sync_elements()
         for el in elements:
             expand_to(current(el))
@@ -1415,6 +1477,10 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         if old is not None:
             old.destroy()
         menu=win._studio_menu=tk.Menu(win,tearoff=False)
+        if key == 'question_text' and not practice and key not in locked:
+            menu.add_command(label='Định dạng chữ trong đề bài', command=format_prompt)
+            if can_edit_text(key):
+                menu.add_command(label='Sửa nội dung đề bài', command=lambda: open_text_editor(key))
         if key in extras:
             for label,sign in (('Đưa lên trước',1),('Đưa xuống sau',-1)):
                 def change_layer(sign=sign):
@@ -1467,7 +1533,8 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
                 restore((
                     {el:to_relative(rect,DESKTOP) for el,rect in preset['desktop'].items()},
                     {el:to_relative(rect,MOBILE) for el,rect in preset.get('mobile',{}).items()},
-                    {extra['id']:extra for extra in preset.get('extras',[])},set(),set(),image_path,pending_image))
+                    {extra['id']:extra for extra in preset.get('extras',[])},set(),set(),image_path,
+                    pending_image,question.get('prompt')))
                 return
             working.clear()
             working.update({el:to_relative(rect,DESKTOP) for el,rect in
@@ -1521,7 +1588,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     def restore_saved():
         if dirty():
             snapshot()
-            restore((saved_layout,saved_mobile,saved_extras,set(),set(),original_image,None))
+            restore((saved_layout,saved_mobile,saved_extras,set(),set(),original_image,None,saved_prompt))
 
     def cancel():
         if finish_text_edit is not None and not finish_text_edit(True, False):
@@ -1533,13 +1600,13 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
         win.destroy()
 
     def save():
-        nonlocal stored, saved_layout, saved_mobile, saved_extras, original_image, pending_image
+        nonlocal stored, saved_layout, saved_mobile, saved_extras, original_image, pending_image, saved_prompt
         if finish_text_edit is not None and not finish_text_edit(True, False):
             return
         release()
         try:
             validate_layout(working)
-            saved = draft() if dirty() else stored
+            saved = draft() if layout_dirty() else stored
             if pending_image is not None:
                 from shutil import copyfile
                 copyfile(pending_image, clipboard)
@@ -1547,6 +1614,10 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
             messagebox.showerror('Bố cục không hợp lệ', str(exc), parent=win)
             return
         stored = result[0] = saved
+        prompt = str(question.get('prompt') or '')
+        if on_prompt_saved is not None and prompt != saved_prompt:
+            on_prompt_saved(prompt)
+        saved_prompt = prompt
         saved_layout, saved_mobile, saved_extras = deepcopy((desktop_layout, mobile_layout, extras))
         original_image = image_path
         pending_image = None
@@ -1603,6 +1674,7 @@ def edit_layout(parent, question, initial=None, *, preview=None, templates=None,
     canvas.bind('<ButtonRelease-1>', release)
     canvas.bind('<Motion>', hover)
     canvas.bind('<Double-Button-1>',edit_text)
+    canvas.bind('<F2>', edit_selected_text)
     canvas.bind('<Key-t>', lambda event: live_key(event) if practice else add_text())
     canvas.bind('<KeyPress>', live_key)
     canvas.bind('<Control-d>',duplicate)

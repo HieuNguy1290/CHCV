@@ -85,6 +85,7 @@ def run(question):
     page=Page(screen)
     lines=wrap_rich(question.get('prompt') or 'Nhìn hình và ghi đáp án',font,max(80,text_layout.get('width',850)-12) if text_layout else 850)
     prompt_bottom=95+len(wrap_rich(question.get('prompt') or 'Nhìn hình và ghi đáp án', natural_font, 850))*32
+    prompt_bottom = page.place_audio(question, prompt_bottom, small)
     note=image_message(question,picture)
     image_height=natural_picture.get_height()+22 if picture else 32 if note else 0
     group_top=block_top(prompt_bottom,image_height+80)
@@ -119,6 +120,7 @@ def run(question):
             else:
                 for i,text in enumerate(lines):
                     draw_rich(screen,font,text,navy,prompt_x,prompt_y+i*32)
+            page.draw_audio()
             zoom_hit=None
             if picture:
                 image_rect=authored_rect or picture.get_rect(midtop=(480,group_top))
@@ -145,7 +147,7 @@ def run(question):
                 regions = {'question_text': text_rect(prompt) if text_layout else (prompt_x, prompt_y, 850, len(lines)*32),
                            'question_image': (authored_frame or image_rect) if picture else None, 'input_area': field}
             page.frame(question, regions)
-            for event in page.events():
+            for event in page.events(audio_enabled=not zoom_open):
                 if zoom_open:
                     if event.type in (pygame.MOUSEBUTTONDOWN,pygame.QUIT) or (event.type==pygame.KEYDOWN and event.key==pygame.K_ESCAPE):zoom_open=False
                     continue
@@ -166,6 +168,7 @@ def run(question):
                     if input_layout:active=field.collidepoint(event.pos)
             clock.tick(45)
     finally:
+        page.stop_audio()
         pygame.key.stop_text_input()
         pygame.key.set_repeat()
         # Close the SDL window on the same worker thread that created it.

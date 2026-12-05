@@ -28,13 +28,17 @@ def stage_content(destination):
         path = Path(name)
         puzzle = path.is_relative_to(Path('Games/Puzzle/portable-windows'))
         puzzle_icon = path.as_posix() == 'Games/Puzzle/web/icon-192.png'
-        if not (puzzle or puzzle_icon) and (
+        toan_thu_game = path.as_posix() == 'assets/toan_thu/main.html'
+        cefr_resource = (path.parent == Path('mon_hoc/tieng_anh/content_library/flashcards_cefr')
+                         and path.name in {'A1.json', 'A2.json', 'B1.json', 'B2.json', 'C1.json', 'C2.json',
+                                           'sources.json'})
+        if not (puzzle or puzzle_icon or toan_thu_game) and (
             path.parts[0] not in DATA_ROOTS or path.suffix.lower() not in DATA_TYPES
         ):
             continue
-        if any(PRIVATE.search(part) for part in path.parts):
+        if not cefr_resource and any(PRIVATE.search(part) for part in path.parts):
             continue
-        if (not puzzle and path.suffix.lower() == '.json'
+        if (not (puzzle or cefr_resource) and path.suffix.lower() == '.json'
                 and path.name not in CONTENT_JSON
                 and not (path.parts[0] == 'assets' and path.name == 'theme.json')):
             continue

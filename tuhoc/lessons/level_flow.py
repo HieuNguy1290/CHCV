@@ -34,6 +34,27 @@ def load_rows(data_dir,name,base):
 def save_rows(data_dir,name,rows):
     path=library_file(data_dir,name);path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding='utf-8')
+
+
+def question_row_id(row, number):
+    if row.get('id'):
+        return str(row['id'])
+    theme = str(row.get('theme', '')).strip()
+    if theme in ('family', 'Family'):
+        theme = 'Family & Friends'
+    try:
+        level = int(row.get('level'))
+    except (ValueError, TypeError):
+        return None
+    return f'questions:{theme}:{level}:{row.get("word", row.get("order", number))}'
+
+
+def question_rows_for_edit(data_dir):
+    path = library_file(data_dir, 'questions')
+    rows = json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else load_rows(data_dir, 'questions', None)
+    if not isinstance(rows, list):
+        raise ValueError('Kho bài tập phải là danh sách câu hỏi.')
+    return rows
 def validate_level(v):
     n=int(v)
     if n<1:raise ValueError('Level phải từ 1 trở lên.')
@@ -1561,7 +1582,7 @@ class LevelFlowMixin:
             own_image = typ in {
                 'picture_missing_letters', 'sentence_gaps', 'image_multi_select',
                 'image_write_answer', 'image_underline_choice',
-                'sentence_underline_words', 'dropdown_fill_blank',
+                'dropdown_fill_blank',
                 'multi_fill_blanks', 'inline_dropdown_fill', 'image_letter_pick',
                 'image_sentence_fill',
             }
@@ -1590,12 +1611,15 @@ class LevelFlowMixin:
                 self.update_idletasks()
                 typ = kind_var.get()
                 # Resolve the edited record by its stable ID, not a stale list index.
-                current_questions = self._levels('questions')
+                root = self.curriculum.data_dir
+                current_questions = question_rows_for_edit(root)
+                identities = [question_row_id(row, number) if isinstance(row, dict) else None
+                              for number, row in enumerate(current_questions, 1)]
                 edit_index = None
                 if selected['index'] is not None:
                     original_id = selected.get('id')
-                    matches = [i for i, q in enumerate(current_questions)
-                               if str(q.get('id')) == str(original_id)] if original_id is not None else []
+                    matches = [i for i, identity in enumerate(identities)
+                               if identity == str(original_id)] if original_id is not None else []
                     if len(matches) != 1:
                         raise ValueError('Câu hỏi đang sửa đã bị xóa hoặc danh sách đã thay đổi. Hãy chọn lại câu hỏi trước khi lưu.')
                     edit_index = matches[0]
@@ -1668,22 +1692,23 @@ class LevelFlowMixin:
                     if audio_file is None or not Path(audio_file).is_file():
                         raise ValueError('Không tìm thấy file nghe đã import. Hãy chọn lại file âm thanh.')
                 # Work on a copy: failed validation must never mutate cached questions.
-                items = [dict(item) for item in current_questions]
+                items = current_questions.copy()
                 if edit_index is None: items.append(obj)
                 else: items[edit_index] = obj
                 # Persist first, then verify both disk and the curriculum cache.
                 # A successful button callback alone is not proof of a saved question.
                 if edit_index is None and not obj.get('id'):
                     raise ValueError('Cần nhập mã câu hỏi.')
-                if sum(str(q.get('id')) == str(obj['id']) for q in items) != 1:
+                if any(identity == str(obj['id']) and i != edit_index for i, identity in enumerate(identities)):
                     raise ValueError('Mã câu hỏi bị trùng; vui lòng dùng mã duy nhất.')
-                save_rows(self.curriculum.data_dir, 'questions', items)
+                commit_json({library_file(root, 'questions'): items})
                 disk_rows = load_rows(self.curriculum.data_dir, 'questions', None)
-                if not any(str(q.get('id')) == str(obj['id']) and q.get('prompt') == obj['prompt'] for q in disk_rows):
+                persisted = next((q for q in disk_rows if isinstance(q, dict)
+                                  and str(q.get('id')) == str(obj['id']) and q.get('prompt') == obj['prompt']), None)
+                if persisted is None:
                     raise OSError('Không xác nhận được câu hỏi trong file dữ liệu.')
                 # Verify that the actual JSON record retained the edited layout,
                 # not merely its id and prompt.  Do not report success on loss.
-                persisted = next(q for q in disk_rows if str(q.get('id')) == str(obj['id']))
                 if get_layout(persisted) != get_layout(obj):
                     raise OSError('Bố cục câu hỏi chưa được ghi đầy đủ vào JSON.')
                 self.curriculum.reload()
@@ -1728,9 +1753,9 @@ class LevelFlowMixin:
                          if type_widget.get() in type_names else kind_var.get())
             type_widget.set(type_names[QUESTION_TYPES.index(kind_var.get())])
             rebuild()
-        def preview_question(layout_override=None):
+        def preview_question(layout_override=None, *, prompt_override=None):
             typ = kind_var.get()
-            prompt = get(controls['prompt'])
+            prompt = get(controls['prompt']) if prompt_override is None else prompt_override
             question = {'type': typ, 'prompt': prompt if typ == 'picture_missing_letters' else prompt or 'Xem trước bài tập'}
             if typ in NEW_TYPES:
                 question.update(entries['_collect_new']())
@@ -1777,9 +1802,9 @@ class LevelFlowMixin:
             question['layout'] = get_layout({'layout': pending_layout['value'] if layout_override is None else layout_override})
             return question
 
-        def preview(layout_override=None, owner=None, on_frame=None):
+        def preview(layout_override=None, owner=None, on_frame=None, *, prompt_override=None):
             try:
-                question = preview_question(layout_override)
+                question = preview_question(layout_override, prompt_override=prompt_override)
                 import tuhoc.exercises.pygame_exercises as pygame_exercises
 
                 if not pygame_exercises.launch(owner or self, question, lambda _answer: None,
@@ -1832,7 +1857,8 @@ class LevelFlowMixin:
                 with TemporaryDirectory(prefix='tuhoc-clipboard-') as scratch:
                     clipboard = Path(scratch) / f'clipboard-{uuid4().hex}.png' if can_paste else None
                     updated = edit_layout(self,question,pending_layout['value'],
-                                          preview=preview,templates=templates,clipboard=clipboard, live_question=live_question)
+                                          preview=preview,templates=templates,clipboard=clipboard, live_question=live_question,
+                                          on_prompt_saved=lambda prompt: put(controls['prompt'], prompt))
                     if updated is not None:
                         if clipboard is not None and clipboard.is_file():
                             put(entries['image'],store_media(clipboard))

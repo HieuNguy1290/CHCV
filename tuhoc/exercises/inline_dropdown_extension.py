@@ -252,6 +252,7 @@ def run(question):
     prompt = TextBlock(question.get('prompt') or 'Chọn đáp án đúng:',
                        layout_element(question, 'question_text'), font, 22, (52, 109, 845), 27, 3)
     prompt_bottom = prompt.flow_bottom
+    prompt_bottom = page.place_audio(question, prompt_bottom, small)
     pic_top = prompt_bottom + 8
     sentence_top = (pic_top + natural_image_height + 30) if picture else prompt_bottom + 34
     if answer_layout and 'y' in answer_layout:
@@ -278,6 +279,7 @@ def run(question):
             pygame.draw.rect(surface, 'white', (25, 25, 910, surface.get_height()-50), border_radius=18)
             idx = max(1, int(question.get('_index') or 1)); tot = max(1, int(question.get('_total') or 1))
             prompt.draw(surface, navy)
+            page.draw_audio()
             zoom_rects = []; fields = {}
             if picture:
                 pr = image_rect or picture.get_rect(topleft=(left, pic_top))
@@ -360,7 +362,7 @@ def run(question):
                            'answer_menu': mr if opened is not None and opened in fields else None}
                 regions.update(option_rects(((rect, i) for i, rect in fields.items()), 'slot'))
             page.frame(question, regions)
-            for event in page.events(scroll_enabled=(opened is None and zoom is None)):
+            for event in page.events(scroll_enabled=(opened is None and zoom is None), audio_enabled=(opened is None and zoom is None)):
                 if zoom:
                     if event.type in (pygame.MOUSEBUTTONDOWN, pygame.QUIT) or (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE):
                         zoom = None
@@ -405,4 +407,5 @@ def run(question):
                     opened = None
             clock.tick(30)
     finally:
+        page.stop_audio()
         pass  # Session worker owns the shared SDL display

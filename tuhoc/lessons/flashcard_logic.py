@@ -141,7 +141,19 @@ def face_content(card, side):
     word = (str(card.get('word') or ''), card.get('word_image') or '')
     meaning = (str(card.get('meaning') or ''), card.get('meaning_image') or '')
     first, second = (meaning, word) if card.get('direction') == 'reverse' else (word, meaning)
-    return first if side == 'front' else second
+    if side == 'front':
+        return first
+    if card.get('example'):
+        lines = (second[0], card['example'], card.get('translation'))
+        return ('\n'.join(line for line in lines if line), second[1])
+    return second
+
+
+def review_schedule(interval_days, rating, now):
+    if rating == 'again':
+        return 0, now + 10 * 60
+    days = max(1, (interval_days or 1) * (2 if rating == 'good' else 1))
+    return days, now + days * 86400
 
 
 def fit_lines(text, sizes, measure, line_height, max_w, max_h, max_lines=8):

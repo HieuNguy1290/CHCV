@@ -1,0 +1,2190 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}
+.eq{display:grid;grid-template-columns:repeat(2,58px)} @media(max-width:640px){.eq{grid-template-columns:repeat(5,1fr)}.eq .slot{width:auto}}
+</style></head><body>
+<title>Toán Thủ - Ver 10.0.0</title>
+<meta name="claude:viewport-fit-sides" content="cover"><meta name="theme-color" content="#070b1c">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;600&display=swap">
+<style>
+/* Layout: sân 16:9 ở trên, bàn phím số ở dưới. Một giao diện đêm duy nhất. */
+:root{color-scheme:dark;--bg:#10162b;--panel:#1b2444;--line:#34427a;--text:#eef2ff;--dim:#a8b3dc;--gold:#ffc53d;--ok:#5ee6a0;--bad:#ff6b6b;
+--head:"Baloo 2",system-ui,sans-serif;--body:"Be Vietnam Pro",system-ui,sans-serif}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body)}
+#app{height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#wrap{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;aspect-ratio:16/9;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:#0b1022}
+canvas{display:block;width:100%;height:100%}
+#battleExp{position:absolute;left:1.041667%;bottom:1.851852%;height:max(8px,2.4%);box-sizing:border-box;border:1px solid #9e7838;border-radius:999px;background:#101632;touch-action:manipulation}
+#battleExpFill{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ff9d2e,#ffe27a);transform-origin:left}
+#battleExpTip{display:none;position:absolute;left:0;bottom:calc(100% + 6px);padding:5px 9px;border:1px solid #9e7838;border-radius:6px;background:#101632;color:#ffe6a6;font-size:13px;white-space:nowrap;pointer-events:none}
+#battleExp:is(:hover,:focus-visible) #battleExpTip{display:block}
+button{font-family:var(--head);font-weight:600;color:var(--text);background:var(--panel);border:2px solid var(--line);border-radius:8px;cursor:pointer;touch-action:manipulation;user-select:none}
+button:hover{border-color:var(--dim)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#pad{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;width:100%;max-width:880px}
+#pad button{font-size:22px;height:48px;padding:0;font-variant-numeric:tabular-nums}
+#pad .fire{background:var(--gold);border-color:var(--gold);color:#2a1c00}
+.screen{position:fixed;inset:0;background:rgba(9,13,28,.94);display:flex;overflow:auto;z-index:5;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.box{margin:auto;width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;text-align:center}
+h1{font-family:var(--head);font-weight:800;font-size:clamp(28px,7vw,44px);margin:0;color:var(--gold);line-height:1.15}
+p{margin:0;color:var(--dim);line-height:1.5}
+.label{font-size:13px;font-weight:600;color:var(--dim);text-align:left;margin-bottom:6px}
+.row{display:grid;gap:8px}
+.ops{grid-template-columns:repeat(4,1fr)}
+.lv{grid-template-columns:repeat(4,1fr)}
+.sp{grid-template-columns:repeat(3,1fr)}
+.lg{grid-template-columns:repeat(2,1fr)}
+.stat{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;text-align:left;background:var(--panel);border-radius:8px;padding:10px 12px}
+.stat b{font-family:var(--head);font-size:18px}
+.stat span{display:block;font-size:13px;color:var(--dim)}
+.stat button{min-width:52px;height:44px;font-size:17px;border-color:var(--dim)}
+button:disabled{opacity:.35;cursor:default}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold)}
+summary{cursor:pointer;padding:8px;color:var(--text)}
+.scroll{max-height:240px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--panel)}
+tr.now td{background:var(--gold);color:#2a1c00}
+.row button{padding:8px 4px;font-size:17px}
+.ops button{font-size:30px;line-height:1.1}
+.ops small{display:block;font-size:13px}
+.lv small{display:block;font-family:var(--body);font-size:12px;font-weight:400}
+.row button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#2a1c00}
+.big{font-size:22px;padding:12px;background:var(--ok);border-color:var(--ok);color:#06301c}
+.plain{padding:10px;font-size:17px}
+#missed{font-variant-numeric:tabular-nums;color:var(--text)}
+.box.wide{max-width:760px}
+.invwrap{display:flex;gap:14px;align-items:flex-start;text-align:left}
+.invwrap>div:last-child{flex:1}
+.eq{display:flex;flex-direction:column;gap:6px}
+.bag{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.slot{aspect-ratio:1;min-width:44px;font-size:24px;padding:0;background:#121a36}
+.eq .slot{width:58px}
+.slot[aria-pressed="true"]{outline:3px solid var(--gold)}
+#detail{background:var(--panel);border-radius:8px;padding:10px 12px;min-height:56px;text-align:left}
+@media (max-width:640px){.invwrap{flex-direction:column;align-items:stretch}.eq{flex-direction:row;justify-content:center}.bag{grid-template-columns:repeat(6,1fr)}}
+@media (max-width:640px){#pad{grid-template-columns:repeat(3,1fr)}#pad button{height:46px}#wrap{flex:0 0 auto}#pad .zero{order:1}#pad .del{order:0}#pad .fire{order:2}}
+@media (max-height:500px) and (min-width:641px){#pad button{height:36px;font-size:18px}}
+
+#invScreen .wide{max-width:1050px}
+#invScreen .invwrap{display:grid;grid-template-columns:minmax(300px,1.05fr) minmax(260px,1fr);align-items:start;gap:16px}
+#eq{display:grid;grid-template-columns:76px minmax(0,1fr) 76px;grid-template-rows:repeat(5,84px);gap:5px 8px;align-items:center;padding:14px;background:radial-gradient(ellipse at center,#252b48,#12182b 70%);border:1px solid #34427a;border-radius:14px;min-width:0}
+.eq-cell{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--dim);font-size:12px;text-align:center;position:relative}
+.eq-cell.equipped{color:var(--ok)}.eq-cell.equipped:after{content:'';position:absolute;right:7px;top:0;width:8px;height:8px;background:var(--ok);border-radius:50%;pointer-events:none}
+#eq .slot{width:56px;height:56px;min-width:0;font-size:28px;opacity:1!important;position:relative}#eq .slot.empty{color:#8f9abb;background:#1c2540;filter:saturate(.45)}
+#paperDoll{grid-column:2;grid-row:1/6;align-self:center;min-width:0;text-align:center}#paperDoll svg{display:block;width:100%;height:auto;max-height:360px}#paperDoll .doll-name{color:var(--gold);font-weight:600;font-size:13px}
+#invScreen .bag{grid-template-columns:repeat(6,minmax(0,1fr));max-height:450px;overflow-y:auto;overscroll-behavior:contain;padding:3px 5px 3px 3px;scrollbar-width:thin;scrollbar-color:#68779c #141b30}#invScreen .bag .slot{min-width:0;width:100%;font-size:clamp(18px,3vw,26px)}
+#detail,#gearHover{box-sizing:border-box;position:fixed;z-index:30;width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - 20px);overflow:auto;min-height:0;text-align:left;background:#111827;border:1px solid #7281ad;border-radius:10px;padding:12px;box-shadow:0 12px 36px #000b;line-height:1.5;overflow-wrap:anywhere;font-size:13px}
+#gearHover{pointer-events:none;z-index:31} .gear-title{font-size:17px;font-weight:800;display:block}.gear-line{padding:3px 0;color:#dce4ff}.gear-sub{color:var(--dim);font-size:12px}.gear-rule{border:0;border-top:1px solid #34427a;margin:8px 0}.gear-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.gear-actions button{font-size:13px;padding:7px 10px}.gear-close{float:right;padding:2px 8px;font-size:16px}.gear-compare{color:#a8b3dc;font-size:12px}
+@media(max-width:720px){#invScreen .invwrap{grid-template-columns:1fr}#eq{grid-template-columns:66px minmax(0,1fr) 66px;grid-template-rows:repeat(5,71px);padding:10px}#eq .slot{width:49px;height:49px}.eq-cell{font-size:11px}#paperDoll svg{max-height:295px}#invScreen .wide{margin:0 auto}#invScreen .bag{max-height:290px}}
+.item-icon{width:1.2em;height:1.2em;vertical-align:middle;object-fit:contain}.slot .item-icon{width:82%;height:82%}.slot.empty .item-icon{opacity:.48;filter:saturate(.35)}
+#taskNotice{width:min(100%,880px);flex:none;height:24px;line-height:24px;text-align:center;color:#ffdf89;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-summary{display:grid;gap:6px;text-align:left}
+.task-summary output{font-size:18px;font-weight:800;color:#ffdf89}
+#achList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;text-align:left}
+.has-task-reward,.task-ready{position:relative}
+.has-task-reward::after,.task-ready::after{content:"!";position:absolute;z-index:1;right:0;top:0;transform:translate(28%,-28%);display:grid;place-items:center;width:21px;height:21px;border:2px solid #ffd6db;border-radius:50%;background:#b71430;color:#fff;font:800 14px/1 system-ui,sans-serif;pointer-events:none}
+.task-card{display:grid;align-content:start;gap:8px}
+.task-head,.task-meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.task-head h2{margin:0;font-size:17px;color:#eef2ff}
+.task-level,.task-meta{font-size:13px;color:#ffdf89}
+.task-level{flex:none}
+.task-card.task-ready{border-color:#d6aa58}
+.task-card .task-claim{justify-self:start;padding:7px 14px;color:#251900;background:#ffda80;border-color:#ffe5a6;font-weight:800}
+.task-card p{margin:0;color:#b9c4ee;font-size:14px;line-height:1.4}
+.task-card progress,.task-summary progress{width:100%;height:9px;accent-color:#5ee6a0}
+.auto-loot{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;color:#eef2ff}
+.auto-loot input{width:18px;height:18px;accent-color:#5ee6a0}
+@media(max-width:580px){#achList{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<style id="theme">
+/* ===== Theme 2.0: giao diện toàn diện ===== */
+:root{--bg:#070b1c;--panel:#141c3d;--panel2:#1b2650;--line:#2f3d78;--text:#eef2ff;--dim:#a9b4e0;--gold:#ffc53d;--ok:#5ee6a0;--bad:#ff6b6b;--cy:#7feaff;--vio:#8b6bff;--r:14px;
+--card:linear-gradient(180deg,rgba(34,47,100,.72),rgba(18,25,58,.86))}
+body{background:radial-gradient(1100px 650px at 50% -8%,#22327a 0%,transparent 62%),radial-gradient(800px 600px at 100% 100%,#2d1b5e 0%,transparent 58%),radial-gradient(600px 400px at 0% 90%,#10304f 0%,transparent 60%),#070b1c;background-attachment:fixed}
+@keyframes scr{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes shine{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes pulse{0%,100%{box-shadow:0 6px 0 #1fa062,0 10px 30px rgba(94,230,160,.35)}50%{box-shadow:0 6px 0 #1fa062,0 10px 42px rgba(94,230,160,.6)}}
+/* khung sân chơi */
+#stage{border:0;border-radius:20px;box-shadow:0 0 0 2px #4353a8,0 0 0 7px #0f1636,0 24px 60px rgba(0,0,0,.6),0 0 90px rgba(100,120,255,.2)}
+/* nút chung */
+button{font-family:var(--head);font-weight:700;color:var(--text);background:linear-gradient(180deg,#27346f,#1a2452);border:1.5px solid rgba(130,150,255,.35);border-radius:var(--r);box-shadow:0 3px 0 #0e1432,0 6px 14px rgba(0,0,0,.3);transition:transform .12s,box-shadow .12s,border-color .12s,filter .12s}
+button:hover:not(:disabled){border-color:#aab6ff;filter:brightness(1.12);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #0e1432}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.row button[aria-pressed="true"],.slot[aria-pressed="true"]{position:relative}
+.row button[aria-pressed="true"]{background:linear-gradient(180deg,#ffd965,#f0a21d);border-color:#fff1b8;color:#2a1c00;box-shadow:0 3px 0 #9a6205,0 0 22px rgba(255,197,61,.35)}
+.row button[aria-pressed="true"]::after{content:"✓";position:absolute;top:4px;right:7px;font-size:12px;font-weight:800;opacity:.75}
+.big{background:linear-gradient(180deg,#6df0ae,#2fc77f)!important;border-color:#c5ffe2!important;color:#04301b!important;font-size:22px;border-radius:16px;box-shadow:0 6px 0 #1fa062,0 10px 30px rgba(94,230,160,.35)!important;letter-spacing:.02em}
+.big:active:not(:disabled){transform:translateY(4px);box-shadow:0 2px 0 #1fa062!important}
+.plain{border-radius:12px}
+/* bàn phím */
+#pad{gap:7px}
+#pad button{font-size:24px;border-radius:12px;background:linear-gradient(180deg,#2c3a78,#1a2453);box-shadow:0 4px 0 #0d1330,0 8px 14px rgba(0,0,0,.3)}
+#pad button:active{transform:translateY(3px);box-shadow:0 1px 0 #0d1330}
+#pad .fire{background:linear-gradient(180deg,#ffd965,#f0a21d)!important;color:#2a1c00;border-color:#fff1b8;box-shadow:0 4px 0 #9a6205,0 0 20px rgba(255,197,61,.35)}
+#pad .del{background:linear-gradient(180deg,#5a2c46,#3a1a30);border-color:rgba(255,130,150,.4)}
+/* màn phủ */
+.screen{background:radial-gradient(900px 480px at 50% 0%,rgba(46,66,150,.5),transparent 70%),rgba(6,9,22,.975);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);animation:scr .26s ease both}
+.box{max-width:680px;gap:14px}
+h1{background:linear-gradient(180deg,#fff6cf 0%,#ffc53d 55%,#ff9d2e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 14px rgba(255,170,40,.3));letter-spacing:.01em}
+h2{font-family:var(--head);color:var(--cy);margin:6px 0 0;font-size:22px}
+p{color:var(--dim)}
+.label{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#8e9be0;margin-bottom:8px;font-weight:700}
+.card{background:var(--card);border:1px solid rgba(120,140,255,.24);border-radius:18px;padding:14px 16px;text-align:left;box-shadow:0 12px 32px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07)}
+.hint{font-size:12.5px;margin-top:10px;color:#9fb0e8}
+/* menu */
+.menu-box{max-width:780px}
+.hero-head{padding-top:6px}
+.logo{width:76px;height:76px;margin:0 auto 6px;border-radius:24px;display:grid;place-items:center;font:800 46px var(--head);color:#2a1c00;background:linear-gradient(145deg,#ffe28a,#f0a21d);box-shadow:0 10px 0 #9a6205,0 16px 40px rgba(255,170,40,.4);transform:rotate(-6deg)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(27,38,80,.85);border:1px solid rgba(130,150,255,.3);font-weight:700;font-size:14px;color:#dfe6ff}
+.chip:empty{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}.wideCol{grid-column:1/-1}
+.two .sp{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
+.lv{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
+.lv button,.ops button,.sp button,.lg button{min-height:46px}
+.lv small,.ops small{opacity:.85}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tiles button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px 6px 12px;font-size:14px;line-height:1.2;min-height:88px;border-radius:18px;background:linear-gradient(180deg,#26346f,#17204a);position:relative}
+.tiles button::before{font-size:30px;line-height:1;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
+#heroBtn::before,#heroBtn2::before{content:"🧙"}#invBtn::before,#invBtn2::before{content:"🎒"}#achBtn::before,#achBtn2::before{content:"🎯"}
+#labOpen::before{content:"⚙️"}#skillsBtn::before{content:"✨"}#codexBtn::before{content:"📖"}#forgeBtn::before{content:"⚒️"}#endgameBtn::before{content:"🏰"}
+#over .plain::before{margin-right:8px}
+.tools summary{cursor:pointer;font-weight:700;color:var(--dim);list-style:none}.tools summary::-webkit-details-marker{display:none}.tools[open] summary{margin-bottom:12px}
+.tools .plain{width:100%;margin-top:8px}
+#saveStatus{margin-top:8px;font-size:13px}
+.actionbar{position:sticky;bottom:0;z-index:3;display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:center;padding:30px 4px calc(6px + env(safe-area-inset-bottom,0px));margin:0;background:linear-gradient(180deg,rgba(6,9,22,0),rgba(6,9,22,.98) 40%)}
+.actionbar .plain{padding:10px 14px;font-size:15px;white-space:nowrap}
+.actionbar .big{animation:pulse 2.2s ease-in-out infinite;padding:14px}
+/* thẻ thống kê (hero / kỹ năng / lò rèn / nhiệm vụ / codex / hầm ngục) */
+.stat{background:var(--card);border:1px solid rgba(120,140,255,.2);border-radius:16px;padding:12px 14px;box-shadow:0 8px 22px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06)}
+.stat b{font-size:19px}
+.stat button{border-radius:12px;background:linear-gradient(180deg,#ffd965,#f0a21d);color:#2a1c00;border-color:#fff1b8;box-shadow:0 3px 0 #9a6205}
+.stat button:disabled{background:linear-gradient(180deg,#2c3568,#1c2450);color:#8f9abb;border-color:rgba(130,150,255,.2);box-shadow:none}
+.bar{height:12px;border-radius:99px;background:#121a42;box-shadow:inset 0 2px 4px rgba(0,0,0,.5)}
+.bar i{border-radius:99px;background:linear-gradient(90deg,#ff9d2e,#ffe27a,#ff9d2e);background-size:200% 100%;animation:shine 3s linear infinite}
+#heroScreen .bar{height:16px}#expText{font-weight:700;color:#ffd979}
+#points{color:var(--ok);font-weight:700}
+details:not(.tools){background:rgba(18,25,58,.6);border-radius:14px;border:1px solid rgba(120,140,255,.18)}
+summary{border-radius:12px;font-weight:600}
+table{background:rgba(10,14,34,.5);border-radius:10px;overflow:hidden}th{color:var(--cy)}
+/* túi đồ */
+#eq{border-radius:20px;border:1px solid rgba(120,140,255,.3);box-shadow:0 14px 34px rgba(0,0,0,.4),inset 0 0 60px rgba(110,130,255,.08)}
+.slot{border-radius:14px;background:linear-gradient(180deg,#18214a,#101735);border-width:2px;box-shadow:inset 0 2px 8px rgba(0,0,0,.5)}
+.slot:hover:not(:disabled){box-shadow:inset 0 2px 8px rgba(0,0,0,.5),0 0 18px rgba(160,175,255,.35)}
+.slot[aria-pressed="true"]{outline:3px solid var(--gold);outline-offset:1px;box-shadow:0 0 24px rgba(255,197,61,.5)}
+/* màn tạm dừng / kết thúc */
+#pause .box,#over .box{max-width:460px;padding:26px 22px;background:var(--card);border:1px solid rgba(120,140,255,.28);border-radius:26px;box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+#over p{background:rgba(10,14,34,.5);border-radius:12px;padding:10px 12px;font-size:14px}#over p:empty{display:none}
+#over .big{margin-top:4px}#over .plain{display:block;width:100%}
+#over h1{font-size:clamp(34px,8vw,52px)}
+/* nút cuối màn: dính đáy để luôn bấm được */
+.screen:not(#menu):not(#over):not(#pause) .box>button:last-child{position:sticky;bottom:0;z-index:4;box-shadow:0 -18px 20px 6px rgba(6,9,22,.97),0 3px 0 #0e1432}
+.screen:not(#menu):not(#over):not(#pause) .box>button.big:last-child{box-shadow:0 -18px 20px 6px rgba(6,9,22,.97),0 6px 0 #1fa062!important}
+#skillsTitle::before,#forgeTitle::before,#endgameTitle::before{margin-right:10px;-webkit-text-fill-color:initial}
+#skillsTitle::before{content:"✨"}#forgeTitle::before{content:"⚒️"}#endgameTitle::before{content:"🏰"}
+/* di động */
+@media(max-width:700px){
+ .tiles{grid-template-columns:repeat(3,1fr)}.two{grid-template-columns:1fr}
+ .box{gap:12px}.card{padding:12px}
+ #app{justify-content:flex-start;padding-top:calc(8px + env(safe-area-inset-top,0px))}
+ #pad{flex:1;min-height:0;max-height:420px;grid-auto-rows:1fr}#pad button{height:auto;font-size:28px}
+ .lv{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:380px){.tiles{grid-template-columns:repeat(2,1fr)}.actionbar{grid-template-columns:1fr 1fr}.actionbar .big{grid-column:1/-1;order:-1}}
+button:disabled{opacity:.6;cursor:not-allowed}
+select,#labScreen input{font:600 15px var(--body);color:var(--text);background:linear-gradient(180deg,#1d2858,#131b42);border:1.5px solid rgba(130,150,255,.4);border-radius:12px;padding:10px 12px;width:100%;box-sizing:border-box}
+select:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#forgeStatus{min-height:1.4em;color:var(--ok);font-weight:600}
+#forgeOptions button{min-height:48px;text-align:left;padding:10px 14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#codexScreen .codex-shell{max-width:1080px;margin:0 auto auto;text-align:left;gap:20px}
+.codex-header{display:flex;align-items:center;gap:16px;padding:20px clamp(16px,4vw,32px);border:1px solid #53628b;border-radius:24px;background:radial-gradient(ellipse at top left,#36477a,transparent 70%),#171f3b;box-shadow:0 14px 32px #0005}
+.codex-header h1,.codex-content h2{margin:0;color:#f5f3ff}
+.codex-header h1{font-size:clamp(25px,5vw,38px)}
+.codex-header #codexBack{margin-left:auto;min-width:0;flex:none}
+.codex-book{font-size:32px;padding:9px 12px;border-radius:14px;background:#ffffff12}
+.codex-total{display:flex;align-items:center;gap:8px;margin-top:6px;color:#f9db92;font-size:14px}
+.codex-total progress{width:72px;accent-color:#f9cc64}
+.codex-layout{display:grid;grid-template-columns:222px minmax(0,1fr);align-items:start;gap:18px}
+.codex-nav{display:grid;gap:8px;position:sticky;top:0}
+.codex-nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:12px;min-width:0;background:#18213e;border:1px solid #39496f;border-radius:12px;color:#e3eaff}
+.codex-nav button[aria-pressed=true]{background:#333352;border-color:#d3a952;color:#ffdf90}
+.codex-nav span{font-size:12px;white-space:nowrap;color:inherit}
+.codex-content{min-width:0;display:grid;gap:14px}
+.codex-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.codex-toolbar input,.codex-toolbar select{box-sizing:border-box;color:#eef2ff;background:#171f3b;border:1px solid #50618a;border-radius:10px;font:inherit;padding:10px 12px}
+.codex-toolbar input{flex:1 1 185px;min-width:0}
+.codex-toolbar select{width:auto;max-width:100%}
+.codex-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.codex-heading h2{font-size:22px}
+.codex-heading output{font-size:13px;color:#b9c8f1;white-space:nowrap}
+#codexList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.codex-entry{display:flex;align-items:flex-start;gap:12px;min-width:0;padding:14px;border:1px solid #425782;border-radius:16px;background:linear-gradient(150deg,#222e50,#141c35);overflow-wrap:anywhere}
+.codex-entry.locked{border-style:dashed;background:#151d31}
+.codex-entry h3{margin:2px 0 5px;color:#f5f3ff;font-size:17px}
+.codex-entry p{margin:0;color:#c1cbed;line-height:1.45;font-size:14px}
+.codex-entry .codex-icon{flex:0 0 44px;height:44px;display:grid;place-items:center;font-size:23px;border-radius:12px;background:#ffffff13}
+.codex-entry .codex-icon img{width:36px;height:36px}
+.codex-empty{padding:18px;color:#c1cbed;background:#151d31;border-radius:12px}
+.codex-shell :focus-visible{outline:2px solid #ffdc84;outline-offset:2px}
+@media(max-width:700px){.codex-layout{grid-template-columns:1fr}.codex-nav{position:static;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:410px){.codex-header{gap:8px}.codex-book{display:none}.codex-nav button{flex-wrap:wrap}}
+.box.workshop{max-width:960px;margin:0 auto auto;text-align:left;gap:16px}
+.box.workshop h1,.box.workshop h2,.box.workshop p{margin:0}
+.workshop-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:20px;border:1px solid #53628b;border-radius:20px;background:radial-gradient(ellipse at top left,#3c4876,transparent 78%),#171f3b}
+.workshop-header h1{font-size:clamp(24px,5vw,36px);color:#f4eeff}
+.workshop-balance{font-weight:700;color:#ffdf90;padding:7px 12px;border:1px solid #88734d;border-radius:10px;background:#1c223b}
+.workshop-grid,#stats,#skillList,#forgeOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.workshop-card{display:grid;align-content:start;gap:9px;padding:14px;border:1px solid #425782;border-radius:15px;background:linear-gradient(145deg,#222d4c,#141c35);min-width:0}
+.workshop-card p,.workshop-card small{color:#c3cdec;line-height:1.4}
+.workshop-card h2,.workshop-card h3{margin:0;color:#f4eeff;font-size:17px}
+.workshop-card.locked{border-style:dashed}
+.workshop-card progress{width:100%;accent-color:#87edc6}
+.workshop-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.workshop-title{display:flex;align-items:center;gap:10px}
+.workshop-title .item-icon{width:36px;height:36px;flex:none}
+.workshop .workshop-actions button{min-width:0}
+#forgeOptions .forge-craft{grid-column:1/-1}
+#forgeOptions button{text-align:center}
+#forgeStatus:empty{display:none}
+#invScreen .invwrap>.workshop-card{min-width:0}
+#invScreen .invwrap>.workshop-card:first-child{padding:8px}
+#invScreen #bag{max-height:450px}
+.bag-meter{width:100%;height:9px;accent-color:#87edc6}
+.combat-sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));gap:7px;margin:0}
+.combat-sheet div{padding:8px;border:1px solid #405479;border-radius:10px;background:#111b32}
+.combat-sheet dt{font-size:12px;color:#c5d0ee}
+.combat-sheet dd{margin:4px 0 0;font-size:18px;font-weight:800;color:#ffe093}
+.doll-stats{min-width:0;max-width:100%;margin-top:6px;padding:5px 8px;font-size:13px;line-height:1.2}
+.doll-stats[aria-expanded=true]{border-color:#ffdf90;color:#ffdf90}
+.workshop :focus-visible{outline:2px solid #ffdc84;outline-offset:2px}
+@media(max-width:720px){#invScreen #bag{max-height:290px}}
+@media(max-width:410px){#invScreen #eq{grid-template-columns:51px minmax(0,1fr) 51px;gap:3px}#invScreen #eq .slot{width:41px;height:41px}#invScreen #eq .eq-cell{font-size:10px}}
+
+</style>
+
+<div id="app">
+  <div id="taskNotice" role="status"></div>
+  <div id="wrap"><div id="stage"><canvas id="cv" width="1920" height="1080" aria-label="Sân chơi"></canvas>
+    <img id="playerHeart" src="data:image/png;base64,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" alt="" hidden>
+    <div id="battleExp" role="progressbar" aria-label="EXP" aria-describedby="battleExpTip" tabindex="0" hidden>
+      <span id="battleExpFill"></span><span id="battleExpTip" role="tooltip"></span>
+    </div>
+  </div></div>
+  <div id="pad"></div>
+</div>
+
+<div class="screen" id="menu"><div class="box menu-box">
+  <header class="hero-head"><div class="logo" aria-hidden="true">∑</div><h1 data-t="name">Toán Thủ</h1><p data-t="intro"></p></header>
+  <div class="quick"><span class="chip" id="qLv"></span><span class="chip" id="qGem"></span><span class="chip" id="best"></span></div>
+  <section class="card"><div class="label">Ngôn ngữ / Language</div><div class="row lg" id="lang"></div></section>
+  <section class="card"><div class="label" data-t="opLabel"></div><div class="row ops" id="ops"></div></section>
+  <section class="card"><div class="label" data-t="lvLabel"></div><div class="row lv" id="lvs"></div><p id="expInfo" class="hint"></p></section>
+  <section class="card two">
+    <div><div class="label" data-t="spLabel"></div><div class="row sp" id="spd"></div></div>
+    <div><div class="label" id="regionLabel"></div><div class="row sp" id="regions"></div></div>
+    <div class="wideCol"><div class="label" id="tierLabel"></div><div class="row lv" id="tiers"></div></div>
+  </section>
+  <nav class="tiles">
+    <button id="heroBtn"></button><button id="invBtn"></button><button id="achBtn"></button><button id="skillsBtn"></button>
+    <button id="codexBtn"></button><button id="forgeBtn"></button><button id="endgameBtn"></button><button id="labOpen" title="Phòng thử nghiệm / Balance Lab">Lab</button>
+  </nav>
+  <label class="card auto-loot"><input type="checkbox" id="autoLoot"><span id="autoLootLabel"></span></label>
+  <details class="card tools"><summary>⚙ Dữ liệu &amp; công cụ / Data &amp; tools</summary>
+    <div class="row lg"><button id="exportSave" class="plain">Xuất save / Export</button><button id="importSave" class="plain">Nhập save / Import</button></div>
+    <input id="saveFile" type="file" accept="application/json,.json" hidden>
+    <p id="saveStatus" aria-live="polite"></p>
+  </details>
+  <div class="actionbar"><button class="plain" id="music"></button><button class="plain" id="mute"></button><button class="big" id="start" data-t="start"></button></div>
+</div></div>
+
+<div class="screen" id="pause" hidden><div class="box">
+  <h1 data-t="paused"></h1>
+  <label class="auto-loot"><input type="checkbox" id="pauseAutoLoot"><span id="pauseAutoLootLabel"></span></label>
+  <button class="big" id="resume" data-t="resume"></button>
+  <button class="plain" id="quit" data-t="menu"></button>
+</div></div>
+
+<div class="screen" id="over" hidden><div class="box">
+  <h1 id="resultTitle" data-t="dead"></h1>
+  <p id="summary"></p><p id="battleReport"></p>
+  <p id="missed"></p>
+  <button class="big" id="again" data-t="again"></button>
+  <button class="plain" id="heroBtn2"></button>
+  <button class="plain" id="invBtn2"></button><button class="plain" id="achBtn2"></button>
+  <button class="plain" id="back" data-t="menu"></button>
+</div></div>
+
+<div class="screen" id="heroScreen" aria-labelledby="heroTitle" hidden><div class="box workshop">
+  <header class="workshop-header"><h1 id="heroTitle"></h1><output class="workshop-balance" id="points" aria-live="polite"></output></header>
+  <section class="workshop-card">
+  <div class="bar"><i id="expFill"></i></div>
+  <p id="expText"></p>
+  <p id="gemInfo"></p>
+  </section>
+  <div class="row" id="stats"></div>
+  <details class="workshop-card"><summary id="heroCombatLabel"></summary><dl class="combat-sheet" id="combatInfo"></dl></details>
+  <details class="workshop-card"><summary data-t="table"></summary><div class="scroll"><table id="expTable"></table></div></details>
+  <div class="workshop-actions"><button class="big" id="heroDone" data-t="done"></button><button class="plain" id="reset" data-t="reset"></button></div>
+</div></div>
+
+<div class="screen" id="invScreen" aria-labelledby="inventoryTitle" hidden><div class="box wide workshop">
+  <header class="workshop-header"><h1 id="inventoryTitle" data-t="inv"></h1><button class="big" id="invDone" data-t="done"></button></header>
+  <div class="invwrap">
+    <section class="workshop-card"><div class="eq" id="eq"></div>
+      <section id="inventoryStats" aria-labelledby="inventoryStatsTitle" hidden><h2 id="inventoryStatsTitle"></h2><dl class="combat-sheet" id="inventoryCombatInfo"></dl></section>
+    </section>
+    <section class="workshop-card"><h2 id="bagLbl"></h2><progress class="bag-meter" id="bagMeter" aria-labelledby="bagLbl"></progress><div class="bag" id="bag"></div></section>
+  </div>
+  <div id="detail" hidden></div><div id="gearHover" role="tooltip" hidden></div><details class="workshop-card"><summary id="inventoryMasteryLabel"></summary><div id="masteryList" class="row"></div></details>
+</div></div>
+<div class="screen" id="endgameScreen" hidden><div class="box">
+  <h1 id="endgameTitle"></h1><p id="dungeonInfo"></p><p id="dungeonClears"></p><button class="big" id="dungeonStart"></button>
+  <button class="plain" id="ascend"></button><p id="ascensionInfo"></p>
+  <h2 id="seasonTitle"></h2><div class="row" id="seasonRewards"></div><button class="plain" id="endgameBack"></button>
+</div></div>
+<div class="screen" id="forgeScreen" aria-labelledby="forgeTitle" hidden><div class="box workshop">
+  <header class="workshop-header"><h1 id="forgeTitle"></h1><output class="workshop-balance" id="forgeMaterials"></output><button class="plain" id="forgeBack"></button></header>
+  <p id="forgeStatus" role="status"></p><div id="forgeOptions"></div>
+</div></div>
+<div class="screen" id="skillScreen" aria-labelledby="skillsTitle" hidden><div class="box workshop">
+  <header class="workshop-header"><h1 id="skillsTitle"></h1><output class="workshop-balance" id="skillPoints"></output><button class="plain" id="skillsBack"></button></header>
+  <div id="skillList"></div><div class="workshop-actions"><button class="plain" id="skillsReset"></button></div>
+</div></div>
+<div class="screen" id="codexScreen" aria-labelledby="codexTitle" hidden><div class="box codex-shell">
+  <header class="codex-header">
+    <span class="codex-book" aria-hidden="true">📖</span>
+    <div><h1 id="codexTitle" tabindex="-1"></h1>
+      <div class="codex-total"><span id="codexTotal"></span><progress id="codexProgress" aria-labelledby="codexTotal"></progress></div>
+    </div>
+    <button class="plain" id="codexBack"></button>
+  </header>
+  <div class="codex-layout">
+    <nav class="codex-nav" id="codexCategories"></nav>
+    <section class="codex-content" aria-labelledby="codexHeading">
+      <div class="codex-toolbar">
+        <input type="search" id="codexSearch" autocomplete="off">
+        <select id="codexFilter"></select>
+      </div>
+      <div class="codex-heading"><h2 id="codexHeading"></h2><output id="codexCount" aria-live="polite"></output></div>
+      <div id="codexList"></div>
+    </section>
+  </div>
+</div></div>
+<div class="screen" id="achScreen" hidden><div class="box">
+  <h1 data-t="ach"></h1>
+  <div class="card task-summary"><output id="achSum"></output><progress id="achProgress" aria-labelledby="achSum"></progress></div>
+  <div id="achList"></div>
+  <button class="big" id="achDone" data-t="done"></button>
+</div></div>
+
+<style>#labFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;text-align:left}#labFields label{background:#1b2444;padding:8px;border-radius:8px;font-size:12px;overflow-wrap:anywhere}#labFields input,#labScreen input,#labScreen select,#labHud select{display:block;background:#10162b;color:#eef2ff;border:1px solid #54658d;border-radius:5px;padding:7px;width:100%;box-sizing:border-box}#labHud{position:fixed;z-index:6;bottom:4px;left:4px;right:4px;background:#412a16;border:1px solid #ffc53d;border-radius:8px;padding:5px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}#labHud button{padding:4px 8px}#labHud select{width:auto}body:has(#labHud:not([hidden])) #app{padding-bottom:95px}#labResults{white-space:pre-wrap;text-align:left;font-size:13px}</style>
+<div class="screen" id="labScreen" hidden><div class="box wide"><h1>Balance Lab</h1><p>Chỉnh thông số, thử trong sandbox không lưu tiến trình thật. Xuất JS để build lại game chính.</p><div id="labFields"></div><div class="row lg"><button class="plain" id="labReset">Mặc định</button><button class="plain" id="labExport">Xuất constants.js</button><button class="plain" id="labPreset">Xuất preset JSON</button><button class="plain" id="labImport">Nhập preset JSON</button></div><input type="file" id="labFile" accept=".json" hidden><h2>Mô phỏng loot và Crit</h2><div class="row sp"><label>Màn toán<input id="labMath" type="number" min="1" max="7" value="1"></label><label>Cấp nhân vật<input id="labHero" type="number" min="1" max="99" value="1"></label><label>Bonus bùa<select id="labAmulet"><option>0</option><option>2</option><option>4</option><option>7</option></select></label></div><button class="plain" id="labSim">Mô phỏng 100.000 lượt mỗi loại quái</button><pre id="labResults"></pre><h2>Kiểm tra giới hạn chỉ số</h2><div class="row lg"><select id="labStat"></select><input id="labRaw" type="number" value="60" min="0" max="100000"></div><button class="plain" id="labStatTest">Tính chỉ số thực tế</button><p id="labStatResult"></p><p id="labStatus" role="alert"></p><button class="big" id="labRun">Vào trận thử nghiệm</button><button class="plain" id="labClose">Về menu</button></div></div>
+<div id="labHud" hidden><strong>DEBUG • KHÔNG LƯU</strong><select id="labBossType" aria-label="Chọn Boss"><option value="-1">Boss kế tiếp</option></select><button id="labBoss">Boss</button><button id="labElite">Elite</button><button id="labTime">+60s</button><button id="labGod">Bất tử: tắt</button><button id="labGems">+100 gem</button><button id="labLevel">+1 cấp</button><select id="labSlot"><option value="staff">Gậy</option><option value="hat">Mũ</option><option value="robe">Áo</option><option value="boots">Giày</option><option value="amulet">Bùa</option></select><select id="labRarity"><option value="0">Thường</option><option value="1">Hiếm</option><option value="2">Sử thi</option></select><button id="labItem">Tạo đồ</button><button id="labResume">Chơi tiếp</button><button id="labExit">Thoát Debug</button></div>
+<script>
+const GAMEPLAY = Object.freeze({
+ VERSION: "10.0.0", ENDGAME:{FLOORS:[2,3,4],CLEAR_GEMS:20,MAX_ASCENSION:10,ASCENSION_DAMAGE:.08,SEASON_GOALS:[[1,15],[3,35],[6,75]]}, FORGE:{MAX_RANK:10,AFFIX_STEP:.05,CRAFT_COST:8,UPGRADE_COST:3}, PLAYER:{MAX_LEVEL:99,BASE_HP:3,MAX_HP:25,HP_SOFT_CAP:15,POINT_CAP:{str:50,int:50,hp:45},HP_PER_POINT:3},
+ MATH:{LIMITS:[10,20,50,100,200,500,1000],FACTORS:[10,10,10,10,20,25,50],EXP_CAP:[10,22,36,50,64,80,99],SPEEDS:[[24,7],[17,8],[12,9]]},
+ INPUT:{PREFIX_WAIT:.5,WRONG_LOCK:.7,MAX_DIGITS:4,PARTIAL_TIMEOUT:3},
+ COMBAT:{CHARGE:.5,FLY:.3,BASE_DAMAGE:1,CRIT_CHANCE_BASE:5,CRIT_DAMAGE_BASE:200,CRIT_ENABLED:true,CRIT_SOFT:50,CRIT_DAMAGE_SOFT:300,DAMAGE_SOFT:3,FINAL_SOFT:7,RANK_PERFECT:0.7,RANK_EXCELLENT:1.5,RANK_GOOD:3,RANK_LEVEL_STEP:.15,PERFECT_CRIT_BONUS:5,COMBO_CRIT_BONUSES:[[50,15],[25,10],[10,5]],STAFF_CRIT:[3,6,10],HAT_BOSS_DAMAGE:[5,10,15],BOOTS_ELITE_DAMAGE:[5,10,15],ROBE_REDUCTION:[5,10,15],AMULET_LIFESTEAL:[2,4,6],BONUS_SOFT:50,BONUS_MAX:100,REDUCTION_SOFT:35,REDUCTION_MAX:50,LIFESTEAL_SOFT:10,LIFESTEAL_MAX:15,OVERKILL_ENABLED:false,OVERKILL_RADIUS:100,OVERKILL_MAX_TARGETS:1,FLOAT_LIFE:1,CRIT_CHANCE_MAX:75,CRIT_DAMAGE_MAX:400,MAX_DAMAGE:5,MAX_FINAL_DAMAGE:10,SLOW_SOFT_CAP:40,SLOW_MAX:60,SOFT_FACTOR:.5},
+ HUNT:{MAX_NORMAL_HP:3,MAX_ELITE_HP:15,MIN_TRAVEL:3,ELITE_HP_STEP_SECONDS:300,AFFIX_SECOND_ROUND:2,AFFIX_THIRD_ROUND:4,MAX_AFFIXES:3,HASTE_MULT:1.25,SHIELD_HP:1,REGEN_INTERVAL:8,REGEN_AMOUNT:1,TELEPORT_INTERVAL:6,TELEPORT_DISTANCE:55,MAX_SUMMONS:2,SUMMON_INTERVAL:12},
+ ELITE:{BASE_HP:2,FIRST_SPAWN:40,INTERVAL:55,MIN_INTERVAL:18,LEVEL_STEP:3,TIME_DIVISOR:90},
+ RANGED:{FIRST_WAVE:10,SPAWN_INTERVAL:20,DISTANCE:210,FIRE_INTERVAL:8,BULLET_TRAVEL:4},
+ BOSS:{ID:'ancient_guardian',INTERVAL:300,HAND_HP:5,HEAD_HP:10,HAND_STEP:1,HEAD_STEP:2,MAX_HAND_HP:30,MAX_HEAD_HP:60,MAX_BULLETS:7,MIN_ATTACK_INTERVAL:1.8,MIN_MORPH_INTERVAL:2.2,MIN_BULLET_TRAVEL:2.4,FIRST_ATTACK:2.5,ELITE_CUTOFF:15},
+ LOOT:{MAX_RATE:25,GEM_BASE:.5,GEM_LEVEL_STEP:.45,GEM_HERO_BONUS:3,ELITE_GEM_BONUS:6,BOSS_GEM_BONUS:15,ITEM_BASE:4,ITEM_LEVEL_STEP:.7,ITEM_MULT:[1,2,4],GEM_LIFE:18,ITEM_LIFE:12,BAG_SIZE:60,MAX_BAG:300},
+ GEAR:{RARITY_WEIGHTS:[60,25,10,4,.9,.1],ELITE_WEIGHTS:[45,30,16,7,1.7,.3],BOSS_WEIGHTS:[25,30,25,15,4,1],POWER_BASE:10,POWER_PER_LEVEL:3,POWER_PER_RARITY:8,POWER_MAX:100,AFFIX_COUNTS:[1,2,3,4,4,5],BOSS_TARGET_CHANCE:35,LEGENDARY_CRIT_BONUS:5,UNIQUE_BOSS_BONUS:10,MYTHIC_REDUCTION:5},
+ MASTERY:{MAX_LEVEL:100,XP_STEP:5,MILESTONES:[10,25,50,75,100],KILL_XP:{normal:1,elite:5,boss:20},STAT_STEP:{damage:.05,critChance:1,bossDamage:2,eliteDamage:2,damageReduction:1,lifeSteal:.5},POWER_BONUS:{damage:.15,critChance:3,critDamage:10,bossDamage:5,eliteDamage:5,damageReduction:2,lifeSteal:1}},
+ REWARD:{MIN_ROLL:.6,DECAY_SECONDS:900,MIN_TIME_MULT:.5},
+ TASK:{MAX_LEVEL:100,REWARD_BASE:2,REWARD_STEP:5}, SAVE:{KEY:'bdpt',VERSION:9}
+});
+
+</script>
+<script>
+const ITEM_IDS={staff:'firefly_wand',hat:'comet_hat',robe:'dawn_cloak',boots:'wind_boots',amulet:'crystal_charm',gloves:'spark_gloves',pants:'stone_pants',ring1:'sun_ring',ring2:'moon_ring',focus:'rune_focus'};
+const MONSTER_IDS=['orb','square','triangle','star','hexagon','ghost','slime','bat','spider','ufo','golem','elite'];
+const STAT_REGISTRY={hp:[GAMEPLAY.PLAYER.BASE_HP,GAMEPLAY.PLAYER.HP_SOFT_CAP,GAMEPLAY.PLAYER.MAX_HP,1],slow:[0,GAMEPLAY.COMBAT.SLOW_SOFT_CAP,GAMEPLAY.COMBAT.SLOW_MAX,GAMEPLAY.COMBAT.SOFT_FACTOR],density:[0,GAMEPLAY.COMBAT.SLOW_SOFT_CAP,GAMEPLAY.COMBAT.SLOW_MAX,GAMEPLAY.COMBAT.SOFT_FACTOR],damage:[1,GAMEPLAY.COMBAT.DAMAGE_SOFT,GAMEPLAY.COMBAT.MAX_DAMAGE,.5],critChance:[0,GAMEPLAY.COMBAT.CRIT_SOFT,GAMEPLAY.COMBAT.CRIT_CHANCE_MAX,.5],critDamage:[100,GAMEPLAY.COMBAT.CRIT_DAMAGE_SOFT,GAMEPLAY.COMBAT.CRIT_DAMAGE_MAX,.5],damageReduction:[0,GAMEPLAY.COMBAT.REDUCTION_SOFT,GAMEPLAY.COMBAT.REDUCTION_MAX,.5],lifeSteal:[0,GAMEPLAY.COMBAT.LIFESTEAL_SOFT,GAMEPLAY.COMBAT.LIFESTEAL_MAX,.5],castSpeed:[0,40,60,.5],cooldown:[0,30,50,.5],eliteDamage:[0,GAMEPLAY.COMBAT.BONUS_SOFT,GAMEPLAY.COMBAT.BONUS_MAX,.5],bossDamage:[0,GAMEPLAY.COMBAT.BONUS_SOFT,GAMEPLAY.COMBAT.BONUS_MAX,.5],finalDamage:[1,GAMEPLAY.COMBAT.FINAL_SOFT,GAMEPLAY.COMBAT.MAX_FINAL_DAMAGE,.5],gemDrop:[0,GAMEPLAY.LOOT.MAX_RATE,GAMEPLAY.LOOT.MAX_RATE,1],itemDrop:[0,GAMEPLAY.LOOT.MAX_RATE,GAMEPLAY.LOOT.MAX_RATE,1],expBonus:[0,100,100,1],scoreBonus:[0,200,200,1]};
+function statValue(id,raw){const [min,soft,max,factor]=STAT_REGISTRY[id];if(!Number.isFinite(raw))throw Error('Invalid stat '+id);return Math.max(min,Math.min(max,raw>soft?soft+(raw-soft)*factor:raw))}
+
+</script>
+<script>
+
+const LIMITS=GAMEPLAY.MATH.LIMITS;
+const MAXLV=GAMEPLAY.PLAYER.MAX_LEVEL,CAP=GAMEPLAY.PLAYER.POINT_CAP;
+const need=l=>Math.round((40+12*l+.35*l*l)/10)*40;
+const FACTOR=GAMEPLAY.MATH.FACTORS;
+const heat=(t,kills)=>t/30+kills/12;
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+const OPS=['+','−','×','÷'];
+const SPEEDS=GAMEPLAY.MATH.SPEEDS;
+// EXP: mỗi level game có "cấp nhân vật tối đa hiệu quả". Vượt quá thì giảm 5% EXP mỗi cấp, tối đa giảm 75%.
+const CAPLV=GAMEPLAY.MATH.EXP_CAP;
+const expMult=(gl,hl=hero.lv)=>Math.max(.25,1-Math.max(0,hl-CAPLV[gl])*.05);
+// Trang bị: 5 ô, mỗi món có 3 độ hiếm
+const SLOTS=['staff','hat','robe','boots','amulet','gloves','pants','ring1','ring2','focus'];
+const RCOL=['#a8b3dc','#37a8ff','#eac553','#ff963d','#d6b28a','#c06bff'],RN=[['Thường','Common'],['Ma thuật','Magic'],['Hiếm','Rare'],['Huyền thoại','Legendary'],['Độc nhất','Unique'],['Thần thoại','Mythic']],SELL=[1,3,8,18,40,90];
+const ITEMS={
+staff:{n:['Gậy Đom Đóm','Firefly Wand'],e:['Điểm','Score'],b:[10,20,35],u:'%'},
+hat:{n:['Mũ Sao Băng','Comet Hat'],e:['Trí tuệ','Intelligence'],b:[3,6,10]},
+robe:{n:['Áo Choàng Sương Mai','Dawn Cloak'],e:['Máu tối đa','Max health'],b:[1,2,3]},
+boots:{n:['Giày Gió','Wind Boots'],e:['Sức mạnh','Strength'],b:[3,6,10]},
+amulet:{n:['Bùa Pha Lê','Crystal Charm'],e:['Tỉ lệ rơi Gem','Gem drop rate'],b:[2,4,7],u:'%'}};
+const T=a=>a[cfg.lang==='en'?1:0];
+Object.assign(ITEMS,{gloves:{n:['Găng Tia Lửa','Spark Gloves'],e:['Chí mạng','Crit'],b:[1,2,3],u:'%'},pants:{n:['Quần Đá','Stone Pants'],e:['Giảm sát thương','Reduction'],b:[1,2,3],u:'%'},ring1:{n:['Nhẫn Mặt Trời','Sun Ring'],e:['Sát thương Elite','Elite damage'],b:[2,4,6],u:'%'},ring2:{n:['Nhẫn Mặt Trăng','Moon Ring'],e:['Sát thương Boss','Boss damage'],b:[2,4,6],u:'%'},focus:{n:['Cổ Thư Phù Văn','Rune Focus'],e:['Sát thương','Damage'],b:[.1,.2,.3]}});
+function parse(s){const[k,r,p,a,upgrade]=s.split(':');return {k,r:+r,upgrade:upgrade===undefined?0:+upgrade,p:p===undefined?0:+p,affixes:a?a.split(',').map(x=>{const [id,v]=x.split('=');return {id,v:+v}}):[],legacy:p===undefined}};
+const iname=it=>{const{k}=parse(it);return T(ITEMS[k].n)};
+const bonus=k=>{const s=hero.inv.eq[k];return s?ITEMS[k].b[Math.min(2,parse(s).r)]:0};
+const XB={str:()=>bonus('boots'),int:()=>bonus('hat'),hp:()=>bonus('robe')};
+// Nhiệm vụ: 6 dòng, mỗi dòng 100 level. Xong level nào thì mở level kế tiếp.
+const taskDone=()=>TASKS.reduce((a,t)=>a+(hero.task[t.id]||1)-1,0);
+const LANG={
+  vi:{name:'Toán Thủ',intro:'Quái phát sáng đang lao tới. Gõ đúng kết quả để thằng nhỏ pháp sư phóng phép tiêu diệt tụi nó nghen.',opLabel:'Phép tính (chọn một hoặc nhiều)',lvLabel:'Chọn level',wave:'Đợt',heroLv:'Cấp',done:'Xong',reset:'Xóa điểm (cộng lại từ đầu)',table:'Bảng EXP',avail:'Điểm chưa cộng',toNext:'EXP để lên cấp',total:'Tổng EXP đã cần',stat:['Sức mạnh','Trí tuệ','Máu'],pts:n=>n+' điểm chưa cộng',strNow:n=>`Quái đi chậm hơn ${n}%`,intNow:n=>`Quái ra thưa hơn ${n}%`,hpNow:(h,r)=>`${h} máu mỗi trận. 3 điểm = 1 máu (đang có ${r}/3)`,levelUp:l=>`Lên cấp ${l} rồi nè! +1 điểm`,got:(e,l)=>`Nhận ${e} EXP, nhân vật cấp ${l}.`,more:'Quái đông thêm nè!',spLabel:'Tốc độ quái',ops:['Cộng','Trừ','Nhân','Chia'],speeds:['Chậm','Vừa','Nhanh'],upTo:'đến',start:'Dzô trận',soundOn:'Hiệu ứng: bật',soundOff:'Hiệu ứng: tắt',musicOn:'Nhạc nền: bật',musicOff:'Nhạc nền: tắt',gemInfo:(n,l,r)=>`Kim cương: ${n}. Tỉ lệ rớt ở level ${l}: ${r}%`,gems:(a,b)=>`Lượm ${a} kim cương (tổng ${b}).`,paused:'Tạm dừng',resume:'Chơi tiếp',menu:'Về menu',dead:'Hết máu rồi nè',again:'Chơi lại nè',del:'Xóa',fire:'Phóng',score:'Điểm',pause:'Dừng',combo:'Chuỗi',wrong:'Sai rồi nghen!',type:'gõ số…',max:'Số lớn nhất',field:'Sân chơi',review:'Ôn lại',
+    best:n=>'Kỷ lục trên máy này: '+n+' điểm',summary:(k,l,s,r,w,time)=>`Level ${l}: bạn trụ được ${time}, tới đợt ${w}, hạ ${k} quái, được ${s} điểm.${r?' Kỷ lục mới!':''}`},
+  en:{name:'Toán Thủ',intro:'Glowing monsters are closing in. Type the correct answer so the young wizard can write a spell and destroy them.',opLabel:'Operations (pick one or more)',lvLabel:'Choose level',wave:'Wave',heroLv:'Hero Lv',done:'Done',reset:'Reset points',table:'EXP table',avail:'Unspent points',toNext:'EXP to next',total:'Total EXP required',stat:['Strength','Intelligence','Health'],pts:n=>n+' to spend',strNow:n=>`Monsters move ${n}% slower`,intNow:n=>`Monsters appear ${n}% less often`,hpNow:(h,r)=>`${h} health per game. 3 points = 1 health (${r}/3)`,levelUp:l=>`Hero level ${l}! +1 point`,got:(e,l)=>`EXP gained: ${e}. Hero level: ${l}.`,more:'More monsters!',spLabel:'Monster speed',ops:['Add','Subtract','Multiply','Divide'],speeds:['Slow','Medium','Fast'],upTo:'up to',start:'Start game',soundOn:'Effects: on',soundOff:'Effects: off',musicOn:'Music: on',musicOff:'Music: off',gemInfo:(n,l,r)=>`Gems: ${n}. Drop chance on level ${l}: ${r}%`,gems:(a,b)=>`Gems found: ${a} (total ${b}).`,paused:'Paused',resume:'Resume',menu:'Back to menu',dead:'Game over',again:'Play again',del:'Del',fire:'Cast',score:'Score',pause:'Pause',combo:'Combo',wrong:'Wrong!',type:'type…',max:'Largest number',field:'Play field',review:'Review',
+    best:n=>'Best on this device: '+n+' points',summary:(k,l,s,r,w,time)=>`Level ${l}. Time survived: ${time}. Wave reached: ${w}. Monsters defeated: ${k}. Score: ${s}.${r?' New record!':''}`}
+};
+Object.assign(LANG.vi,{inv:'Túi đồ',bag:'Thùng đồ',ach:'Nhiệm vụ',pick:'Chọn một ô coi đồ nè.',equip:'Trang bị',unequip:'Tháo ra',sell:n=>`Bán (+${n} kim cương)`,full:'Thùng đầy, tự bán',found:'Lượm được',
+  expInfo:l=>CAPLV[l]>=99?`Level ${l+1}: không bị giảm EXP.`:`Level ${l+1}: nhân vật trên cấp ${CAPLV[l]} bị trừ 5% EXP mỗi cấp, trừ tối đa 75% nghen.`});
+Object.assign(LANG.en,{inv:'Inventory',bag:'Storage',ach:'Tasks',pick:'Select a slot to inspect an item.',equip:'Equip',unequip:'Unequip',sell:n=>`Sell (+${n} Gem)`,full:'Storage full, auto-sold',found:'Found',
+  expInfo:l=>CAPLV[l]>=99?`Level ${l+1}: no EXP penalty.`:`Level ${l+1}: heroes above Lv ${CAPLV[l]} lose 5% EXP per level, up to 75%.`});
+const tr=()=>LANG[cfg.lang]||LANG.vi;
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function makeProblem(op,lv,terms=2){
+  const limit=LIMITS[lv],extra=terms-2;
+  // Chừa đủ chỗ cho các số hạng dương và giữ kết quả trong giới hạn màn.
+  let {text,ans}=makePair(op,limit-extra,FACTOR[lv]);
+  for(let left=extra;left>0;left--){
+    const value=rnd(1,limit-ans-left+1);
+    text+=' + '+value;
+    ans+=value;
+  }
+  return {text,ans};
+}
+function makePair(op,L,F){
+  if(op==='+'){const s=rnd(2,L),a=rnd(1,s-1);return{text:a+' + '+(s-a),ans:s}}
+  if(op==='−'){const a=rnd(2,L),b=rnd(1,a);return{text:a+' − '+b,ans:a-b}}
+  const pairs=[];
+  for(let a=1;a<=F;a++)for(let b=1;b<=F&&a*b<=L;b++)pairs.push([a,b]);
+  let p=pairs[rnd(0,pairs.length-1)];
+  if((p[0]===1||p[1]===1)&&Math.random()<.75)p=pairs[rnd(0,pairs.length-1)];
+  return op==='×'?{text:p[0]+' × '+p[1],ans:p[0]*p[1]}:{text:(p[0]*p[1])+' ÷ '+p[1],ans:p[0]}
+}
+
+
+</script>
+<script>
+// Stable species IDs; elite is a rank, not a species.
+const MONSTER_REGISTRY={
+ orb:{name:['Quái cầu','Orb'],hp:1,speed:1},square:{name:['Quái vuông','Square'],hp:1,speed:.9},triangle:{name:['Quái tam giác','Triangle'],hp:1,speed:1.12},star:{name:['Quái sao','Star'],hp:1,speed:1.05},hexagon:{name:['Quái lục giác','Hexagon'],hp:1,speed:.9},ghost:{name:['Bóng ma','Ghost'],hp:1,speed:1.02},slime:{name:['Quái nhầy','Slime'],hp:1,speed:.85},bat:{name:['Dơi bóng đêm','Bat'],hp:1,speed:1.15},spider:{name:['Nhện','Spider'],hp:1,speed:1.08},ufo:{name:['Đĩa bay','UFO'],hp:1,speed:1.03},golem:{name:['Quái đá','Golem'],hp:3,speed:.65}
+};
+const ELITE_AFFIXES={shield:{name:['Hộ giáp','Shielded'],color:'#ffda69'},haste:{name:['Cuồng tốc','Haste'],color:'#ff8b63'},regen:{name:['Hồi phục','Regenerating'],color:'#66e89b'},blink:{name:['Dịch chuyển','Blink'],color:'#ae91ff'}};
+const GUARDIANS=[
+ {id:'ancient_guardian',name:['Hộ Vệ Cổ Đại','Ancient Guardian'],body:'#4b3690',accent:'#ff6b3d',attack:1,morph:1,bullet:1,extra:0},
+ {id:'frost_guardian',name:['Hộ Vệ Băng Giá','Frost Guardian'],body:'#235a88',accent:'#8cecff',attack:1,morph:.85,bullet:.85,extra:0},
+ {id:'shadow_guardian',name:['Hộ Vệ Bóng Tối','Shadow Guardian'],body:'#42245b',accent:'#e1a3ff',attack:1,morph:1,bullet:1,extra:0,summon:true},
+ {id:'time_guardian',name:['Hộ Vệ Thời Gian','Time Guardian'],body:'#8b6528',accent:'#ffde75',attack:.85,morph:.65,bullet:1,extra:0},
+ {id:'void_guardian',name:['Hộ Vệ Hư Không','Void Guardian'],body:'#54266d',accent:'#ff79cb',attack:.85,morph:.8,bullet:.85,extra:1}
+];
+const GROVE_BOSS={id:'thorn_warden',name:['Hộ Vệ Gai Rừng','Thorn Warden'],body:'#28564b',accent:'#d6ed6e',attack:1.1,morph:.9,bullet:1,extra:0,summon:true};
+const PEAK_BOSS={id:'icebound_titan',name:['Cự Nhân Băng Phong','Icebound Titan'],body:'#314d80',accent:'#91e4ff',attack:1.12,morph:.75,bullet:.72,extra:1};
+const BOSS_REGISTRY=[...GUARDIANS,GROVE_BOSS,PEAK_BOSS];
+const bossProfile=(round, region=REGIONS[0])=>{
+  const rotation=region.guardian?[region.guardian,...GUARDIANS]:GUARDIANS;
+  return rotation[(round-1)%rotation.length];
+};
+
+const WORLD_TIERS = [
+  ['Normal',1,1,1], ['Hard',1.25,1.10,1.25], ['Expert',1.5,1.20,1.5],
+  ['Nightmare',2,1.35,2], ['Torment I',2.5,1.50,2.5], ['Torment II',3,1.65,3],
+  ['Torment III',4,1.80,4], ['Torment IV',5,2,5]
+].map(([name,hp,speed,xp])=>({name,hp,speed,xp}));
+const REGIONS = [
+  {name:['Đồng bằng','Meadow'],sky:'#0b1022',species:MONSTER_IDS.filter(id=>id!=='elite')},
+  {name:['Rừng bóng tối','Shadow Woods'],sky:'#0a1b19',species:['bat','ghost','spider','slime','orb'],guardian:GROVE_BOSS},
+  {name:['Đỉnh băng','Frost Peak'],sky:'#101c31',species:['golem','star','hexagon','ufo','square'],guardian:PEAK_BOSS}
+];
+
+</script>
+<script>
+// Mastery milestones and always-on Legendary bonuses.
+const MASTERY_DEFS={
+ staff:{stat:'critChance',powerStat:'critDamage'},hat:{stat:'bossDamage',powerStat:'critChance'},robe:{stat:'damageReduction',powerStat:'lifeSteal'},boots:{stat:'eliteDamage',powerStat:'damage'},amulet:{stat:'lifeSteal',powerStat:'damageReduction'},gloves:{stat:'critChance',powerStat:'critDamage'},pants:{stat:'damageReduction',powerStat:'bossDamage'},ring1:{stat:'eliteDamage',powerStat:'critChance'},ring2:{stat:'bossDamage',powerStat:'eliteDamage'},focus:{stat:'damage',powerStat:'critDamage'}
+};
+
+// These family powers apply only while a Legendary or higher item is equipped.
+const LEGENDARY_POWERS = {
+  staff: {
+    name: ['Tia Đom Đóm', 'Firefly Flash'],
+    condition: ['Sát thương Crit dư từ quái thường lan sang quái thường lân cận.', 'Excess critical damage from a normal monster splashes to nearby normal monsters.'],
+    stat: 'criticalSplash', bonus: 1,
+    applies: ({target, rank}) => Boolean(rank) && !target.elite && !target.part && !target.bullet
+  },
+  hat: {
+    name: ['Sao Băng Xuyên Giáp', 'Comet Strike'],
+    condition: ['Đánh vào đầu Boss đã lộ', 'Hits against the exposed boss head'],
+    stat: 'bossDamage', bonus: 12,
+    applies: ({target, rank}) => Boolean(rank) && target.part === 'head'
+  },
+  robe: {
+    name: ['Ánh Bình Minh', 'Dawn Ward'],
+    condition: ['Chịu đòn khi còn nửa máu trở xuống', 'Incoming hits at half health or below'],
+    stat: 'damageReduction', bonus: 10,
+    applies: ({rank, lowHealth}) => !rank && lowHealth
+  },
+  boots: {
+    name: ['Gió Phá Khiên', 'Shieldbreaker Gale'],
+    condition: ['Đánh Elite đang có khiên', 'Hits against shielded elites'],
+    stat: 'eliteDamage', bonus: 10,
+    applies: ({target, rank}) => Boolean(rank) && target.elite && target.shield > 0
+  },
+  amulet: {
+    name: ['Mạch Pha Lê', 'Crystal Pulse'],
+    condition: ['Tấn công khi còn nửa máu trở xuống', 'Attacks at half health or below'],
+    stat: 'lifeSteal', bonus: 8,
+    applies: ({rank, lowHealth}) => Boolean(rank) && lowHealth
+  },
+  gloves: {
+    name: ['Tia Lửa Liên Hoàn', 'Chain Spark'],
+    condition: ['Đòn đánh đạt combo 5 trở lên', 'Attacks that reach a combo of 5 or more'],
+    stat: 'critDamage', bonus: 20,
+    applies: ({rank, combo}) => Boolean(rank) && combo >= 5
+  },
+  pants: {
+    name: ['Thành Đá', 'Stone Bastion'],
+    condition: ['Trúng đạn của Boss', 'Incoming boss projectiles'],
+    stat: 'damageReduction', bonus: 12,
+    applies: ({target, rank}) => !rank && target.bullet
+  },
+  ring1: {
+    name: ['Nhật Quang', 'Solar Flare'],
+    condition: ['Đánh Elite có ít nhất 2 thuộc tính', 'Hits against elites with at least 2 affixes'],
+    stat: 'eliteDamage', bonus: 12,
+    applies: ({target, rank}) => Boolean(rank) && target.elite && target.affixes?.length >= 2
+  },
+  ring2: {
+    name: ['Nguyệt Thực', 'Lunar Eclipse'],
+    condition: ['Đánh vào tay Boss', 'Hits against boss hands'],
+    stat: 'bossDamage', bonus: 10,
+    applies: ({target, rank}) => Boolean(rank) && target.part === 'hand'
+  },
+  focus: {
+    name: ['Ấn Phá Thạch', 'Runic Fracture'],
+    condition: ['Đánh quái thường còn ít nhất 2 máu', 'Hits against normal monsters with at least 2 health left'],
+    stat: 'damage', bonus: .35,
+    applies: ({target, rank}) => Boolean(rank) && !target.part && !target.elite && !target.bullet && target.hp >= 2
+  }
+};
+
+</script>
+<script>
+const TASKS=[
+{id:'k',n:['Diệt quái','Monster Hunt'],d:['Hạ quái:','Defeat monsters:'],st:()=>hero.st.kills,cum:1,goal:L=>15+5*L},
+{id:'e',n:['Săn Elite','Elite Hunt'],d:['Hạ Elite:','Defeat Elites:'],st:()=>hero.st.elites,cum:1,goal:L=>1+Math.ceil(L/3)},
+{id:'b',n:['Diệt Boss','Boss Slayer'],d:['Hạ Boss:','Defeat Bosses:'],st:()=>hero.st.bosses,cum:1,goal:L=>1+Math.floor(L/10)},
+{id:'d',n:['Né đạn','Bullet Dodger'],d:['Né đạn của Boss:','Dodge boss bullets:'],st:()=>hero.st.dodges,cum:1,goal:L=>3+2*L},
+{id:'c',n:['Chuỗi bất bại','Hot Streak'],d:['Đạt chuỗi liên tiếp:','Reach a combo of:'],run:()=>S.combo,goal:L=>4+L},
+{id:'t',n:['Trụ vững','Hold the Line'],d:['Sống một trận (giây):','Survive one game (sec):'],run:()=>Math.floor(S.t),goal:L=>30+10*L}];
+
+const EQUIPMENT_TASKS = [
+{id:'wand_kills',n:['Tinh thông Gậy Đom Đóm','Firefly mastery'],d:['Hạ quái khi xài Gậy Đom Đóm:','Kills with Firefly Wand:'],conditions:{weaponId:'firefly_wand',monsterType:'normal'},goal:l=>15+5*l},
+{id:'wand_bat',n:['Săn dơi bằng Gậy Đom Đóm','Bat hunt with wand'],d:['Hạ dơi bằng Gậy Đom Đóm:','Bat kills with Firefly Wand:'],conditions:{weaponId:'firefly_wand',monsterId:'bat'},goal:l=>5+2*l},
+{id:'boots_elite',n:['Giày Gió săn Elite','Wind Boots elite hunt'],d:['Hạ Elite khi mang Giày Gió:','Elite kills with Wind Boots:'],conditions:{monsterType:'elite',equipmentIds:{includes:'wind_boots'}},goal:l=>1+Math.ceil(l/3)},
+{id:'hat_boss',n:['Mũ Sao Băng chinh phục Boss','Comet Hat boss hunt'],d:['Hạ Boss khi đội Mũ Sao Băng:','Boss kills with Comet Hat:'],conditions:{monsterType:'boss',equipmentIds:{includes:'comet_hat'}},goal:l=>1+Math.floor(l/10)}
+].map(t=>({...t,event:'MONSTER_KILLED',cum:1,st:()=>hero.eventCounts[t.id]||0}));
+TASKS.push(...EQUIPMENT_TASKS,...[
+{id:'crit_kills',n:['Kết liễu chí mạng','Critical kills'],d:['Hạ quái bằng Crit:','Critical kills:'],conditions:{isCritical:true},goal:l=>5+5*l},
+{id:'crit_elite',n:['Chí mạng Elite','Elite critical kills'],d:['Hạ Elite bằng Crit:','Elite critical kills:'],conditions:{isCritical:true,monsterType:'elite'},goal:l=>1+l},
+{id:'perfect',n:['Tính nhẩm thần tốc','Perfect answers'],d:['Trả lời Perfect:','Perfect answers:'],event:'ANSWER_CORRECT',conditions:{rank:'Perfect'},goal:l=>10+5*l}
+].map(t=>({...t,event:t.event||'MONSTER_KILLED',cum:1,st:()=>hero.eventCounts[t.id]||0})));
+
+TASKS.push(...[...Object.entries(MONSTER_REGISTRY).map(([id,d])=>({id:'hunt_'+id,n:d.name,d:['Hạ loại quái này:','Defeat this species:'],conditions:{monsterId:id},goal:l=>5+3*l})),...Object.entries(ELITE_AFFIXES).map(([id,d])=>({id:'affix_'+id,n:d.name,d:['Hạ Elite có thuộc tính này:','Defeat elite with affix:'],conditions:{monsterType:'elite',affixes:{includes:id}},goal:l=>1+l})),...BOSS_REGISTRY.map(d=>({id:'boss_'+d.id,n:d.name,d:['Hạ Boss này:','Defeat this boss:'],conditions:{monsterType:'boss',monsterId:d.id},goal:l=>1+Math.floor(l/10)}))].map(t=>({...t,event:'MONSTER_KILLED',cum:1,st:()=>hero.eventCounts[t.id]||0})));
+
+TASKS.push(...[3,4,5].map(r=>({id:'loot_rarity_'+r,n:['Săn đồ '+RN[r][0],RN[r][1]+' hunter'],d:['Lượm trang bị:','Pick up gear:'],event:'LOOT_PICKED',conditions:{rarity:r},cum:1,goal:l=>l,st:()=>hero.eventCounts['loot_rarity_'+r]||0})));
+
+TASKS.push(...Object.entries(ITEM_IDS).map(([slot,id],i)=>({id:'mastery_hunt_'+id,n:['Tinh thông: '+ITEMS[slot].n[0],'Mastery: '+ITEMS[slot].n[1]],d:['Hạ '+(i%2?'Boss':'Elite')+' khi mặc món này:','Defeat '+(i%2?'bosses':'elites')+' with this gear:'],event:'MONSTER_KILLED',conditions:{monsterType:i%2?'boss':'elite',equipmentIds:{includes:id}},cum:1,goal:l=>1+Math.floor(l/3),st:()=>hero.eventCounts['mastery_hunt_'+id]||0})));
+
+</script>
+<script>
+const EventBus=(()=>{const listeners=new Map();return {on(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);return ()=>listeners.get(type).delete(fn)},emit(type,data){for(const fn of listeners.get(type)||[])fn(Object.freeze({...data}))}}})();
+function equipmentSnapshot(){return {weaponId:hero.inv.eq.staff?ITEM_IDS.staff:null,equipmentIds:Object.keys(ITEM_IDS).filter(k=>hero.inv.eq[k]).map(k=>ITEM_IDS[k])}}
+function matchesConditions(data,conditions){return Object.entries(conditions).every(([k,v])=>v&&typeof v==='object'&&'includes' in v?Array.isArray(data[k])&&data[k].includes(v.includes):data[k]===v)}
+for(const type of new Set(TASKS.filter(t=>t.event).map(t=>t.event))) EventBus.on(type,data=>{for(const t of TASKS)if(t.event===type&&matchesConditions(data,t.conditions||{})&&(hero.task[t.id]||1)<=GAMEPLAY.TASK.MAX_LEVEL)hero.eventCounts[t.id]=(hero.eventCounts[t.id]||0)+1});
+
+</script>
+<script>
+// Encoded gear: slot:rarity:power:stat=value,... . Legacy slot:rarity stays valid.
+const GEAR_AFFIXES={damage:[.1,.3],critChance:[1,4],critDamage:[5,15],bossDamage:[2,8],eliteDamage:[2,8],damageReduction:[1,3],lifeSteal:[1,2]};
+const BOSS_TARGETS={ancient_guardian:'staff',frost_guardian:'hat',shadow_guardian:'ring2',time_guardian:'focus',void_guardian:'amulet',thorn_warden:'ring1',icebound_titan:'robe'};
+function validGear(s){if(typeof s!=='string'||s.length>300)return false;const parts=s.split(':');if(parts.length!==2&&parts.length!==4&&parts.length!==5)return false;const {k,r,p,affixes,legacy,upgrade}=parse(s);if(parts.length===5&&(!/^[1-9][0-9]*$/.test(parts[4])||upgrade>GAMEPLAY.FORGE.MAX_RANK))return false;if(!SLOTS.includes(k)||!Number.isInteger(r)||r<0||r>5)return false;if(legacy)return r<=2;if(!Number.isInteger(p)||p<1||p>GAMEPLAY.GEAR.POWER_MAX||affixes.length!==GAMEPLAY.GEAR.AFFIX_COUNTS[r]||new Set(affixes.map(a=>a.id)).size!==affixes.length)return false;return affixes.every(a=>Object.hasOwn(GEAR_AFFIXES,a.id)&&Number.isFinite(a.v)&&a.v>=GEAR_AFFIXES[a.id][0]&&a.v<=GEAR_AFFIXES[a.id][1]);}
+function rollRarity(kind,roll=Math.random()){const weights=[GAMEPLAY.GEAR.RARITY_WEIGHTS,GAMEPLAY.GEAR.ELITE_WEIGHTS,GAMEPLAY.GEAR.BOSS_WEIGHTS][kind];let x=roll*weights.reduce((a,b)=>a+b,0);for(let i=0;i<weights.length;i++){x-=weights[i];if(x<0)return i}return 5}
+function generateGear(kind,lv,bossId,slot,rarity){const C=GAMEPLAY.GEAR,r=rarity??rollRarity(kind),k=slot||(kind===2&&BOSS_TARGETS[bossId]&&Math.random()*100<C.BOSS_TARGET_CHANCE?BOSS_TARGETS[bossId]:SLOTS[rnd(0,SLOTS.length-1)]),p=Math.min(C.POWER_MAX,C.POWER_BASE+lv*C.POWER_PER_LEVEL+r*C.POWER_PER_RARITY+rnd(0,4)),pool=Object.keys(GEAR_AFFIXES),a=[];for(let i=0;i<C.AFFIX_COUNTS[r];i++){const id=pool.splice(rnd(0,pool.length-1),1)[0],[lo,hi]=GEAR_AFFIXES[id];const v=+(lo+(hi-lo)*(p/C.POWER_MAX)*Math.random()).toFixed(2);a.push(id+'='+v)}return `${k}:${r}:${p}:${a.join(',')}`}
+function gearStat(id){let total=0;for(const item of Object.values(hero.inv.eq)){if(!item)continue;const q=parse(item);for(const a of q.affixes)if(a.id===id)total+=forgedAffix(a.v,q.upgrade);if(q.r>=3&&id==='critChance')total+=GAMEPLAY.GEAR.LEGENDARY_CRIT_BONUS;if(q.r>=4&&id==='bossDamage')total+=GAMEPLAY.GEAR.UNIQUE_BOSS_BONUS;if(q.r>=5&&id==='damageReduction')total+=GAMEPLAY.GEAR.MYTHIC_REDUCTION}return total}
+function gearDescription(it){const q=parse(it);if(q.legacy)return T(['Đồ cũ · giữ chỉ số gốc','Legacy · original stats']);return 'Power '+q.p+(q.upgrade?' · +'+q.upgrade:'')+' | '+q.affixes.map(a=>a.id+' +'+a.v).join(' · ')+(q.r>=3?' | Crit +'+GAMEPLAY.GEAR.LEGENDARY_CRIT_BONUS+'%':'')+(q.r>=4?' | Boss +'+GAMEPLAY.GEAR.UNIQUE_BOSS_BONUS+'%':'')+(q.r>=5?' | Guard +'+GAMEPLAY.GEAR.MYTHIC_REDUCTION+'%':'')}
+
+</script>
+<script>
+const SKILLS = [
+  {id:'precision', name:['Chính xác','Precision'], stat:'critChance', step:2},
+  {id:'devastation', name:['Tàn phá','Devastation'], stat:'critDamage', step:8, requires:'precision'},
+  {id:'fortitude', name:['Kiên cường','Fortitude'], stat:'damageReduction', step:2},
+  {id:'recovery', name:['Hồi phục','Recovery'], stat:'lifeSteal', step:1, requires:'fortitude'},
+  {id:'hunter', name:['Thợ săn','Hunter'], stat:'eliteDamage', step:4},
+  {id:'slayer', name:['Diệt Boss','Slayer'], stat:'bossDamage', step:4, requires:'hunter'}
+];
+const SKILL_MAX = 5, SKILL_PREREQUISITE = 3;
+const skillBudget = level => Math.floor((level-1)/3);
+
+</script>
+<script>
+function savePayload(){return {version:GAMEPLAY.SAVE.VERSION,cfg,best,hero}}
+function applySave(s){
+ if(!s||typeof s!=='object'||!s.hero||!s.cfg|| (s.version!==undefined&&(!Number.isInteger(s.version)||s.version>GAMEPLAY.SAVE.VERSION||s.version<1)))throw Error('Invalid save/version');
+ const h=s.hero,c=s.cfg,number=(v,min,max)=>Number.isFinite(v)&&Number.isInteger(v)&&v>=min&&v<=max;
+ if(!number(h.lv,1,MAXLV)||!number(h.exp,0,1e9)||!number(h.gems,0,Number.MAX_SAFE_INTEGER)||!['str','int','hp'].every(k=>number(h[k],0,CAP[k]))||h.str+h.int+h.hp>h.lv-1||!number(c.lv,0,LIMITS.length-1)||!number(c.speed,0,2)||!Array.isArray(c.ops)||!c.ops.length||!c.ops.every(o=>OPS.includes(o))||!['vi','en'].includes(c.lang)||!h.inv||!Array.isArray(h.inv.bag)||h.inv.bag.length>GAMEPLAY.LOOT.MAX_BAG)throw Error('Invalid save fields');
+ const validItem=v=>v==null||validGear(v);
+ if(!h.inv.bag.every(validItem)||!h.inv.eq||!Object.entries(h.inv.eq).every(([k,v])=>SLOTS.includes(k)&&validItem(v)&&(!v||parse(v).k===k)))throw Error('Invalid equipment');
+ const counts=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>!['__proto__','constructor','prototype'].includes(k)&&number(v,0,Number.MAX_SAFE_INTEGER)));
+ const clean={...defaultHero,lv:h.lv,exp:h.exp,str:h.str,int:h.int,hp:h.hp,gems:h.gems,materials:number(h.materials,0,Number.MAX_SAFE_INTEGER)?h.materials:0,inv:{eq:{...h.inv.eq},bag:[...h.inv.bag]},st:{...defaultHero.st,...counts(h.st),op:counts(h.st?.op),lv:counts(h.st?.lv)},task:counts(h.task),tb:counts(h.tb),taskReady:counts(h.taskReady),taskBest:counts(h.taskBest),mastery:Object.fromEntries(Object.values(ITEM_IDS).map(id=>[id,Math.min(GAMEPLAY.MASTERY.XP_STEP*(GAMEPLAY.MASTERY.MAX_LEVEL-1)**2,counts(h.mastery)[id]||0)])),discovered:counts(h.discovered),eventCounts:counts(h.eventCounts),ach:counts(h.ach)};
+ for(const k of Object.keys(clean.task))clean.task[k]=Math.max(1,Math.min(GAMEPLAY.TASK.MAX_LEVEL+1,clean.task[k]));
+ for(const id of Object.keys(clean.taskReady)){
+   if(clean.taskReady[id]!== (clean.task[id]||1)||clean.taskReady[id]>GAMEPLAY.TASK.MAX_LEVEL)delete clean.taskReady[id];
+ }
+ if(!h.taskBest){clean.taskBest.c=clean.st.combo;clean.taskBest.t=clean.st.time;}
+ clean.skills={};
+ let remaining=skillBudget(h.lv);
+ const savedSkills=counts(h.skills);
+ for(const skill of SKILLS){
+   if(skill.requires&&(clean.skills[skill.requires]||0)<SKILL_PREREQUISITE)continue;
+   const rank=Math.min(SKILL_MAX,remaining,savedSkills[skill.id]||0);
+   if(rank)clean.skills[skill.id]=rank;
+   remaining-=rank;
+ }
+ const endgame=counts(h.endgame), season=counts(h.season);
+ clean.endgame={clears:endgame.clears||0,seals:Math.min(endgame.seals||0,endgame.clears||0),rank:Math.min(GAMEPLAY.ENDGAME.MAX_ASCENSION,endgame.rank||0)};
+ clean.season={id:typeof h.season?.id==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(h.season.id)?h.season.id:'',clears:season.clears||0,claimed:(season.claimed||0)&((1<<GAMEPLAY.ENDGAME.SEASON_GOALS.length)-1)};
+ Object.assign(hero,clean);Object.assign(cfg,{...defaultCfg,lv:c.lv,speed:c.speed,worldTier:number(c.worldTier,0,WORLD_TIERS.length-1)?c.worldTier:0,region:number(c.region,0,REGIONS.length-1)?c.region:0,ops:[...new Set(c.ops)],lang:c.lang,mute:!!c.mute,music:c.music!==false,autoLoot:c.autoLoot===true});best=number(s.best,0,Number.MAX_SAFE_INTEGER)?s.best:0;
+ hero.inv.bag=Array.from({length:Math.max(GAMEPLAY.LOOT.BAG_SIZE,hero.inv.bag.length)},(_,i)=>hero.inv.bag[i]||null);
+}
+function exportSave(){if(typeof labActive!=="undefined"&&labActive)return;const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(savePayload(),null,2)],{type:'application/json'}));a.href=u;a.download='ToanThu-save-v'+GAMEPLAY.SAVE.VERSION+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('cv'),g=cv.getContext('2d');
+const W=960,H=540,CY=300;let CX=480;
+let cfg={ops:['+'],lv:0,speed:0,worldTier:0,region:0,mute:false,music:true,autoLoot:false,lang:'vi'},best=0;
+const hero={lv:1,exp:0,str:0,int:0,hp:0,gems:0,materials:0,endgame:{clears:0,seals:0,rank:0},season:{id:'',clears:0,claimed:0},inv:{eq:{},bag:[]},st:{kills:0,games:0,combo:0,wave:0,time:0,items:0,epics:0,clean:0,op:{},lv:{},elites:0,bosses:0,dodges:0},mastery:{},skills:{},discovered:{},ach:{},task:{},tb:{},taskReady:{},taskBest:{}};
+const gemRate=lv=>statValue("gemDrop",GAMEPLAY.LOOT.GEM_BASE+lv*GAMEPLAY.LOOT.GEM_LEVEL_STEP+(hero.lv-1)/(MAXLV-1)*GAMEPLAY.LOOT.GEM_HERO_BONUS+bonus("amulet"));
+const pct=x=>+x.toFixed(1);
+const defaultHero=JSON.parse(JSON.stringify(hero)); const defaultCfg=JSON.parse(JSON.stringify(cfg));
+try{const raw=localStorage.getItem(GAMEPLAY.SAVE.KEY);if(raw)applySave(JSON.parse(raw))}catch(e){console.warn('Save load failed',e)}
+hero.eventCounts=hero.eventCounts||{};hero.inv.bag=Array.from({length:Math.max(GAMEPLAY.LOOT.BAG_SIZE,hero.inv.bag.length)},(_,i)=>hero.inv.bag[i]||null);
+const freePoints=()=>hero.lv-1-hero.str-hero.int-hero.hp;
+const maxHp=()=>statValue("hp",GAMEPLAY.PLAYER.BASE_HP+Math.floor(hero.hp/GAMEPLAY.PLAYER.HP_PER_POINT)+bonus("robe"));
+const strEff=()=>statValue("slow",hero.str+bonus("boots")),intEff=()=>statValue("density",hero.int+bonus("hat"));
+const toast=(t,c)=>{const q=S.toasts,l=q[q.length-1],b=String(t).replace(/\d+/g,'#');if(l&&l.b===b&&l.c===c){l.n++;l.t=t;l.life=3.5;return}q.push({t,c,life:3.5,b,n:1})};
+
+</script>
+<script>
+function taskReward(level){
+  const {REWARD_BASE,REWARD_STEP}=GAMEPLAY.TASK;
+  return REWARD_BASE+Math.floor(level/REWARD_STEP);
+}
+
+function taskProgress(task){
+  if(task.cum)return Math.max(0,task.st()-(hero.tb[task.id]||0));
+  return hero.taskBest[task.id]||0;
+}
+
+function taskIsReady(task,level=hero.task[task.id]||1){
+  return level<=GAMEPLAY.TASK.MAX_LEVEL&&hero.taskReady[task.id]===level;
+}
+
+function checkAch(){
+  let changed=false;
+  for(const task of TASKS){
+    const id=task.id,level=hero.task[id]||1;
+    if(level>GAMEPLAY.TASK.MAX_LEVEL||taskIsReady(task,level))continue;
+    if(!task.cum){
+      const current=task.run();
+      const start=Math.min(S.taskStart[id]||0,current);
+      S.taskStart[id]=start;
+      hero.taskBest[id]=Math.max(hero.taskBest[id]||0,current-start);
+    }
+    if(taskProgress(task)<task.goal(level))continue;
+    hero.taskReady[id]=level;
+    changed=true;
+    const previous=S.taskReward;
+    const count=previous&&previous.until>S.t?previous.count+1:1;
+    S.taskReward={task,level,count,until:S.t+4};
+  }
+  return changed;
+}
+
+function claimTask(task,level){
+  const id=task.id;
+  if((hero.task[id]||1)!==level||!taskIsReady(task,level))return false;
+  if(task.cum)hero.tb[id]=task.st();
+  else{
+    hero.taskBest[id]=0;
+    S.taskStart[id]=task.run();
+  }
+  hero.gems+=taskReward(level);
+  hero.task[id]=level+1;
+  delete hero.taskReady[id];
+  save();
+  beep(1047,.25,'triangle',.1);
+  return true;
+}
+
+</script>
+<script>
+function rollItem(x,y,b=0){
+  if(Math.random()*100>=statValue("itemDrop",(GAMEPLAY.LOOT.ITEM_BASE+S.lv*GAMEPLAY.LOOT.ITEM_LEVEL_STEP)*GAMEPLAY.LOOT.ITEM_MULT[b]))return;
+  const it=generateGear(b,S.lv,S.boss?.id);
+  
+  S.floor.push({x:Math.max(40,Math.min(W-40,x)),y:Math.max(80,Math.min(H-90,y)),it,life:GAMEPLAY.LOOT.ITEM_LIFE});
+  if(!cfg.autoLoot&&!hero.st.hint){hero.st.hint=1;toast(T(['Chạm vô đồ hoặc kim cương trên sân để lụm nghen!','Tap items on the field to pick up']),'#eef2ff')}
+  beep(880,.15,'sine',.08);
+}
+function pickUp(f){if(!S.floor.includes(f))return;EventBus.emit("LOOT_PICKED",{itemId:f.gem?"gem":ITEM_IDS[parse(f.it).k],rarity:f.gem?null:parse(f.it).r});S.floor=S.floor.filter(x=>x!==f);if(f.gem){hero.gems++;S.gems++;toast(T(['Lụm được 1 kim cương!','Picked up a gem!']),'#7feaff');save();beep(1200,.12,'sine',.08);return}const i=hero.inv.bag.indexOf(null),{r,k}=parse(f.it);hero.discovered["gear_"+k]=1;if(r>=3)hero.discovered["legendary_"+k]=1;hero.st.items++;if(r>=2)hero.st.epics++;
+  if(i<0){hero.gems+=SELL[r];toast(tr().full+' → +'+SELL[r]+' Gem','#ff9a9a')}else{hero.inv.bag[i]=f.it;toast(tr().found+': '+iname(f.it),RCOL[r])}
+  save();beep(1200,.12,'sine',.08)}
+function collectFloorLoot(){
+  if(!cfg.autoLoot)return;
+  for(const item of S.floor){
+    if(item.life>0&&(item.gem||hero.inv.bag.includes(null)))pickUp(item);
+  }
+}
+function rolledReward(maximum){
+  const {MIN_ROLL,DECAY_SECONDS,MIN_TIME_MULT}=GAMEPLAY.REWARD;
+  const timeMultiplier=1-(1-MIN_TIME_MULT)*Math.min(1,S.t/DECAY_SECONDS);
+  const cap=Math.max(1,Math.floor(maximum*timeMultiplier));
+  return rnd(Math.ceil(cap*MIN_ROLL),cap);
+}
+function gainExp(n){
+  if(hero.lv>=MAXLV){save();return}
+  n=rolledReward(Math.max(1,Math.round(n*expMult(S.lv)*WORLD_TIERS[S.tier].xp)));
+  hero.exp+=n;S.gain+=n;
+  let up=false;
+  while(hero.lv<MAXLV&&hero.exp>=need(hero.lv)){hero.exp-=need(hero.lv);hero.lv++;up=true}
+  if(hero.lv>=MAXLV)hero.exp=0;
+  if(up){S.up=2.4;burst(CX,CY-20,48,30);[659,784,988,1319].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle',.1),i*90))}
+  save();
+}
+const save=()=>{checkAch();if(typeof labActive!=="undefined"&&labActive)return;try{localStorage.setItem(GAMEPLAY.SAVE.KEY,JSON.stringify(savePayload()))}catch(e){console.warn("Save storage unavailable",e);if(document.getElementById("saveStatus"))document.getElementById("saveStatus").textContent=T(["Không lưu tự động được. Hãy xuất save JSON.","Autosave unavailable. Export JSON."])}};
+
+let state='menu',S;
+function fresh(tier=cfg.worldTier,region=cfg.region){CX=480;return{tier,region,battle:{correct:0,wrong:0,crit:0,damage:0,overkill:0,heal:0,hits:0,elapsed:0,ranks:{Perfect:0,Excellent:0,Good:0,Normal:0}},floats:[],healBank:0,guardBank:0,lv:cfg.lv,score:0,hp:maxHp(),max:maxHp(),gain:0,up:0,gems:0,drops:[],total:0,wave:1,note:0,combo:0,mons:[],shots:[],rings:[],bits:[],strikes:[],toasts:[],taskReward:null,taskStart:{},hit:false,floor:[],pops:[],boss:null,bossN:0,nextBoss:GAMEPLAY.BOSS.INTERVAL,nextElite:GAMEPLAY.ELITE.FIRST_SPAWN,nextRanged:0,bossNote:0,input:'',wait:0,jam:0,spawn:.5,aim:0,flash:0,hurt:0,banner:2,missed:[],t:0}}
+S=fresh();
+
+
+</script>
+<script>
+let ac;
+function beep(f,d,type='square',v=.05,to){
+  if(cfg.mute)return;
+  try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),n=ac.createGain(),t=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+  n.gain.setValueAtTime(v,t);n.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(n).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}
+}
+
+// Two synthesized sweeps form a short casting cue without any audio asset.
+function spellSound(){
+  beep(420,.19,'triangle',.075,1050);
+  beep(1050,.12,'sine',.035,1560);
+}
+
+const CHORDS=[[220,261.6,329.6],[174.6,220,261.6],[261.6,329.6,392],[196,246.9,293.7]];
+const ARP=[0,1,2,3,2,1,2,1];
+let beat=0,nextT=0;
+function tone(f,t,d,type,v){
+  const o=ac.createOscillator(),n=ac.createGain();
+  o.type=type;o.frequency.value=f;
+  n.gain.setValueAtTime(.0001,t);n.gain.exponentialRampToValueAtTime(v,t+.03);n.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(n).connect(ac.destination);o.start(t);o.stop(t+d+.05);
+}
+function playMusic(){
+  if(!ac||ac.state!=='running'||!cfg.music||document.hidden||state==='pause'){nextT=0;return}
+  if(nextT<ac.currentTime)nextT=ac.currentTime+.05;
+  const step=state==='play'?.24:.34;
+  while(nextT<ac.currentTime+.3){
+    const chord=CHORDS[Math.floor(beat/8)%4],i=beat%8;
+    tone(ARP[i]===3?chord[0]*4:chord[ARP[i]]*2,nextT,step*1.6,'triangle',.028);
+    if(i===0)for(const f of chord)tone(f,nextT,step*8,'sine',.014);
+    if(i%4===0)tone(chord[0]/2,nextT,step*3,'sine',.05);
+    beat++;nextT+=step;
+  }
+}
+setInterval(playMusic,100);
+function unlock(){if(!cfg.music)return;try{ac=ac||new AudioContext();if(ac.state!=='running')ac.resume()}catch(e){}}
+addEventListener('pointerdown',unlock);addEventListener('keydown',unlock);addEventListener('click',unlock);
+
+
+</script>
+<script>
+function masteryLevel(id){const C=GAMEPLAY.MASTERY;return Math.min(C.MAX_LEVEL,1+Math.floor(Math.sqrt((hero.mastery[id]||0)/C.XP_STEP)))}
+function masteryNext(id){const C=GAMEPLAY.MASTERY,l=masteryLevel(id);return l>=C.MAX_LEVEL?null:C.XP_STEP*l*l}
+function legendaryBonuses(target, rank){
+  const context = {target, rank, lowHealth: S.hp * 2 <= S.max, combo: S.combo + 1};
+  const bonuses = {};
+  for(const [slot, power] of Object.entries(LEGENDARY_POWERS)){
+    const item = hero.inv.eq[slot];
+    if(item && power.applies(context) && parse(item).r >= 3){
+      bonuses[power.stat] = (bonuses[power.stat] || 0) + power.bonus;
+    }
+  }
+  return bonuses;
+}
+function masteryStat(id){const C=GAMEPLAY.MASTERY;let n=0;for(const k of SLOTS){const it=hero.inv.eq[k];if(!it)continue;const d=MASTERY_DEFS[k],l=masteryLevel(ITEM_IDS[k]);if(d.stat===id)n+=C.MILESTONES.filter(m=>l>=m).length*(C.STAT_STEP[id]||0);if(parse(it).r>=3&&d.powerStat===id)n+=C.POWER_BONUS[id]||0}return n}
+function masteryDescription(k,it){const C=GAMEPLAY.MASTERY,id=ITEM_IDS[k],d=MASTERY_DEFS[k],l=masteryLevel(id),next=masteryNext(id);return `Mastery ${l}/${C.MAX_LEVEL} · XP ${hero.mastery[id]||0}${next===null?' / MAX':' / '+next} · ${d.stat} +${+(C.MILESTONES.filter(m=>l>=m).length*(C.STAT_STEP[d.stat]||0)).toFixed(2)}${it&&parse(it).r>=3?' · Legendary: '+d.powerStat+' +'+C.POWER_BONUS[d.powerStat]:''}`}
+EventBus.on('MONSTER_KILLED',data=>{const C=GAMEPLAY.MASTERY,amount=C.KILL_XP[data.monsterType]||0;if(!amount)return;for(const id of new Set(data.equipmentIds||[])){if(!Object.values(ITEM_IDS).includes(id))continue;const old=masteryLevel(id);hero.mastery[id]=Math.min(C.XP_STEP*(C.MAX_LEVEL-1)**2,(hero.mastery[id]||0)+amount);const now=masteryLevel(id);if(now>old)toast('Mastery '+id+' Lv '+now,'#ffc53d')}});
+function renderMastery(){const el=$('masteryList');el.replaceChildren();for(const k of SLOTS){const d=document.createElement('div');d.className='stat';const a=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');b.append(itemIcon(k),' '+T(ITEMS[k].n));s.textContent=masteryDescription(k,hero.inv.eq[k]);a.append(b,s);d.append(a);el.append(d)}}
+
+</script>
+<script>
+function skillPoints(){
+  return skillBudget(hero.lv) - Object.values(hero.skills).reduce((sum,rank)=>sum+rank,0);
+}
+function skillStat(stat){
+  const skill = SKILLS.find(node=>node.stat===stat);
+  return skill ? (hero.skills[skill.id] || 0)*skill.step : 0;
+}
+function renderSkills(){
+  const list = $('skillList');
+  list.replaceChildren();
+  const points=skillPoints();
+  $('skillPoints').textContent = T(['Điểm kỹ năng còn lại','Available skill points'])+' · '+points;
+  $('skillsReset').disabled=!Object.values(hero.skills).some(Boolean);
+  for(const skill of SKILLS){
+    const rank = hero.skills[skill.id] || 0;
+    const locked = skill.requires && (hero.skills[skill.requires] || 0)<SKILL_PREREQUISITE;
+    const button = document.createElement('button');
+    const card=document.createElement('article'),title=document.createElement('h2'),meter=document.createElement('progress');
+    const effect=document.createElement('p'),note=document.createElement('small'),actions=document.createElement('div');
+    card.className=locked?'workshop-card locked':'workshop-card';
+    actions.className='workshop-actions';
+    title.textContent=T(skill.name)+' · '+rank+'/'+SKILL_MAX;
+    meter.max=SKILL_MAX;
+    meter.value=rank;
+    meter.setAttribute('aria-label',T(skill.name));
+    effect.textContent=T(STAT_LABELS[skill.stat])+' · +'+rank*skill.step+'%';
+    note.textContent=locked?T(['Cần','Requires'])+' '+T(SKILLS.find(node=>node.id===skill.requires).name)+' '+SKILL_PREREQUISITE+'/5':
+      rank>=SKILL_MAX?T(['Đã tối đa','Max rank']):T(['Bậc kế thêm','Next rank adds'])+' +'+skill.step+'%';
+    button.type='button';
+    button.id='skill-'+skill.id;
+    button.textContent=T(['Nâng bậc','Upgrade'])+' · 1 '+T(['điểm','point']);
+    button.disabled = locked || rank>=SKILL_MAX || points<1;
+    button.onclick = ()=>{
+      hero.skills[skill.id]=rank+1;
+      save();
+      renderSkills();
+      const next=$(button.id);
+      (next.disabled?$('skillsBack'):next).focus({preventScroll:true});
+    };
+    actions.append(button);
+    card.append(title,meter,effect,note,actions);
+    list.append(card);
+  }
+}
+
+</script>
+<script>
+// Combat calculations; percentages are percentage points.
+function combatStats(legendary = {}){
+  const C = GAMEPLAY.COMBAT;
+  const eq = (slot, values) => hero.inv.eq[slot] ? values[Math.min(2, parse(hero.inv.eq[slot]).r)] : 0;
+  const extra = stat => gearStat(stat) + masteryStat(stat) + skillStat(stat) + (legendary[stat] || 0);
+  return {
+    damage: statValue('damage', C.BASE_DAMAGE + hero.endgame.rank*GAMEPLAY.ENDGAME.ASCENSION_DAMAGE + bonus('focus') + extra('damage')),
+    critChance: C.CRIT_CHANCE_BASE + eq('staff', C.STAFF_CRIT) + bonus('gloves') + extra('critChance'),
+    critDamage: statValue('critDamage', C.CRIT_DAMAGE_BASE + extra('critDamage')),
+    bossDamage: statValue('bossDamage', eq('hat', C.HAT_BOSS_DAMAGE) + bonus('ring2') + extra('bossDamage')),
+    eliteDamage: statValue('eliteDamage', eq('boots', C.BOOTS_ELITE_DAMAGE) + bonus('ring1') + extra('eliteDamage')),
+    damageReduction: statValue('damageReduction', eq('robe', C.ROBE_REDUCTION) + bonus('pants') + extra('damageReduction')),
+    lifeSteal: statValue('lifeSteal', eq('amulet', C.AMULET_LIFESTEAL) + extra('lifeSteal'))
+  };
+}
+function answerRank(seconds,lv){const C=GAMEPLAY.COMBAT,f=1+lv*C.RANK_LEVEL_STEP;return seconds<=C.RANK_PERFECT*f?'Perfect':seconds<=C.RANK_EXCELLENT*f?'Excellent':seconds<=C.RANK_GOOD*f?'Good':'Normal'}
+function comboCritBonus(combo){
+  return GAMEPLAY.COMBAT.COMBO_CRIT_BONUSES.find(([threshold]) => combo >= threshold)?.[1] ?? 0;
+}
+function calculateHit(m,seconds,roll=Math.random(),roundRoll=Math.random()){
+  const C = GAMEPLAY.COMBAT, rank = answerRank(seconds,S.lv);
+  const legendary = legendaryBonuses(m,rank);
+  const s = combatStats(legendary);
+  const speedBonus = rank === 'Perfect' ? C.PERFECT_CRIT_BONUS : 0;
+  const chance = statValue('critChance', s.critChance + speedBonus + comboCritBonus(S.combo + 1));
+  const critical = C.CRIT_ENABLED && roll < chance / 100;
+  const raw = s.damage * (1 + (m.part ? s.bossDamage : m.elite ? s.eliteDamage : 0) / 100) * (critical ? s.critDamage / 100 : 1);
+  const capped = statValue('finalDamage',raw), whole = Math.floor(capped);
+  return {critical, rank, responseTime:seconds, damage:Math.min(C.MAX_FINAL_DAMAGE,Math.max(1,whole+Number(roundRoll<capped-whole))), lifeSteal:s.lifeSteal, criticalSplash:Boolean(legendary.criticalSplash)};
+}
+function recordAnswer(m,dodgeOnly=false){const seconds=Math.max(0,S.t-(m.problemSince??S.t)),hit=calculateHit(m,seconds);S.battle.correct++;S.battle.elapsed+=seconds;S.battle.ranks[hit.rank]++;if(dodgeOnly)hit.critical=false;EventBus.emit('ANSWER_CORRECT',{operation:m.op,mathLevel:S.lv+1,responseTime:seconds,rank:hit.rank,isCritical:hit.critical,dodge:dodgeOnly});return hit}
+function floatDamage(m,label,color){S.floats.push({x:m.x,y:m.y,label,color,life:GAMEPLAY.COMBAT.FLOAT_LIFE})}
+function applyHit(m,hit){
+  if(m.shield>0){
+    const absorbed = Math.min(m.shield,hit.damage);
+    m.shield -= absorbed;
+    floatDamage(m,'SHIELD -'+absorbed,'#ffda69');
+    hit = {...hit,damage:hit.damage-absorbed};
+    if(hit.damage<=0){reroll(m);m.dying=false;return}
+  }
+  const hp = m.hp || 1, actual = Math.min(hp,hit.damage);
+  S.battle.damage += actual;
+  S.battle.hits++;
+  S.battle.crit += Number(hit.critical);
+  const excess = Math.max(0,hit.damage-hp);
+  S.battle.overkill += excess;
+  floatDamage(m,(hit.critical?'CRIT ':'')+'-'+actual+' '+hit.rank,hit.critical?'#ffc53d':'#fff');
+  S.healBank += actual*hit.lifeSteal/100;
+  const heal = Math.min(S.max-S.hp,Math.floor(S.healBank));
+  S.healBank -= Math.floor(S.healBank);
+  if(heal>0){S.hp+=heal;S.battle.heal+=heal;floatDamage({x:CX,y:CY},'+'+heal+' HP','#5ee6a0')}
+  m.hp = hp-actual;
+  if(m.hp>0){reroll(m);m.dying=false;return}
+  m.gone = true;
+  landed(m);
+  const C = GAMEPLAY.COMBAT;
+  const splashEnabled = C.OVERKILL_ENABLED || (hit.critical && hit.criticalSplash);
+  if(!splashEnabled || !excess || m.part || m.elite || m.bullet)return;
+  let remaining = excess;
+  const distance = target => Math.hypot(target.x-m.x,target.y-m.y);
+  const targets = live().filter(target=>!target.part&&!target.bullet&&!target.elite&&distance(target)<=C.OVERKILL_RADIUS);
+  targets.sort((a,b)=>distance(a)-distance(b));
+  for(const target of targets.slice(0,C.OVERKILL_MAX_TARGETS)){
+    if(remaining<1)break;
+    const targetHp = target.hp || 1, amount = Math.min(targetHp,remaining);
+    remaining -= amount;
+    S.battle.damage += amount;
+    floatDamage(target,'LAN -'+amount,'#ffc53d');
+    target.hp = targetHp-amount;
+    if(target.hp<=0){
+      target.gone = true;
+      target.killContext = {...m.killContext,isCritical:false,damage:amount,source:'overkill'};
+      landed(target);
+    }
+  }
+}
+function incomingHit(target = {}){
+  if(labActive&&labInvincible)return 0;
+  S.guardBank += combatStats(legendaryBonuses(target)).damageReduction / 100;
+  if(S.guardBank>=1){S.guardBank--;floatDamage({x:CX,y:CY},'BLOCK','#7feaff');return 0}
+  S.hp--;
+  return 1;
+}
+
+</script>
+<script>
+function initSpecies(m,elite){const H=GAMEPLAY.HUNT,d=MONSTER_REGISTRY[m.type],tier=WORLD_TIERS[S.tier];m.speciesId=m.type;m.hp=m.max=Math.min(H.MAX_NORMAL_HP,Math.round(d.hp*tier.hp));m.T=Math.max(H.MIN_TRAVEL,m.T/(d.speed*tier.speed));if(!elite)return;m.elite=true;m.hp=m.max=Math.min(H.MAX_ELITE_HP,Math.round((GAMEPLAY.ELITE.BASE_HP+Math.floor(S.t/H.ELITE_HP_STEP_SECONDS))*tier.hp));m.T=Math.max(H.MIN_TRAVEL,m.T*Math.max(.38,.85/(1+S.t/500+S.lv*.07)));m.hue=0;const round=1+Math.floor(S.t/GAMEPLAY.BOSS.INTERVAL),count=Math.min(H.MAX_AFFIXES,1+Number(round>=H.AFFIX_SECOND_ROUND)+Number(round>=H.AFFIX_THIRD_ROUND));const pool=Object.keys(ELITE_AFFIXES);m.affixes=[];for(let i=0;i<count&&pool.length;i++)m.affixes.push(pool.splice(rnd(0,pool.length-1),1)[0]);if(hasAffix(m,'shield'))m.shield=H.SHIELD_HP;if(hasAffix(m,'haste'))m.T=Math.max(H.MIN_TRAVEL,m.T/H.HASTE_MULT);m.regenAt=S.t+H.REGEN_INTERVAL;m.blinkAt=S.t+H.TELEPORT_INTERVAL;toast(T(['Elite xuất hiện: ','Elite appears: '])+T(d.name),'#ff6b6b')}
+const hasAffix=(m,id)=>!!m.affixes?.includes(id);
+function huntTick(m){const H=GAMEPLAY.HUNT;if(hasAffix(m,'regen')&&S.t>=m.regenAt){m.regenAt=S.t+H.REGEN_INTERVAL;m.hp=Math.min(m.max,m.hp+H.REGEN_AMOUNT)}if(hasAffix(m,'blink')&&S.t>=m.blinkAt){m.blinkAt=S.t+H.TELEPORT_INTERVAL;const a=Math.random()*Math.PI*2;m.sx=Math.max(90,Math.min(W-90,m.sx+Math.cos(a)*H.TELEPORT_DISTANCE));m.sy=Math.max(125,Math.min(H-40,m.sy+Math.sin(a)*H.TELEPORT_DISTANCE));}}
+function bossSummon(B,dt){if(!B.profile?.summon)return;B.summonIn-=dt;if(B.summonIn<=0){B.summonIn=GAMEPLAY.HUNT.SUMMON_INTERVAL;if(S.mons.filter(m=>m.summoned&&!m.gone).length<GAMEPLAY.HUNT.MAX_SUMMONS){spawn(false);S.mons[S.mons.length-1].summoned=true}}}
+
+</script>
+<script>
+function rollGem(m,x=0){
+  if(Math.random()*100>=statValue("gemDrop",gemRate(S.lv)+x))return;
+  S.floor.push({x:Math.max(40,Math.min(W-40,m.x+rnd(-35,35))),y:Math.max(100,Math.min(H-95,m.y+rnd(-30,30))),gem:true,life:GAMEPLAY.LOOT.GEM_LIFE});
+  [1319,1760,2349].forEach((f,i)=>setTimeout(()=>beep(f,.2,'sine',.09),i*80));
+}
+function gem(x,y,r){
+  g.beginPath();for(const[a,b]of[[-.55,-.75],[.55,-.75],[1,-.2],[0,1],[-1,-.2]])g.lineTo(x+a*r,y+b*r);g.closePath();g.fillStyle='#37e0ff';g.fill();
+  g.beginPath();g.moveTo(x-r,y-r*.2);g.lineTo(x+r,y-r*.2);g.moveTo(x-r*.4,y-r*.2);g.lineTo(x,y+r);g.lineTo(x+r*.4,y-r*.2);g.strokeStyle='#dffbff';g.lineWidth=1.5;g.stroke();
+}
+
+function pickType(){
+  const TYPES = REGIONS[S.region].species;
+  const unused=TYPES.filter(t=>!S.mons.some(m=>m.type===t)),list=unused.length?unused:TYPES;
+  return list[rnd(0,list.length-1)];
+}
+function wobble(m){
+  const t=m.k*m.T,fade=Math.max(0,1-m.k),dx=CX-m.sx,dy=CY-m.sy,d=Math.hypot(dx,dy)||1;
+  let side=0,hop=0;
+  if(m.type==='bat')side=Math.sin(t*2.6)*38;
+  else if(m.type==='ghost')side=Math.sin(t*1.4)*26;
+  else if(m.type==='ufo'){side=Math.sin(t*1.8)*22;hop=Math.sin(t*3.6)*12}
+  else if(m.type==='slime')hop=-Math.abs(Math.sin(t*3))*26;
+  m.x+=-dy/d*side*fade;m.y+=dx/d*side*fade+hop*fade;
+}
+const waveTerms=wave=>wave>=50?5:wave>=20?4:wave>=5?3:2;
+function battleProblem(terms=waveTerms(S.wave),op=cfg.ops[rnd(0,cfg.ops.length-1)]){
+  return {...makeProblem(op,S.lv,terms),op};
+}
+function spawn(elite){
+  let best_=null,score=-1;
+  for(let i=0;i<14;i++){
+    const a=Math.random()*Math.PI*2,x=CX+Math.cos(a)*600,y=CY+Math.sin(a)*400;
+    const px=Math.max(90,Math.min(W-90,x)),py=Math.max(125,Math.min(H-40,y));
+    const d=Math.min(999,...S.mons.map(m=>Math.hypot(m.x-px,m.y-py)));
+    const far=Math.hypot(px-CX,py-CY);
+    const sc=Math.min(d,200)+far*.7;
+    if(sc>score){score=sc;best_=[px,py]}
+  }
+  let p;
+  for(let i=0;i<20;i++){p=battleProblem();if(!S.mons.some(m=>m.text===p.text||m.ans===p.ans))break}
+  const travelTime=SPEEDS[cfg.speed][0]*Math.max(.65,Math.pow(.97,heat(S.t,S.total)))*(1+S.lv*.08)/(1-strEff()/100);
+  const [x,y]=best_;
+  const m={...p,x,y,sx:x,sy:y,k:0,T:travelTime*(.9+Math.random()*.2),phase:Math.random()*7,problemSince:S.t,dying:false,type:pickType(),hue:[320,185,95,265,25][rnd(0,4)]};
+  S.mons.push(m);
+  initSpecies(m,elite);
+  const ranged=GAMEPLAY.RANGED;
+  if(!elite&&!S.boss&&S.wave>=ranged.FIRST_WAVE&&S.t>=S.nextRanged&&!S.mons.some(o=>o.ranged&&!o.gone)){
+    m.ranged=true;
+    m.stopAt=Math.max(0,1-ranged.DISTANCE/Math.hypot(x-CX,y-CY));
+    m.fireAt=S.t+m.T*m.stopAt+1;
+    S.nextRanged=S.t+ranged.SPAWN_INTERVAL;
+  }
+  discover(m.speciesId);
+}
+
+const live=()=>S.mons.filter(m=>!m.dying&&!m.gone);
+const CHARGE=GAMEPLAY.COMBAT.CHARGE,FLY=GAMEPLAY.COMBAT.FLY;
+const hitScoreCap=()=>Math.round((10+S.lv*5)*Math.min(5,1+Math.floor(S.combo/5))*(1+bonus('staff')/100));
+function fire(m){
+  m.hitData=recordAnswer(m);m.killContext={...equipmentSnapshot(),isCritical:m.hitData.critical,damage:m.hitData.damage,responseTime:m.hitData.responseTime,rank:m.hitData.rank};
+  m.dying=true;S.input='';S.wait=0;S.combo++;
+  m.scoreCap=(m.scoreCap||0)+hitScoreCap();hero.st.combo=Math.max(hero.st.combo,S.combo);
+  S.aim=Math.atan2(m.y-CY,m.x-CX);S.flash=CHARGE+.35;
+  S.shots.push({m,t:0});
+  spellSound();
+}
+function reroll(m){
+ const used=new Set(S.mons.filter(o=>o!==m&&!o.gone&&!o.dying).map(o=>o.ans));let p, fallback;
+ const terms=waveTerms(S.wave);
+ for(let i=0;i<100;i++){p=battleProblem(terms);
+ if(terms===2&&S.boss&&(m.part||m.bullet)&&cfg.ops.includes('+')&&S.lv>=2&&Math.random()<Math.min(.65,.12*S.boss.r+.06*S.lv)){const n=rnd(3,LIMITS[S.lv]),a=rnd(1,n-2),b=rnd(1,n-a-1);p={text:a+' + '+b+' + '+(n-a-b),ans:n,op:'+'}}
+ if(!used.has(p.ans)){fallback=p;if(p.text!==m.text)break} }
+ p=fallback||p;m.text=p.text;m.ans=p.ans;m.op=p.op;m.flash=.4;m.problemSince=S.t;
+}
+function dodge(m){recordAnswer(m,true);EventBus.emit("BULLET_DODGED",{operation:m.op});m.gone=true;S.input='';S.wait=0;S.combo++;S.score+=rolledReward(10+5*S.lv);if(!m.rangedShot)hero.st.dodges++;hero.st.combo=Math.max(hero.st.combo,S.combo);S.dodgeFx=.65;burst(m.x,m.y,140,26);S.rings.push({x:m.x,y:m.y,t:0});S.pops.push({x:m.x,y:m.y,t:0});beep(988,.12,'triangle',.1);setTimeout(()=>beep(1480,.2,'sine',.08),90);save()}
+function landed(m){
+  if(m.part!=="hand") EventBus.emit("MONSTER_KILLED",{...m.killContext,monsterId:m.part?(S.boss?.id||GAMEPLAY.BOSS.ID):(m.speciesId||m.type),affixes:m.affixes||[],monsterType:m.part?"boss":m.elite?"elite":"normal",operation:m.op,mathLevel:S.lv+1});
+  if(m.part!=='hand'){S.total++;hero.st.kills++}hero.st.op[m.op]=(hero.st.op[m.op]||0)+1;hero.st.lv[S.lv]=(hero.st.lv[S.lv]||0)+1;
+  const base=10+S.lv*5;
+  const scoreCap=(m.scoreCap??hitScoreCap())+base*(m.part==='head'?20:m.elite&&!m.part?4:0);
+  S.score+=rolledReward(scoreCap);
+  if(m.part==='head'){hero.st.bosses++;gainExp(base*25);rollGem(m,GAMEPLAY.LOOT.BOSS_GEM_BONUS);rollItem(m.x+rnd(-70,70),m.y+rnd(-40,60),2);bossDown()}
+  else if(m.part==='hand')gainExp(base*3);
+  else{if(m.elite)hero.st.elites++;rollGem(m,m.elite?GAMEPLAY.LOOT.ELITE_GEM_BONUS:0);rollItem(m.x,m.y,m.elite?1:0);gainExp(base*(m.elite?5:1))}
+  beep(160,.35,'sawtooth',.1,40);
+}
+// Boss: hộ vệ bên trái, nhân vật bên phải. Tim tay = 5+vòng+level, tim đầu = 10+2*vòng+2*level
+function addPart(kind,x,y,hp){const m={x,y,sx:x,sy:y,k:0,T:1,phase:Math.random()*7,dying:false,type:'orb',hue:270,part:kind,hp,max:hp,fixed:1,r:kind==='head'?58:42};reroll(m);m.mt=morphGap();S.mons.push(m)}
+const morphGap=()=>Math.max(GAMEPLAY.BOSS.MIN_MORPH_INTERVAL,(9-.6*S.boss.r-.4*S.lv-S.t/150)*(S.boss.profile?.morph||1));
+function startBoss(override){
+  const r=S.bossN+1;for(const m of S.mons)m.gone=true;S.mons=[];S.input='';CX=760;
+  const profile=override||bossProfile(r,REGIONS[S.region]);S.boss={id:profile.id,profile,summonIn:GAMEPLAY.HUNT.SUMMON_INTERVAL,r,phase:0,fire:GAMEPLAY.BOSS.FIRST_ATTACK,headOn:0,head:{hp:Math.min(GAMEPLAY.BOSS.MAX_HEAD_HP,Math.round((GAMEPLAY.BOSS.HEAD_HP+GAMEPLAY.BOSS.HEAD_STEP*(r-1+S.lv))*WORLD_TIERS[S.tier].hp))}};
+  const hh=Math.min(GAMEPLAY.BOSS.MAX_HAND_HP,Math.round((GAMEPLAY.BOSS.HAND_HP+GAMEPLAY.BOSS.HAND_STEP*(r-1+S.lv))*WORLD_TIERS[S.tier].hp));addPart('hand',85,340,hh);addPart('hand',295,340,hh);
+  discover(profile.id);
+  S.aim=Math.PI;S.bossNote=2.5;beep(110,.6,'sawtooth',.1,60);
+}
+function launchBullet(x,y,travel,rangedShot=false){
+  const m={x,y,sx:x,sy:y,k:0,bullet:1,type:'orb',hue:15,phase:0,dying:false,T:travel,rangedShot};
+  reroll(m);S.mons.push(m);beep(300,.15,'square',.05,600);
+}
+function shoot(x,y){
+  if(S.mons.filter(m=>m.bullet).length>=GAMEPLAY.BOSS.MAX_BULLETS)return;
+  const travel=(6.5-.3*S.boss.r-.25*S.lv-S.t/900)*(S.boss.profile?.bullet||1)*SPEEDS[cfg.speed][0]/17/WORLD_TIERS[S.tier].speed;
+  launchBullet(x,y,Math.max(GAMEPLAY.BOSS.MIN_BULLET_TRAVEL,travel));
+}
+function bossTick(dt){
+  const B=S.boss;bossSummon(B,dt);
+  if(!B.headOn&&!S.mons.some(m=>m.part==='hand'&&!m.gone)){B.headOn=1;addPart('head',190,230,B.head.hp);toast(T(['Đầu Boss lộ ra rồi!','Boss head exposed!']),'#ffc53d')}
+  for(const m of S.mons)if(m.part&&!m.dying){m.mt-=dt;if(m.mt<=0){if(S.input&&String(m.ans).startsWith(S.input))continue;reroll(m);m.mt=morphGap()}}
+  B.fire-=dt;
+  if(B.fire<=0){B.fire=Math.max(GAMEPLAY.BOSS.MIN_ATTACK_INTERVAL,(4.6-.25*B.r-.2*S.lv-S.t/600)*(B.profile?.attack||1));B.phase^=1;
+    const hands=S.mons.filter(m=>m.part==='hand'&&!m.gone);
+    if(B.phase===1&&hands.length)hands.forEach(h=>shoot(h.x,h.y));
+    else{const n=1+Math.min(2,Math.floor((B.r+S.lv)/4)+(B.profile?.extra||0));for(let i=0;i<n;i++)shoot(190,230+i*34-(n-1)*17)}}
+}
+function bossDown(){S.boss=null;S.bossN++;S.bossNote=0;S.nextBoss=Math.max(S.nextBoss+GAMEPLAY.BOSS.INTERVAL,(Math.floor(S.t/GAMEPLAY.BOSS.INTERVAL)+1)*GAMEPLAY.BOSS.INTERVAL);CX=480;for(const m of S.mons)m.gone=true;S.hp=Math.min(S.max,S.hp+1);burst(190,230,48,60);toast(T(['Hạ Boss rồi! +1 máu','Boss down! +1 health']),'#5ee6a0');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle',.1),i*110))}
+function wrong(){S.battle.wrong++;EventBus.emit("ANSWER_WRONG",{});S.input='';S.wait=0;S.combo=0;S.taskStart.c=0;S.jam=GAMEPLAY.INPUT.WRONG_LOCK;beep(110,.25,'square',.06)}
+function submit(){
+  if(!S.input)return;
+  const m=live().filter(m=>String(m.ans)===S.input).sort((a,b)=>(!!b.bullet-!!a.bullet)||b.k-a.k)[0];
+  m?(m.bullet?dodge(m):fire(m)):wrong();
+}
+function resolveInput(){
+ S.wait=0;S.partial=0;if(!S.input)return;
+ const a=live().map(m=>String(m.ans)),exact=a.includes(S.input),longer=a.some(s=>s!==S.input&&s.startsWith(S.input));
+ if(!a.length){S.input='';return} if(exact&&!longer)submit();else if(exact)S.wait=GAMEPLAY.INPUT.PREFIX_WAIT;else if(longer)S.partial=GAMEPLAY.INPUT.PARTIAL_TIMEOUT;else wrong();
+}
+function press(k){
+ if(state!=='play'||S.jam>0)return;
+ if(k==='del'){S.input=S.input.slice(0,-1);resolveInput();return}
+ if(k==='fire'){submit();return} if(S.input.length>=GAMEPLAY.INPUT.MAX_DIGITS)return;
+ S.input+=k;beep(520,.03,'triangle',.04);resolveInput();
+}
+
+function burst(x,y,hue,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=60+Math.random()*220;S.bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.6,hue})}}
+
+function update(dt){
+  for(const f of S.floats){f.life-=dt;f.y-=dt*45}S.floats=S.floats.filter(f=>f.life>0);const before=Math.floor(S.t);S.t+=dt;S.dodgeFx=Math.max(0,(S.dodgeFx||0)-dt);hero.st.time=Math.max(hero.st.time,Math.floor(S.t));for(const o of S.toasts)o.life-=dt;S.toasts=S.toasts.filter(o=>o.life>0);
+  for(const f of S.floor)f.life-=dt;S.floor=S.floor.filter(f=>f.life>0);for(const o of S.pops)o.t+=dt;S.pops=S.pops.filter(o=>o.t<.8);S.bossNote-=dt;for(const m of S.mons)m.flash=(m.flash||0)-dt;
+  if(S.dungeon){dungeonTick();if(S.dungeon.won)return}
+  S.flash-=dt;S.hurt-=dt;S.banner-=dt;S.note-=dt;S.up-=dt;S.jam-=dt;
+  const h=heat(S.t,S.total),w=1+Math.floor(h);
+  if(w>S.wave){S.wave=w;S.note=2;hero.st.wave=Math.max(hero.st.wave,w);if(w>=3&&!S.hit)hero.st.clean=1;save();[523,784].forEach((f,i)=>setTimeout(()=>beep(f,.16,'triangle',.1),i*130))}
+  if(!S.dungeon&&!S.boss&&S.t>=S.nextBoss)startBoss();
+  if(!S.boss&&S.t>=S.nextElite&&S.t<S.nextBoss-GAMEPLAY.BOSS.ELITE_CUTOFF){S.nextElite=S.t+Math.max(GAMEPLAY.ELITE.MIN_INTERVAL,GAMEPLAY.ELITE.INTERVAL-S.lv*GAMEPLAY.ELITE.LEVEL_STEP-S.t/GAMEPLAY.ELITE.TIME_DIVISOR);spawn(true)}
+  if(S.boss)bossTick(dt);
+  if(S.input&&S.partial>0){S.partial-=dt;if(S.partial<=0){S.input="";S.wait=0}}
+  if(S.wait>0){S.wait-=dt;if(S.wait<=0){if(live().some(m=>String(m.ans)===S.input))submit();else{S.input="";S.wait=0}}}
+  S.spawn-=dt;
+  const n=S.mons.filter(m=>!m.gone).length,max=Math.min(SPEEDS[cfg.speed][1],2+Math.floor(h));
+  const rate=1-intEff()/100;
+  if(n===0&&S.spawn>.6/rate)S.spawn=.6/rate;
+  if(S.spawn<=0&&n<max&&!S.boss&&!S.dungeon){spawn();S.spawn=Math.max(.8,SPEEDS[cfg.speed][0]/5/(1+h*.25))/rate}
+  const ranged=GAMEPLAY.RANGED,attackers=[];
+  for(const m of S.mons){
+    if(m.fixed||m.gone)continue;
+    huntTick(m);m.k+=dt/m.T;
+    if(m.ranged)m.k=Math.min(m.k,m.stopAt);
+    m.x=m.sx+(CX-m.sx)*m.k;m.y=m.sy+(CY-m.sy)*m.k;wobble(m);
+    if(m.ranged){
+      if(!m.dying&&S.t>=m.fireAt)attackers.push(m);
+      continue;
+    }
+    if(Math.hypot(m.x-CX,m.y-CY)<52){
+      if(!m.bullet)S.strikes.push({angle:Math.atan2(m.y-CY,m.x-CX),t:0});
+      m.gone=true;const lost=incomingHit(m);S.hit=S.hit||!!lost;S.combo=0;S.taskStart.c=0;S.hurt=.5;S.input='';S.wait=0;
+      S.missed.push(m.text+' = '+m.ans);burst(m.x,m.y,0,24);beep(220,.4,'sawtooth',.1,40);
+    }
+  }
+  for(const m of attackers){
+    m.fireAt=S.t+ranged.FIRE_INTERVAL;
+    launchBullet(m.x,m.y,ranged.BULLET_TRAVEL,true);
+  }
+  for(const s of S.shots){
+    if(s.m.gone){s.done=true;continue}
+    s.t+=dt;
+    if(s.t>=CHARGE+FLY){
+      s.done=true;burst(s.m.x,s.m.y,s.m.hue,22);burst(s.m.x,s.m.y,48,18);
+      S.rings.push({x:s.m.x,y:s.m.y,t:0});
+      const m=s.m;applyHit(m,m.hitData);
+    }
+  }
+  collectFloorLoot();
+  S.mons=S.mons.filter(m=>!m.gone);S.shots=S.shots.filter(s=>!s.done);
+  for(const b of S.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
+  S.bits=S.bits.filter(b=>b.life>0);
+  for(const strike of S.strikes)strike.t+=dt;
+  S.strikes=S.strikes.filter(strike=>strike.t<.24);
+  for(const d of S.drops)d.t+=dt;
+  S.drops=S.drops.filter(d=>d.t<1.2);
+  for(const r of S.rings)r.t+=dt;
+  S.rings=S.rings.filter(r=>r.t<.45);
+  if(checkAch()||(Math.floor(S.t)!==before&&Math.floor(S.t)%5===0))save();if(S.hp<=0)gameOver();
+}
+
+
+</script>
+<script>
+// Original equipment art on a 32 × 32 grid. Layers are shared by the UI and loot renderer.
+const ITEM_ART = {
+  staff: [['#8062ba','M5 29L3 25 21 7l4 4L8 29Z'],['#ffcb64','M21 3l6 1 3 5-3 6-6 1-5-5 1-5Z'],['#fff6ad','M22 5l5 2-4 5-3-3Z']],
+  hat: [['#7456ba','M7 23L17 4l7-2-3 7 5 14Z'],['#d3adff','M4 23q12 4 25-1l1 4q-13 7-28 1Z'],['#ffcf70','M15 15h5v5h-5Z']],
+  robe: [['#328f97','M10 5l6 4 6-4 8 14-6 2 2 8H6l2-8-6-2Z'],['#61d6bd','M10 5l6 4 6-4-3 11h-6Z'],['#ffcf70','M9 20h14v4H9Z']],
+  boots: [['#598dcc','M4 4h10v15l6 4v5H2v-6l2-4Z'],['#82c8f0','M17 4h10v14l4 4v5H22v-6l-5-4Z'],['#e5c687','M4 10h10v3H4ZM17 10h10v3H17Z']],
+  amulet: [['#eab663','M5 4h4l7 11 7-11h4L16 23Z'],['#398ebd','M16 13l8 7-8 10-8-10Z'],['#97f5ef','M16 15l4 5-4 6-4-6Z']],
+  gloves: [['#a35a80','M9 28L4 17l2-4 4 3V6l3-2 2 2v7l2-10 3 1v10l2-8 3 1-1 11 3-5 3 2-5 12Z'],['#f0a9a8','M9 22h16v6H9Z'],['#ffdb88','M13 17l5-3 4 4-5 4Z']],
+  pants: [['#526ca8','M6 5h20l2 24H18l-2-12-2 12H4Z'],['#88a8dc','M6 5h20v5H6ZM5 21h9v5H5ZM18 21h9v5h-9Z'],['#ffd178','M13 5h6v5h-6Z']],
+  ring1: [['#e5a650','M9 11h14l6 7-4 10H7l-4-10Zm2 5-3 4 3 4h10l3-4-3-4Z'],['#ffda71','M16 2l7 5-2 9H11L9 7Z'],['#fff4b0','M16 4l3 5-3 4-3-4Z']],
+  ring2: [['#94bee5','M9 11h14l6 7-4 10H7l-4-10Zm2 5-3 4 3 4h10l3-4-3-4Z'],['#ac94ed','M9 4q-4 11 5 14 7 2 10-6-9 4-11-9Z'],['#d9f7ff','M23 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2Z']],
+  focus: [['#7847b7','M16 2l10 6 4 10-14 12L2 18 4 9Z'],['#be86f3','M16 3l7 11-7 14-6-14Z'],['#e8caff','M16 6l4 8-4 7-3-7Z']]
+};
+
+const itemIconSources = Object.fromEntries(Object.entries(ITEM_ART).map(([slot,layers])=>{
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2,2);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#172039';
+  ctx.lineWidth = 1.5;
+  for(const [color,shape] of layers){
+    const path = new Path2D(shape);
+    ctx.fillStyle = color;
+    ctx.stroke(path);
+    ctx.fill(path,'evenodd');
+  }
+  return [slot,canvas.toDataURL()];
+}));
+const itemLootIcons = Object.fromEntries(Object.entries(itemIconSources).map(([slot,src])=>{
+  const image = new Image();
+  image.src = src;
+  return [slot,image];
+}));
+function itemIcon(slot){
+  const icon = document.createElement('img');
+  icon.className = 'item-icon';
+  icon.alt = '';
+  icon.draggable = false;
+  icon.src = itemIconSources[slot];
+  return icon;
+}
+
+</script>
+<script>
+function rr(x,y,w,h,r,fill){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill()}
+function circle(x,y,r,fill){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=fill;g.fill()}
+function text(s,x,y,size,color,align='center'){g.font='800 '+size+'px "Baloo 2",system-ui,sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y)}
+const stars=Array.from({length:70},()=>[Math.random()*W,Math.random()*H,Math.random()*1.6+.4]);
+let arenaGradient,arenaGradientCenter,arenaGradientWidth;
+
+const casting=()=>S.shots.filter(s=>s.t<CHARGE).pop();
+function glow(x,y,r,hue,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`hsla(${hue},100%,75%,${a})`);q.addColorStop(1,`hsla(${hue},100%,55%,0)`);circle(x,y,r,q)}
+const SYM=['+','7','×','3','−','9','÷','5','=','π','1','8'];
+
+function magic(){
+  const power=Math.max(0,Math.min(1,S.flash/.35));
+  if(power<=0)return;
+  g.save();g.globalAlpha=power;g.globalCompositeOperation='lighter';
+  glow(CX,CY,105+Math.sin(S.t*20)*8,195,.55);
+  g.translate(CX,CY+38);g.scale(1,.38);
+  for(const[r,dir]of[[96,1],[66,-1.6]]){
+    g.strokeStyle='#7fe7ff';g.lineWidth=3;
+    g.beginPath();g.arc(0,0,r,0,7);g.stroke();g.beginPath();g.arc(0,0,r-17,0,7);g.stroke();
+    for(let i=0;i<10;i++){const q=i*Math.PI/5+S.t*dir*1.6;text(SYM[(i+(dir>0?0:5))%12],Math.cos(q)*(r-8.5),Math.sin(q)*(r-8.5),15,'#fff3b0')}
+  }
+  g.strokeStyle='#ffd76a';g.lineWidth=2;
+  for(let k=0;k<2;k++){g.beginPath();for(let i=0;i<4;i++){const q=i*Math.PI*2/3+k*Math.PI/3+S.t*1.2;g.lineTo(Math.cos(q)*48,Math.sin(q)*48)}g.stroke()}
+  g.restore();
+  g.save();g.globalAlpha=power;
+  for(let i=0;i<12;i++){const k=(S.t*.9+i/12)%1,q=i*2.4+S.t*2;
+    g.globalAlpha=power*(1-k);text(SYM[i],CX+Math.cos(q)*(70-k*30),CY+36-k*135+Math.sin(q)*10,15+k*9,i%2?'#7fe7ff':'#ffd76a')}
+  g.restore();
+}
+
+function mageFace(){
+  circle(0,-26,21,'#f6caa4');
+  for(const[x,y,r]of[[-16,-34,10],[-7,-43,11],[6,-44,11],[16,-38,9],[-20,-23,8]])circle(x,y,r,'#a8512a');
+  circle(5,-23,3,'#1c1410');circle(15,-23,3,'#1c1410');circle(6,-24,1,'#fff');circle(16,-24,1,'#fff');
+  circle(1,-15,3.5,'rgba(240,110,110,.5)');
+  g.strokeStyle='#8c4a38';g.lineWidth=2;g.beginPath();g.arc(11,-16,4,.2,Math.PI-.2);g.stroke();
+}
+
+const mageX=()=>CX+(S.dodgeFx?Math.sin(S.dodgeFx*Math.PI/.65)*55:0);
+const playerHeart=$('playerHeart');
+function drawPlayerHealth(){
+  const x=mageX(),hp=Math.max(0,S.hp),y=CY-113,size=32;
+  if(playerHeart.naturalWidth){
+    const height=size*playerHeart.naturalHeight/playerHeart.naturalWidth;
+    g.save();
+    g.filter='grayscale(1) brightness(.55)';
+    g.drawImage(playerHeart,x-size/2,y,size,height);
+    g.filter='none';
+    g.beginPath();
+    const fill=height*Math.min(1,hp/S.max);
+    g.rect(x-size/2,y+height-fill,size,fill);
+    g.clip();
+    g.drawImage(playerHeart,x-size/2,y,size,height);
+    g.restore();
+  }
+  const label='HP: '+hp,width=tw(label,16)+16;
+  pill(x-width/2,CY-83,width,21,'rgba(20,14,34,.9)');
+  text(label,x,CY-72,16,'#ffd0d0');
+}
+
+function mage(){
+  const left=Math.cos(S.aim)<0,a=left?Math.PI-S.aim:S.aim,c=casting(),thrown=!c&&S.flash>0;
+  const bob=c?-8*Math.min(1,c.t/.2):Math.sin(S.t*3)*1.5;
+  g.save();g.translate(mageX(),CY);
+  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(0,40,32,8,0,0,7);g.fill();
+  g.translate(0,bob);if(left)g.scale(-1,1);
+  const wave=Math.sin(S.t*(c?18:3))*(c?9:3);
+  g.fillStyle='#12807d';g.beginPath();g.moveTo(-14,-8);g.quadraticCurveTo(-38,8,-40-wave,34);g.quadraticCurveTo(-14,26+wave*.5,12,36);g.lineTo(16,-6);g.closePath();g.fill();
+  rr(-12,22,10,15,4,'#2b3566');rr(3,22,10,15,4,'#2b3566');
+  rr(-15,33,15,8,4,'#c9772f');rr(2,33,15,8,4,'#c9772f');
+  rr(-15,-8,31,33,11,'#19a5a0');rr(-15,13,31,5,2,'#ffd76a');
+  mageFace();
+  g.save();g.translate(14,8);g.rotate(-.22);
+  rr(-4,-8,25,30,2,'#fffbea');
+  g.strokeStyle='#8591c4';g.lineWidth=1.5;
+  const lines=c?Math.min(4,1+Math.floor(c.t/CHARGE*4)):4;
+  for(let i=0;i<lines;i++){g.beginPath();g.moveTo(0,-2+i*6);g.lineTo(17-(i%2)*5,-2+i*6);g.stroke()}
+  g.restore();
+  circle(11,19,5.5,'#f6caa4');
+  let hx=27,hy=2,rot=1.9;
+  if(c){hx=27+Math.sin(S.t*38)*6;hy=3+Math.cos(S.t*29)*5}
+  else if(thrown){hx=16+Math.cos(a)*18;hy=Math.sin(a)*18;rot=a}
+  g.strokeStyle='#19a5a0';g.lineWidth=9;g.lineCap='round';g.beginPath();g.moveTo(5,0);g.lineTo(hx,hy);g.stroke();g.lineCap='butt';
+  g.translate(hx,hy);g.rotate(rot);
+  rr(-10,-3.5,30,7,3,'#5b4bd6');rr(-10,-3.5,7,7,3,'#ffd76a');
+  g.fillStyle='#ffd76a';g.beginPath();g.moveTo(20,-3.5);g.lineTo(29,0);g.lineTo(20,3.5);g.fill();
+  circle(0,0,5.5,'#f6caa4');
+  g.globalCompositeOperation='lighter';glow(31,0,c||thrown?26:9,48,.95);
+  g.restore();
+}
+
+function spells(){
+  const c=casting();
+  for(const s of S.shots){
+    const m=s.m;
+    if(s.t<CHARGE){
+      g.strokeStyle=`rgba(127,231,255,${.4+s.t})`;g.lineWidth=2;g.setLineDash([6,8]);g.beginPath();g.arc(m.x,m.y,48-s.t*30,S.t*4,S.t*4+7);g.stroke();g.setLineDash([]);
+      continue;
+    }
+    const k=Math.min(1,(s.t-CHARGE)/FLY),sx=CX,sy=CY-100,bend=m.x<CX?-60:60;
+    const at=u=>{const v=1-u;return[v*v*sx+2*v*u*((sx+m.x)/2+bend)+u*u*m.x,v*v*sy+2*v*u*(Math.min(sy,m.y)-50)+u*u*m.y]};
+    g.save();g.globalCompositeOperation='lighter';
+    for(let i=Math.min(8,Math.floor(k*k/.05));i>0;i--){const[x,y]=at(k*k-i*.05);glow(x,y,28-i*2,i%2?195:48,.7-i*.06)}
+    const[x,y]=at(k*k);glow(x,y,48,48,1);g.restore();
+    g.lineWidth=6;g.strokeStyle='#5a2a00';g.font='800 40px "Baloo 2",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.strokeText(m.ans,x,y);
+    text(String(m.ans),x,y,40,'#fff8d0');
+  }
+  if(c){
+    const k=c.t/CHARGE,y=CY-100,done=k>.55;
+    const s=done?c.m.text+' = '+c.m.ans:c.m.text+' = …';
+    g.save();g.globalCompositeOperation='lighter';glow(CX,y,60+k*55,done?48:195,.65);g.restore();
+    g.save();g.translate(CX,y);const z=.75+Math.min(1,k*2.5)*.25+(done?Math.max(0,.8-k)*.8:0);g.scale(z,z);
+    g.lineWidth=7;g.lineJoin='round';g.strokeStyle='#10204a';g.font='800 36px "Baloo 2",system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.strokeText(s,0,0);
+    text(s,0,0,36,done?'#ffe9a0':'#c8f6ff');g.restore();
+  }
+  for(const r of S.rings){const k=r.t/.45;
+    g.save();g.globalCompositeOperation='lighter';glow(r.x,r.y,40+k*80,48,1-k);
+    g.strokeStyle=`rgba(255,235,160,${1-k})`;g.lineWidth=8*(1-k)+1;g.beginPath();g.arc(r.x,r.y,15+k*100,0,7);g.stroke();g.restore()}
+}
+
+function shape(points,fill){g.beginPath();for(const[x,y]of points)g.lineTo(x,y);g.closePath();g.fillStyle=fill;g.fill();g.lineJoin='round';g.lineWidth=5;g.strokeStyle=fill;g.stroke()}
+function polygon(n,r,turn,inner){
+  const pts=[],steps=inner?n*2:n;
+  for(let i=0;i<steps;i++){const q=turn+i*Math.PI*2/steps,d=inner&&i%2?inner:r;pts.push([Math.cos(q)*d,Math.sin(q)*d])}
+  return pts;
+}
+function eyes(y,gap,r,angry){
+  for(const s of[-1,1]){circle(s*gap,y,r,'#fff');circle(s*gap,y+1,r*.5,'#10162b');
+    if(angry){g.strokeStyle='#10162b';g.lineWidth=3;g.beginPath();g.moveTo(s*(gap+r),y-r-3);g.lineTo(s*(gap-r),y-r+2);g.stroke()}}
+}
+function monster(m,p){
+  const t=S.t+m.phase,h=m.hue,body=`hsl(${h},85%,${58+p*12}%)`,deep=`hsl(${h},65%,38%)`;
+  g.save();g.translate(m.x,m.y);
+  const distance=Math.hypot(CX-m.x,CY-m.y);
+  if(distance<105){
+    const windup=Math.min(1,(105-distance)/53);
+    const angle=Math.atan2(CY-m.y,CX-m.x);
+    g.rotate(angle);g.scale(1+windup*.28,1-windup*.16);g.rotate(-angle);
+  }
+  if(m.type==='golem'){rr(-28,-28,56,56,9,'#99836c');eyes(-5,12,7,true);rr(-12,12,24,6,2,'#342b25');}else if(m.type==='elite'){shape(polygon(6,35,0),'#762337');shape(polygon(6,27,0),'#e64a45');for(const q of [-1,1])shape([[q*14,-20],[q*28,-44],[q*31,-12]],'#ffc53d');eyes(-5,11,7,true);rr(-13,10,26,10,3,'#32152b');for(const x of [-8,8])shape([[x-4,10],[x+4,10],[x,19]],'#fff');}else if(m.type==='square'){
+    g.save();g.rotate(Math.sin(t*3)*.18);rr(-20,-20,40,40,6,body);g.restore();
+    eyes(-4,8,5.5,true);rr(-10,8,20,7,2,'#10162b');for(const x of[-7,0,7])rr(x-2,8,4,3,0,'#fff');
+  }else if(m.type==='triangle'){
+    g.rotate(Math.sin(t*4)*.12);shape([[0,-27],[27,20],[-27,20]],body);
+    eyes(1,7,5,true);circle(0,13,3.5,'#10162b');
+  }else if(m.type==='star'){
+    g.save();g.rotate(t*1.2);shape(polygon(5,29,0,15),body);g.restore();
+    eyes(-3,6,4.5);g.strokeStyle='#10162b';g.lineWidth=2.5;g.beginPath();g.arc(0,4,5,.2,Math.PI-.2);g.stroke();
+  }else if(m.type==='hexagon'){
+    shape(polygon(6,25,t*.6),deep);shape(polygon(6,17,-t*.6),body);
+    circle(0,-2,9,'#fff');circle(Math.sin(t*2)*3,-2,4.5,'#10162b');rr(-6,10,12,3,1,'#10162b');
+  }else if(m.type==='ghost'){
+    g.fillStyle=body;g.beginPath();g.arc(0,-5,21,Math.PI,0);g.lineTo(21,21);
+    for(let i=1;i<=6;i++)g.lineTo(21-i*7,i%2?13+Math.sin(t*8+i)*3:23);g.closePath();g.fill();
+    eyes(-7,8,5.5);g.fillStyle='#10162b';g.beginPath();g.ellipse(0,6,5,6+p*2,0,0,7);g.fill();
+  }else if(m.type==='slime'){
+    const q=Math.sin(t*6)*.12;g.translate(0,18);g.scale(1+q,1-q);
+    g.fillStyle=body;g.beginPath();g.moveTo(-27,0);g.bezierCurveTo(-27,-24,-10,-28,0,-42);g.bezierCurveTo(10,-28,27,-24,27,0);g.quadraticCurveTo(0,9,-27,0);g.fill();
+    eyes(-15,8,5);circle(-11,-27,3,'rgba(255,255,255,.7)');rr(-6,-6,12,4,2,'#10162b');
+  }else if(m.type==='bat'){
+    const f=Math.sin(t*12)*12;
+    for(const s of[-1,1])shape([[s*10,-6],[s*38,-16+f],[s*32,2+f*.6],[s*24,-2+f*.4],[s*18,10+f*.2],[s*10,8]],deep);
+    shape([[-14,-10],[-12,-26],[-3,-14]],body);shape([[14,-10],[12,-26],[3,-14]],body);
+    circle(0,0,17,body);eyes(-3,7,4.5,true);
+    for(const s of[-1,1])shape([[s*7,8],[s*2,8],[s*4.5,14]],'#fff');
+  }else if(m.type==='spider'){
+    g.strokeStyle=deep;g.lineWidth=4;g.lineCap='round';
+    for(const s of[-1,1])for(let i=0;i<4;i++){const w=Math.sin(t*10+i*1.7+s)*4,y=-10+i*8;g.beginPath();g.moveTo(s*12,y*.5);g.lineTo(s*27,y-8+w);g.lineTo(s*35,y+7+w);g.stroke()}
+    g.lineCap='butt';circle(0,0,19,body);eyes(-3,7,5);circle(-4,-13,2.5,'#fff');circle(4,-13,2.5,'#fff');rr(-5,8,10,3,1,'#10162b');
+  }else if(m.type==='ufo'){
+    circle(0,-6,17,'rgba(190,240,255,.85)');circle(0,-5,9,body);eyes(-7,4,2.8);
+    g.fillStyle=deep;g.beginPath();g.ellipse(0,7,34,12,0,0,7);g.fill();
+    for(let i=-2;i<=2;i++)circle(i*12,9,3,Math.floor(t*6+i)%2?'#fff3b0':body);
+  }else{
+    circle(0,0,19+p*2,body);eyes(-3,7,5);rr(-7,7,14,4,2,'#10162b');
+  }
+  g.restore();
+}
+function fireball(m,p){const r=22+p*3;circle(m.x,m.y,r+10,'rgba(255,90,31,.3)');circle(m.x,m.y,r,'#ff5a1f');circle(m.x,m.y,r*.55,'#ffd36b')}
+function eliteFx(m,p){g.strokeStyle='#ff3b3b';g.lineWidth=4;g.beginPath();g.arc(m.x,m.y,44+p*3,0,7);g.stroke();
+  g.fillStyle='#ffc53d';g.beginPath();[[-20,-34],[-20,-58],[-10,-46],[0,-62],[10,-46],[20,-58],[20,-34]].forEach(([a,b])=>g.lineTo(m.x+a,m.y+b));g.closePath();g.fill();
+  for(const a of[0,1.57,3.14,4.71]){const x=m.x+Math.cos(a+S.t)*52,y=m.y+Math.sin(a+S.t)*52;circle(x,y,6,'#ff3b3b')}}
+function drawBoss(){
+  const B=S.boss;if(!B)return;g.save();g.translate(0,Math.sin(S.t*2)*4);
+  g.fillStyle='#3a2a6a';g.beginPath();g.roundRect(120,285,140,150,[30,30,10,10]);g.fill();g.strokeStyle='#7a5cff';g.lineWidth=4;g.stroke();
+  g.lineCap='round';
+  for(const x of[85,295]){const alive=S.mons.some(m=>m.part==='hand'&&!m.gone&&m.x===x);
+    g.strokeStyle=alive?'#4b3690':'#2a2050';g.lineWidth=18;g.beginPath();g.moveTo(x<190?130:250,310);g.lineTo(x,340);g.stroke();
+    if(alive){circle(x,340,42,'#5a3fb0');for(let i=-1;i<=1;i++)circle(x+i*20,305,11,'#7a5cff')}}
+  g.fillStyle=B.profile?.accent||'#ff6b3d';[[-52,-30,-30,-75,-14,-40],[52,-30,30,-75,14,-40]].forEach(a=>{g.beginPath();g.moveTo(190+a[0],230+a[1]);g.lineTo(190+a[2],230+a[3]);g.lineTo(190+a[4],230+a[5]);g.fill()});
+  circle(190,230,58,B.profile?.body||'#4b3690');g.strokeStyle=B.headOn?'#ffc53d':'#8892c0';g.lineWidth=5;g.setLineDash(B.headOn?[]:[10,8]);g.beginPath();g.arc(190,230,62,0,7);g.stroke();g.setLineDash([]);
+  g.fillStyle='#ff3b3b';for(const s of[-1,1]){g.beginPath();g.moveTo(190+s*10,228);g.lineTo(190+s*34,214);g.lineTo(190+s*30,238);g.fill()}
+  g.strokeStyle='#ffd36b';g.lineWidth=4;g.beginPath();[-30,-18,-6,6,18,30].forEach((x,i)=>g.lineTo(190+x,258+(i%2?8:-4)));g.stroke();
+  if(!B.headOn){text('🛡',190,230,26,'#fff');text(T(['Hạ 2 tay trước!','Destroy both hands first!']),190,H-84,17,'#ffc53d');text(B.head.hp>10?'♥×'+B.head.hp:'♥'.repeat(B.head.hp),190,142,22,'#ff6b6b')}
+  g.restore();
+}
+function drawStrikes(){
+  for(const strike of S.strikes){
+    const progress=strike.t/.24;
+    g.save();
+    g.translate(CX,CY);
+    g.rotate(strike.angle);
+    g.globalAlpha=1-progress;
+    g.lineCap='round';
+    for(let i=0;i<3;i++){
+      g.strokeStyle=i===1?'#fff0b8':'#ff7960';
+      g.lineWidth=5-i;
+      g.beginPath();
+      g.ellipse(13+i*6,0,23+progress*16,43-i*7,-.36,-1.15+progress*.7,.75+progress*.9);
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+function draw(){
+  const scale=cv.clientWidth/W||1,fs=Math.min(44,Math.max(28,15/scale));
+  g.setTransform(cv.width/W,0,0,cv.height/H,0,0);
+  g.fillStyle=REGIONS[S.region].sky;g.fillRect(0,0,W,H);
+  if(!arenaGradient||arenaGradientCenter!==CX||arenaGradientWidth!==cv.width){
+    arenaGradient=g.createRadialGradient(CX,CY+40,10,CX,CY+40,520);
+    arenaGradient.addColorStop(0,'rgba(110,130,255,.20)');
+    arenaGradient.addColorStop(.6,'rgba(70,60,160,.07)');
+    arenaGradient.addColorStop(1,'rgba(0,0,0,0)');
+    arenaGradientCenter=CX;
+    arenaGradientWidth=cv.width;
+  }
+  g.fillStyle=arenaGradient;g.fillRect(0,0,W,H);
+  for(const[x,y,r]of stars)circle(x,y,r,'rgba(200,215,255,'+(.22+.2*Math.sin(S.t*1.6+x*.7)).toFixed(2)+')');
+  g.strokeStyle='rgba(120,145,230,.14)';g.lineWidth=2;
+  for(const r of[75,160,260,380]){g.beginPath();g.ellipse(CX,CY+30,r*1.3,r*.62,0,0,7);g.stroke()}
+  magic();
+  mage();
+  drawBoss();
+  const ms=[...S.mons].sort((a,b)=>a.k-b.k);
+  for(const m of ms){
+    const p=Math.sin(S.t*9+m.phase),h=m.hue;
+    const gr=g.createRadialGradient(m.x,m.y,4,m.x,m.y,46+p*8);
+    gr.addColorStop(0,`hsla(${h},100%,75%,.95)`);gr.addColorStop(1,`hsla(${h},100%,55%,0)`);
+    if(!m.part)circle(m.x,m.y,46+p*8,gr);
+    if(m.bullet)fireball(m,p);else if(!m.part){monster(m,p);if(m.elite){eliteFx(m,p);text((m.affixes||[]).map(a=>T(ELITE_AFFIXES[a].name)).join(' · '),m.x,m.y+70,13,'#ffda69');if(m.shield>0)text('🛡 '+m.shield,m.x,m.y+91,15,'#ffda69')}}
+    const label=m.text+' = ?';g.font='800 '+fs+'px "Baloo 2",system-ui,sans-serif';
+    const w=g.measureText(label).width+22,x=Math.max(w/2+4,Math.min(W-w/2-4,m.x)),y=m.part==='hand'?m.y+m.r+fs*.9:m.part==='head'?96:Math.max(54+fs/2,m.y-42-fs/2);
+    const near=Math.hypot(m.x-CX,m.y-CY)<150;
+    g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=10;g.shadowOffsetY=3;rr(x-w/2,y-fs*.7,w,fs*1.4,10,near?'#ffdede':'#fff');g.shadowColor='transparent';g.shadowBlur=0;g.shadowOffsetY=0;
+    if(S.input&&String(m.ans).startsWith(S.input)){g.strokeStyle=String(m.ans)===S.input?"#ffc53d":"#5ee6a0";g.lineWidth=3;g.beginPath();g.roundRect(x-w/2,y-fs*.7,w,fs*1.4,10);g.stroke()}
+    text(label,x,y+2,fs,m.flash>0?'#c91d00':near?'#a30f0f':'#10162b');
+    if(m.ranged)text(T(['Bắn xa','Ranged']),m.x,m.y+40,15,'#ffcf77');
+    if(m.hp>1||m.part||m.elite){const hy=m.part==='hand'?m.y-m.r-16:m.part==='head'?142:m.y+48;text(m.hp>10?'♥×'+m.hp:'♥'.repeat(m.hp),m.x,hy,m.part?22:20,'#ff6b6b')}
+  }
+  for(const b of S.bits)circle(b.x,b.y,6*b.life+1,`hsla(${b.hue},100%,65%,${b.life*1.6})`);
+  for(const f of S.floor){if(f.life<3&&Math.floor(f.life*6)%2)continue;const y=f.y+Math.sin(S.t*4+f.x)*3;if(f.gem){circle(f.x,y,22,'rgba(55,224,255,.25)');gem(f.x,y,16);continue}const{k,r}=parse(f.it);circle(f.x,y,28,RCOL[r]+'55');g.strokeStyle=RCOL[r];g.lineWidth=3;g.beginPath();g.arc(f.x,y,28,0,7);g.stroke();const icon=itemLootIcons[k];if(icon.complete&&icon.naturalWidth)g.drawImage(icon,f.x-22,y-22,44,44)}
+  spells();
+  drawStrikes();
+  for(const f of S.floats){g.globalAlpha=Math.min(1,f.life*2);text(f.label,f.x,f.y-55,23,f.color)}g.globalAlpha=1;
+  if(S.hurt>0){g.fillStyle=`rgba(255,50,50,${S.hurt*.7})`;g.fillRect(0,0,W,H)}
+  drawHud();
+}
+
+// ---- HUD: tự phóng to trên màn hình nhỏ để chữ luôn đọc được ----
+let HK=1,HUDHIT=830,HUDBH=70;
+function pill(x,y,w,h,fill,stroke){rr(x,y,w,h,h/2,fill);if(stroke){g.strokeStyle=stroke;g.lineWidth=1.5;g.beginPath();g.roundRect(x,y,w,h,h/2);g.stroke()}}
+function tw(s,size){g.font='800 '+size+'px "Baloo 2",system-ui,sans-serif';return g.measureText(s).width}
+const battleExp=$('battleExp'),battleExpFill=$('battleExpFill'),battleExpTip=$('battleExpTip');
+let battleExpKey='';
+function drawBattlePortrait(k){
+  const width=66*k,top=H-36-width;
+  rr(10,top,width,width,10*k,'#9e7838');
+  rr(11.5,top+1.5,width-3,width-3,9*k,'#202751');
+  g.save();g.translate(10+width/2+2*k,top+49*k);g.scale(.76*k,.76*k);mageFace();g.restore();
+  const full=hero.lv>=MAXLV;
+  text(full?'MAX '+hero.lv:'Lv '+hero.lv,10+width/2,top+width-10*k,14*k,'#ffe6a6');
+  const key=[k,hero.lv,hero.exp,cfg.lang].join('/');
+  if(key!==battleExpKey){
+    battleExpKey=key;
+    const target=full?1:need(hero.lv),current=full?1:Math.min(hero.exp,target);
+    const remaining=target-current;
+    const tip=full?T(['Đã đạt cấp tối đa','Max level reached']):T(['Còn '+remaining+' EXP để lên cấp '+(hero.lv+1),remaining+' EXP to reach level '+(hero.lv+1)]);
+    battleExp.style.width=width/W*100+'%';
+    battleExpFill.style.transform='scaleX('+current/target+')';
+    battleExp.setAttribute('aria-valuemax',target);
+    battleExp.setAttribute('aria-valuenow',current);
+    battleExp.setAttribute('aria-valuetext',tip);
+    battleExpTip.textContent=tip;
+  }
+  return width;
+}
+function drawHud(){
+  const sc=cv.clientWidth/W||1,k=HK=Math.min(1.8,Math.max(1,.62/sc)),bh=Math.round(50*k),ch=Math.round(30*k),cy=(bh-ch)/2,narrow=k>1.25;
+  const bar=g.createLinearGradient(0,0,0,bh);bar.addColorStop(0,'rgba(10,14,34,.97)');bar.addColorStop(1,'rgba(22,30,66,.9)');g.fillStyle=bar;g.fillRect(0,0,W,bh);
+  g.fillStyle='rgba(255,255,255,.07)';g.fillRect(0,bh-1,W,1);
+  // trái: chip level + đợt
+  const lt=narrow?'LV '+(S.lv+1):'Level '+(S.lv+1)+' · '+tr().upTo+' '+LIMITS[S.lv],lw=tw(lt,18*k)+22*k;
+  const lg=g.createLinearGradient(0,cy,0,cy+ch);lg.addColorStop(0,'#ffd965');lg.addColorStop(1,'#f0a21d');pill(10,cy,lw,ch,lg);text(lt,10+lw/2,bh/2+1,18*k,'#2a1c00');
+  let x=10+lw+14*k;const h=heat(S.t,S.total);
+  if(!narrow){pill(x,bh/2-6,100,12,'#1b2350');pill(x,bh/2-6,Math.max(12,100*(h%1)),12,'#5ee6a0');x+=112}
+  text(tr().wave+' '+S.wave+' · '+clock(S.t),x,bh/2+1,17*k,'#b9c4ee','left');
+  // phải: pause, kim cương, điểm
+  const pw=Math.round(84*k),px=W-10-pw;HUDHIT=px-8;HUDBH=bh+8;
+  pill(px,cy,pw,ch,'#33407f','rgba(160,175,255,.35)');text(tr().pause,px+pw/2,bh/2+1,17*k,'#eef2ff');
+  const gt=String(hero.gems),gw=tw(gt,18*k)+44*k,gx=px-10-gw;
+  pill(gx,cy,gw,ch,'rgba(20,48,70,.9)','rgba(127,234,255,.4)');gem(gx+16*k,bh/2,10*k);text(gt,gx+gw-12*k,bh/2+1,18*k,'#7feaff','right');
+  text(narrow?String(S.score):tr().score+' '+S.score,gx-14*k,bh/2+1,narrow?22*k:21*k,'#fff','right');
+  drawPlayerHealth();
+  // dòng phụ: boss / hầm ngục / đếm ngược boss
+  const sub=S.boss?T(S.boss.profile.name)+' · '+T(['vòng','round'])+' '+S.boss.r:S.dungeon?T(['Hầm ngục','Dungeon'])+' · '+S.dungeon.floor+'/'+GAMEPLAY.ENDGAME.FLOORS.length:'👹 '+clock(Math.max(0,S.nextBoss-S.t)),sw=tw(sub,16*k)+20*k;
+  pill(10,bh+12*k,sw,26*k,S.boss?'rgba(120,30,50,.85)':'rgba(30,22,70,.8)',S.boss?'rgba(255,107,107,.6)':'rgba(160,140,255,.35)');text(sub,10+sw/2,bh+12*k+13*k+1,16*k,S.boss?'#ffd0d0':'#d6caff');
+  // Chân dung và combo ở góc dưới trái.
+  const xh=drawBattlePortrait(k)+26;
+  if(S.combo>=3){const ct=tr().combo+' '+S.combo+(S.combo>=5?'  ×'+Math.min(5,1+Math.floor(S.combo/5)):''),cw=tw(ct,17*k)+22*k,chh=28*k;pill(10,H-10-xh-8-chh,cw,chh,'rgba(20,70,52,.9)','rgba(94,230,160,.6)');text(ct,10+cw/2,H-10-xh-8-chh/2+1,17*k,'#5ee6a0')}
+  // gem bay về HUD
+  const gtx=gx+16*k,gty=bh/2;
+  for(const d of S.drops){const q=Math.max(0,(d.t-.55)/.65),e=q*q,xx=d.x+(gtx-d.x)*e,yy=d.y+(gty-d.y)*e-Math.sin(Math.min(1,d.t/.55)*Math.PI)*36;circle(xx,yy,24-q*14,'rgba(55,224,255,.25)');gem(xx,yy,18-q*7);if(d.t<.7)text('+1 Gem',xx,yy-30,22,'#7feaff')}
+  // thông báo giữa-trái (không đè toast bên phải)
+  const nx=Math.min(CX,420);
+  if(S.note>0&&state==='play'&&!S.boss)text(tr().wave+' '+S.wave+': '+tr().more,nx,bh+70*k,26*Math.min(k,1.3),'#ffc53d');
+  if(S.up>0&&state==='play')text(tr().levelUp(hero.lv),nx,bh+104*k,28*Math.min(k,1.3),'#5ee6a0');
+  if(S.boss&&S.bossNote>0){g.globalAlpha=Math.min(1,S.bossNote);text('👹 '+T(S.boss.profile.name)+' · '+S.boss.r,W/2,H*.36,44*Math.min(k,1.3),'#ff6b6b');g.globalAlpha=1}
+  for(const o of S.pops){g.globalAlpha=1-o.t/.8;text(T(['NÉ!','DODGE!']),o.x,o.y-o.t*70,32,'#5ee6a0')}g.globalAlpha=1;
+  // toast: viên thuốc bên phải, cắt chữ dài, đã gộp trùng
+  S.toasts.slice(-4).forEach((o,i)=>{let t=o.t+(o.n>1?'  ×'+o.n:''),fs=16*k;const mx=W*.42;while(t.length>6&&tw(t,fs)+24*k>mx)t=t.slice(0,-2);if(t!==o.t+(o.n>1?'  ×'+o.n:''))t=t.trim()+'…';
+    const w=tw(t,fs)+24*k,hh=28*k,yy=bh+14*k+i*(hh+6*k);g.globalAlpha=Math.min(1,o.life*1.5);pill(W-10-w,yy,w,hh,'rgba(10,14,34,.88)',o.c);text(t,W-10-w/2,yy+hh/2+1,fs,o.c);g.globalAlpha=1});
+  // ô nhập
+  const jam=S.jam>0,bw=210*Math.min(1.5,k),bhh=56*Math.min(1.35,k);
+  g.globalAlpha=(!jam&&S.mons.some(m=>Math.abs(m.x-CX)<bw*.65&&m.y>H-100))?.4:1;
+  g.shadowColor=jam?'rgba(255,80,80,.6)':'rgba(255,197,61,.35)';g.shadowBlur=18;rr(CX-bw/2,H-bhh-10,bw,bhh,14,jam?'#7a1f2b':'#18214a');g.shadowBlur=0;g.shadowColor='transparent';
+  g.strokeStyle=jam?'#ff6b6b':'#ffc53d';g.lineWidth=3;g.beginPath();g.roundRect(CX-bw/2,H-bhh-10,bw,bhh,14);g.stroke();
+  const iy=H-10-bhh/2;jam?text(tr().wrong,CX,iy,30,'#fff'):text(S.input||tr().type,CX,iy,S.input?40*Math.min(1.2,k):22*Math.min(1.3,k),S.input?'#fff':'#a8b3dc');
+  if(S.input&&S.wait>0)rr(CX-bw/2+6,H-16,(bw-12)*S.wait/GAMEPLAY.INPUT.PREFIX_WAIT,4,2,'#ffc53d');
+  g.globalAlpha=1;
+  if(S.banner>0&&state==='play'){g.shadowColor='rgba(0,0,0,.5)';g.shadowBlur=24;rr(W/2-230,H*.26,460,92,20,'rgba(255,197,61,.97)');g.shadowBlur=0;g.shadowColor='transparent';text('LEVEL '+(S.lv+1),W/2,H*.26+30,40,'#2a1c00');text(tr().max+': '+LIMITS[S.lv],W/2,H*.26+69,22,'#2a1c00')}
+}
+
+</script>
+<script>
+// Balance laboratory: only sandbox runs use temporary overrides.
+const LAB_FIELDS={
+ "COMBAT.CRIT_CHANCE_BASE":[0,75,1],"COMBAT.CRIT_DAMAGE_BASE":[100,400,25],"COMBAT.BASE_DAMAGE":[1,5,1],"COMBAT.PERFECT_CRIT_BONUS":[0,25,1],
+ 'BOSS.INTERVAL':[5,1800,1], 'BOSS.HAND_HP':[1,30,1], 'BOSS.HEAD_HP':[1,60,1], 'BOSS.MAX_HAND_HP':[1,100,1], 'BOSS.MAX_HEAD_HP':[1,200,1], 'BOSS.MAX_BULLETS':[1,15,1], 'BOSS.MIN_ATTACK_INTERVAL':[.5,10,.1], 'BOSS.MIN_MORPH_INTERVAL':[.5,30,.1], 'ELITE.BASE_HP':[1,15,1], 'ELITE.FIRST_SPAWN':[1,300,1], 'ELITE.INTERVAL':[5,300,1], 'LOOT.GEM_BASE':[0,25,.1], 'LOOT.GEM_LEVEL_STEP':[0,4,.05], 'LOOT.ELITE_GEM_BONUS':[0,25,.1], 'LOOT.BOSS_GEM_BONUS':[0,25,.1], 'LOOT.ITEM_BASE':[0,25,.1], 'LOOT.ITEM_LEVEL_STEP':[0,4,.1], 'LOOT.GEM_LIFE':[1,120,1], 'LOOT.ITEM_LIFE':[1,120,1], 'INPUT.PREFIX_WAIT':[.1,2,.1], 'INPUT.WRONG_LOCK':[0,3,.1], 'INPUT.PARTIAL_TIMEOUT':[1,10,.1]};
+Object.assign(LAB_FIELDS,{'HUNT.MAX_NORMAL_HP':[1,3,1],'HUNT.MAX_ELITE_HP':[2,15,1],'HUNT.MIN_TRAVEL':[1,10,.5],'HUNT.ELITE_HP_STEP_SECONDS':[30,900,30],'HUNT.MAX_AFFIXES':[1,3,1],'HUNT.HASTE_MULT':[1,2,.05],'HUNT.SHIELD_HP':[1,3,1],'HUNT.REGEN_INTERVAL':[2,30,1],'HUNT.TELEPORT_INTERVAL':[2,30,1],'HUNT.TELEPORT_DISTANCE':[10,100,5],'HUNT.MAX_SUMMONS':[0,2,1],'HUNT.SUMMON_INTERVAL':[5,30,1]});
+const LAB_DEFAULT=JSON.parse(JSON.stringify(GAMEPLAY));
+let labActive=false, labBackup=null, labInvincible=false;
+function labGet(o,k){const [a,b]=k.split('.');return o[a][b]}
+function labSet(o,k,v){const [a,b]=k.split('.');o[a][b]=v}
+function labValidate(o){for(const [k,[lo,hi,step]] of Object.entries(LAB_FIELDS)){const v=labGet(o,k);if(!Number.isFinite(v)||v<lo||v>hi||Math.abs((v-lo)/step-Math.round((v-lo)/step))>1e-6)throw Error('Thông số không hợp lệ: '+k)}if(o.BOSS.HAND_HP>o.BOSS.MAX_HAND_HP||o.BOSS.HEAD_HP>o.BOSS.MAX_HEAD_HP)throw Error('Máu cơ bản không được vượt trần');if(o.ELITE.BASE_HP>o.HUNT.MAX_ELITE_HP)throw Error('Máu Elite cơ bản vượt trần');if(o.INPUT.PREFIX_WAIT>o.INPUT.PARTIAL_TIMEOUT)throw Error('Thời gian chờ vượt timeout');return o}
+function labRead(){const o=JSON.parse(JSON.stringify(LAB_DEFAULT));for(const k of Object.keys(LAB_FIELDS)){const e=$('lab-'+k);labSet(o,k,e.value.trim()===''?NaN:Number(e.value))}return labValidate(o)}
+function labFill(o){labValidate(o);for(const k of Object.keys(LAB_FIELDS))$('lab-'+k).value=labGet(o,k)}
+function labDownload(name,data){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function labEnter(o){labValidate(o);if(labActive)throw Error('Đang thử nghiệm');labBackup=JSON.parse(JSON.stringify(savePayload()));labActive=true;for(const k of Object.keys(LAB_FIELDS))labSet(GAMEPLAY,k,labGet(o,k));$('labScreen').hidden=true;$('labHud').hidden=false;start()}
+function labExit(){if(!labActive)return;for(const k of Object.keys(LAB_FIELDS))labSet(GAMEPLAY,k,labGet(LAB_DEFAULT,k));applySave(labBackup);labBackup=null;labActive=false;labInvincible=false;$('labGod').textContent='Bất tử: tắt';$('labHud').hidden=true;S=fresh();renderMenu();show('menu')}
+function labSim(o,lv,hl,amulet,n=100000){labValidate(o);let rows=[];for(let kind=0;kind<3;kind++){const gemP=Math.min(o.LOOT.MAX_RATE,o.LOOT.GEM_BASE+lv*o.LOOT.GEM_LEVEL_STEP+(hl-1)/(o.PLAYER.MAX_LEVEL-1)*o.LOOT.GEM_HERO_BONUS+amulet+[0,o.LOOT.ELITE_GEM_BONUS,o.LOOT.BOSS_GEM_BONUS][kind]);const itemP=Math.min(o.LOOT.MAX_RATE,(o.LOOT.ITEM_BASE+lv*o.LOOT.ITEM_LEVEL_STEP)*o.LOOT.ITEM_MULT[kind]);let gems=0,items=0;for(let i=0;i<n;i++){gems+=Math.random()*100<gemP;items+=Math.random()*100<itemP}rows.push({gemP,itemP,gems,items})}return rows}
+function labCritEstimate(combat){
+  const chance = combat.CRIT_ENABLED ? statValue('critChance',combat.CRIT_CHANCE_BASE)/100 : 0;
+  const base = statValue('damage',combat.BASE_DAMAGE);
+  const normal = statValue('finalDamage',base);
+  const critical = statValue('finalDamage',base*statValue('critDamage',combat.CRIT_DAMAGE_BASE)/100);
+  const mean = normal + chance*(critical-normal);
+  return {mean, increase:(mean/normal-1)*100, perHundred:mean*100, attacksForTwenty:Math.round(20/mean)};
+}
+
+function labCritSummary(combat){
+  const {mean,increase,perHundred,attacksForTwenty} = labCritEstimate(combat);
+  return T(['Crit lý thuyết (chỉ số cơ bản)','Theoretical Crit (base stats)']) +
+    ' · ' + mean.toFixed(2) + T([' tim/đòn',' hearts/hit']) +
+    ' · +' + increase.toFixed(1) + '%' +
+    ' · ' + perHundred.toFixed(1) + T([' sát thương/100 đòn',' damage/100 hits']) +
+    ' · ~' + attacksForTwenty + T([' đòn cho 20 sát thương',' hits for 20 damage']);
+}
+
+function labAction(fn){try{fn();$('labStatus').textContent=''}catch(e){$('labStatus').textContent=e.message}}
+function initLab(){for(const [i,k] of SLOTS.entries()){if(i<5)continue;const o=document.createElement('option');o.value=k;o.textContent=T(ITEMS[k].n);$('labSlot').append(o)}$('labRarity').innerHTML='';RN.forEach((n,i)=>{const o=document.createElement('option');o.value=i;o.textContent=T(n);$('labRarity').append(o)});const fields=$('labFields');for(const [k,[lo,hi,step]] of Object.entries(LAB_FIELDS)){const label=document.createElement('label');label.textContent=k;const e=document.createElement('input');e.id='lab-'+k;e.type='number';e.min=lo;e.max=hi;e.step=step;label.append(e);fields.append(label)}labFill(LAB_DEFAULT);
+ for(const id of Object.keys(STAT_REGISTRY)){const option=document.createElement('option');option.value=id;option.textContent=id;$('labStat').append(option)}$('labStat').value='critChance';$('labStatTest').onclick=()=>labAction(()=>{const id=$('labStat').value,raw=Number($('labRaw').value);if($('labRaw').value.trim()===''||!Number.isFinite(raw)||raw<0||raw>100000)throw Error('Chỉ số không hợp lệ');const [min,soft,max,factor]=STAT_REGISTRY[id];$('labStatResult').textContent='Raw: '+raw+' → Effective: '+statValue(id,raw)+' | Soft cap: '+soft+' | Hard cap: '+max+' | Hệ số vượt soft cap: '+factor+''});
+ $('labOpen').onclick=()=>{show('lab');$('labScreen').hidden=false};$('labClose').onclick=()=>{$('labScreen').hidden=true;show('menu')};$('labReset').onclick=()=>labFill(LAB_DEFAULT);
+ $('labRun').onclick=()=>labAction(()=>labEnter(labRead()));$('labExit').onclick=labExit;
+ $('labExport').onclick=()=>labAction(()=>labDownload('gameplay.constants.js','const GAMEPLAY = Object.freeze('+JSON.stringify(labRead(),null,2)+');\n'));
+ $('labPreset').onclick=()=>labAction(()=>labDownload('BDPT-balance.json',JSON.stringify(labRead(),null,2)));
+ $('labImport').onclick=()=>$('labFile').click();$('labFile').onchange=async()=>{try{const f=$('labFile').files[0];if(f.size>1000000)throw Error('File quá lớn');labFill(JSON.parse(await f.text()));$('labStatus').textContent='Đã nạp preset'}catch(e){$('labStatus').textContent=e.message}finally{$('labFile').value=''}};
+ $('labSim').onclick=()=>labAction(()=>{const o=labRead(),lv=Number($('labMath').value)-1,hl=Number($('labHero').value),amulet=Number($('labAmulet').value);if(!Number.isInteger(lv)||lv<0||lv>6||!Number.isInteger(hl)||hl<1||hl>99||![0,2,4,7].includes(amulet))throw Error('Thông số mô phỏng không hợp lệ');const rows=labSim(o,lv,hl,amulet);$('labResults').textContent=rows.map((r,i)=>['Quái thường','Elite','Boss'][i]+': kim cương '+r.gemP.toFixed(2)+'% → '+r.gems+'/100000; đồ '+r.itemP.toFixed(2)+'% → '+r.items+'/100000').join('\n')+'\nBoss vòng 1: '+Math.min(o.BOSS.MAX_HAND_HP,o.BOSS.HAND_HP+lv*o.BOSS.HAND_STEP)+' tim/tay, '+Math.min(o.BOSS.MAX_HEAD_HP,o.BOSS.HEAD_HP+lv*o.BOSS.HEAD_STEP)+' tim đầu.'+'\n'+labCritSummary(o.COMBAT)});
+ for(const [i,d] of BOSS_REGISTRY.entries()){const opt=document.createElement('option');opt.value=i;opt.textContent=T(d.name);$('labBossType').append(opt)}$('labBoss').onclick=()=>{if(labActive&&state==='play'&&!S.boss){const i=Number($('labBossType').value);startBoss(i>=0?BOSS_REGISTRY[i]:undefined)}};$('labElite').onclick=()=>{if(labActive&&state==='play'&&!S.boss&&S.mons.length<30)spawn(true)};
+ $('labTime').onclick=()=>{if(labActive&&state==='play')S.t+=60};$('labGod').onclick=()=>{if(labActive){labInvincible=!labInvincible;$('labGod').textContent='Bất tử: '+(labInvincible?'bật':'tắt')}};
+ $('labGems').onclick=()=>{if(labActive){hero.gems+=100;toast('+100 kim cương thử nghiệm','#7feaff')}};
+ $('labItem').onclick=()=>{if(labActive&&state==='play'){const k=$('labSlot').value,r=Number($('labRarity').value);S.floor.push({x:480,y:420,it:r<3?k+':'+r:generateGear(0,S.lv,null,k,r),life:GAMEPLAY.LOOT.ITEM_LIFE})}};
+ $('labLevel').onclick=()=>{if(labActive&&state==='play'&&hero.lv<MAXLV){hero.lv++;hero.exp=0;S.max=maxHp();S.hp=S.max}};
+ $('labResume').onclick=()=>{if(labActive&&state==='pause')show('play')};
+}
+
+</script>
+<script>
+function discover(id){
+  if(!hero.discovered[id]){
+    hero.discovered[id] = 1;
+    save();
+  }
+}
+
+const codexMonsterIcons={orb:'●',square:'■',triangle:'▲',star:'★',hexagon:'⬢',
+  ghost:'👻',slime:'🟢',bat:'🦇',spider:'🕷️',ufo:'🛸',golem:'🪨'};
+let codexCategory=0;
+
+function codexGroups(){
+  const creatures=(profiles,prefix)=>profiles.map(([id,profile])=>{
+    const kills=hero.eventCounts[prefix+id]||0;
+    const details=[kills+' '+T(['đã hạ','defeated'])];
+    if(kills>=5&&profile.hp)details.push(profile.hp+' HP','×'+profile.speed+' '+T(['tốc độ','speed']));
+    return {name:profile.name,revealed:kills>0||hero.discovered[id],
+      icon:codexMonsterIcons[id]||'👹',details:details.join(' · ')};
+  });
+  const owned=[...Object.values(hero.inv.eq),...hero.inv.bag].filter(Boolean).map(parse);
+  return [
+    {title:['Quái vật','Monsters'],entries:creatures(Object.entries(MONSTER_REGISTRY),'hunt_')},
+    {title:['Boss','Bosses'],entries:creatures(BOSS_REGISTRY.map(profile=>[profile.id,profile]),'boss_')},
+    {title:['Trang bị','Equipment'],entries:SLOTS.map(slot=>({
+      name:ITEMS[slot].n,slot,revealed:hero.discovered['gear_'+slot]||owned.some(item=>item.k===slot),
+      details:T(['Tinh thông','Mastery'])+' · '+masteryLevel(ITEM_IDS[slot])
+    }))},
+    {title:['Hiệu ứng Legendary','Legendary powers'],entries:SLOTS.map(slot=>({
+      name:LEGENDARY_POWERS[slot].name,slot,
+      revealed:hero.discovered['legendary_'+slot]||owned.some(item=>item.k===slot&&item.r>=3),
+      details:T(LEGENDARY_POWERS[slot].condition)
+    }))}
+  ];
+}
+
+function codexSearchKey(text){
+  return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d').trim();
+}
+
+function renderCodex(){
+  const groups=codexGroups(),nav=$('codexCategories'),search=$('codexSearch'),filter=$('codexFilter');
+  const all=groups.flatMap(group=>group.entries);
+  const seen=all.filter(entry=>entry.revealed).length;
+  $('codexTitle').textContent=T(['Sổ tay','Codex']);
+  $('codexTotal').textContent=seen+'/'+all.length+' '+T(['đã khám phá','discovered']);
+  $('codexProgress').max=all.length;
+  $('codexProgress').value=seen;
+  nav.setAttribute('aria-label',T(['Danh mục sổ tay','Codex categories']));
+  search.placeholder=T(['Tìm trong danh mục…','Search this category…']);
+  search.setAttribute('aria-label',search.placeholder);
+  filter.setAttribute('aria-label',T(['Lọc theo khám phá','Filter by discovery']));
+  filter.replaceChildren(...[['all',['Tất cả','All']],['seen',['Đã khám phá','Discovered']],
+    ['locked',['Chưa khám phá','Undiscovered']]].map(([value,label])=>new Option(T(label),value)));
+  search.value='';
+
+  const buttons=groups.map((group,index)=>{
+    const button=document.createElement('button'),count=document.createElement('span');
+    button.type='button';
+    count.textContent=group.entries.filter(entry=>entry.revealed).length+'/'+group.entries.length;
+    button.append(T(group.title),count);
+    button.onclick=()=>{
+      codexCategory=index;
+      search.value='';
+      renderEntries();
+    };
+    return button;
+  });
+  nav.replaceChildren(...buttons);
+
+  function renderEntries(){
+    const group=groups[codexCategory],list=$('codexList'),query=codexSearchKey(search.value);
+    const entries=group.entries.filter(entry=>{
+      if(filter.value==='seen'&&!entry.revealed||filter.value==='locked'&&entry.revealed)return false;
+      return !query||(entry.revealed&&codexSearchKey(T(entry.name)).includes(query));
+    });
+    buttons.forEach((button,index)=>button.setAttribute('aria-pressed',index===codexCategory));
+    $('codexHeading').textContent=T(group.title);
+    $('codexCount').textContent=entries.length+' '+T(['mục','entries']);
+    list.replaceChildren();
+    for(const entry of entries){
+      const card=document.createElement('article'),icon=document.createElement('span');
+      const body=document.createElement('div'),name=document.createElement('h3'),details=document.createElement('p');
+      card.className=entry.revealed?'codex-entry':'codex-entry locked';
+      icon.className='codex-icon';
+      icon.setAttribute('aria-hidden','true');
+      if(entry.revealed&&entry.slot)icon.append(itemIcon(entry.slot));
+      else icon.textContent=entry.revealed?entry.icon:'🔒';
+      name.textContent=entry.revealed?T(entry.name):T(['Chưa khám phá','Undiscovered']);
+      if(entry.revealed)details.textContent=entry.details;
+      else details.hidden=true;
+      body.append(name,details);
+      card.append(icon,body);
+      list.append(card);
+    }
+    if(!entries.length){
+      const empty=document.createElement('p');
+      empty.className='codex-empty';
+      empty.textContent=T(['Không tìm thấy mục nào.','No entries found.']);
+      list.append(empty);
+    }
+  }
+  search.oninput=renderEntries;
+  filter.onchange=renderEntries;
+  renderEntries();
+}
+
+</script>
+<script>
+function forgedAffix(value, rank){
+  return +(value*(1+rank*GAMEPLAY.FORGE.AFFIX_STEP)).toFixed(2);
+}
+function forgeItem(action, index, slot){
+  const bag = hero.inv.bag, item = bag[index], C = GAMEPLAY.FORGE;
+  if(action==='craft'){
+    const empty = bag.indexOf(null);
+    if(empty<0 || !SLOTS.includes(slot) || hero.materials<C.CRAFT_COST)return false;
+    bag[empty]=generateGear(0,cfg.lv,null,slot,2);
+    hero.materials-=C.CRAFT_COST;
+    hero.discovered['gear_'+slot]=1;
+  }else{
+    if(!item)return false;
+    const gear = parse(item);
+    if(action==='salvage'){
+      hero.materials=Math.min(Number.MAX_SAFE_INTEGER,hero.materials+gear.r+1);
+      bag[index]=null;
+    }else if(action==='upgrade'){
+      const cost=C.UPGRADE_COST*(gear.upgrade+1);
+      if(gear.legacy || gear.upgrade>=C.MAX_RANK || hero.materials<cost)return false;
+      bag[index]=item.split(':').slice(0,4).join(':')+':'+(gear.upgrade+1);
+      hero.materials-=cost;
+    }else return false;
+  }
+  save();
+  return true;
+}
+
+function renderForge(){
+  const list=$('forgeOptions'), cfgForge=GAMEPLAY.FORGE;
+  const selected=list.querySelector('select')?.value;
+  list.replaceChildren();
+  $('forgeMaterials').textContent=T(['Vật liệu','Materials'])+' · '+hero.materials;
+  const picker=document.createElement('select');
+  picker.setAttribute('aria-label',T(['Dòng trang bị chế tạo','Crafting family']));
+  for(const slot of SLOTS)picker.add(new Option(T(ITEMS[slot].n),slot));
+  if(SLOTS.includes(selected))picker.value=selected;
+  const action=(container,label,callback,disabled)=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.disabled=disabled;
+    button.onclick=()=>{
+      $('forgeStatus').textContent=callback()?T(['Đã thực hiện','Completed']):T(['Thiếu vật liệu hoặc ô trống','Insufficient materials or space']);
+      renderForge();
+    };
+    container.append(button);
+  };
+  const craft=document.createElement('section'),title=document.createElement('h2'),tools=document.createElement('div');
+  craft.className='workshop-card forge-craft';
+  tools.className='workshop-actions';
+  title.textContent=T(['Chế tạo đồ Rare','Craft Rare gear']);
+  tools.append(picker);
+  action(tools,T(['Chế tạo','Craft'])+' · −'+cfgForge.CRAFT_COST,()=>forgeItem('craft',null,picker.value),hero.materials<cfgForge.CRAFT_COST||!hero.inv.bag.includes(null));
+  craft.append(title,tools);
+  list.append(craft);
+  if(!hero.inv.bag.some(Boolean)){
+    const empty=document.createElement('p');
+    empty.textContent=T(['Túi đồ trống.','Your bag is empty.']);
+    list.append(empty);
+  }
+  hero.inv.bag.forEach((item,index)=>{
+    if(!item)return;
+    const gear=parse(item), row=document.createElement('article'), label=document.createElement('h3');
+    const heading=document.createElement('div'),info=document.createElement('small'),actions=document.createElement('div');
+    row.className='workshop-card';
+    heading.className='workshop-title';
+    actions.className='workshop-actions';
+    label.textContent=iname(item)+(gear.upgrade?' +'+gear.upgrade:'');
+    label.style.color=RCOL[gear.r];
+    heading.append(itemIcon(gear.k),label);
+    info.textContent=gear.legacy?T(['Đồ cũ · Có thể phân giải','Legacy gear · Can be salvaged']):
+      T(['Cấp rèn','Forge rank'])+' '+gear.upgrade+'/'+cfgForge.MAX_RANK;
+    const cost=cfgForge.UPGRADE_COST*(gear.upgrade+1);
+    action(actions,T(['Nâng cấp','Upgrade'])+' · −'+cost,()=>forgeItem('upgrade',index),gear.legacy||gear.upgrade>=cfgForge.MAX_RANK||hero.materials<cost);
+    action(actions,T(['Phân giải','Salvage'])+' · +'+(gear.r+1),()=>forgeItem('salvage',index),false);
+    row.append(heading,info,actions);
+    list.append(row);
+  });
+}
+
+</script>
+<script>
+const seasonKey = (date=new Date())=>date.toISOString().slice(0,7);
+
+function currentSeason(){
+  const id=seasonKey();
+  if(hero.season.id!==id)hero.season={id,clears:0,claimed:0};
+  return hero.season;
+}
+
+function startDungeon(){
+  start();
+  S.dungeon={floor:0,boss:false,won:false};
+  S.nextBoss=Infinity;
+  S.nextElite=Infinity;
+  dungeonTick();
+}
+
+function dungeonTick(){
+  const run=S.dungeon, C=GAMEPLAY.ENDGAME;
+  if(run.won || S.boss || live().length || S.mons.some(monster=>!monster.gone))return;
+  if(run.boss && run.floor===C.FLOORS.length){
+    run.won=true;
+    hero.endgame.clears++;
+    hero.endgame.seals++;
+    currentSeason().clears++;
+    hero.gems=Math.min(Number.MAX_SAFE_INTEGER,hero.gems+C.CLEAR_GEMS);
+    S.gems+=C.CLEAR_GEMS;
+    gameOver();
+    return;
+  }
+  if(run.floor && !run.boss){
+    run.boss=true;
+    startBoss();
+    return;
+  }
+  run.floor++;
+  run.boss=false;
+  for(let i=0;i<C.FLOORS[run.floor-1];i++)spawn(true);
+  toast(T(['Tầng','Floor'])+' '+run.floor+'/'+C.FLOORS.length,'#ffc53d');
+}
+
+function ascend(){
+  const progress=hero.endgame, C=GAMEPLAY.ENDGAME;
+  if(progress.rank>=C.MAX_ASCENSION || progress.seals<progress.rank+1)return false;
+  progress.seals-=progress.rank+1;
+  progress.rank++;
+  save();
+  return true;
+}
+
+function claimSeason(index){
+  const season=currentSeason(), milestone=GAMEPLAY.ENDGAME.SEASON_GOALS[index];
+  if(!milestone || season.clears<milestone[0] || (season.claimed & (1<<index)))return false;
+  season.claimed|=1<<index;
+  hero.gems=Math.min(Number.MAX_SAFE_INTEGER,hero.gems+milestone[1]);
+  save();
+  return true;
+}
+
+function renderEndgame(){
+  const progress=hero.endgame, season=currentSeason(), C=GAMEPLAY.ENDGAME;
+  $('dungeonStart').textContent=T(['Vào hầm ngục','Enter dungeon'])+' · '+T(REGIONS[cfg.region].name)+' · '+WORLD_TIERS[cfg.worldTier].name;
+  $('dungeonInfo').textContent=T(['Mỗi tầng có một nhóm Elite và một Boss. Độ khó dùng theo vùng đất và World Tier đã chọn.','Each floor has an elite pack and a boss. The dungeon uses your selected region and World Tier.']);
+  $('dungeonClears').textContent=T(['Hầm ngục đã vượt','Dungeon clears'])+' · '+progress.clears;
+  $('ascend').textContent=T(['Thăng Hoa','Ascend'])+' '+progress.rank+'/'+C.MAX_ASCENSION+' · '+progress.seals+'/'+(progress.rank+1)+T([' ấn',' seals']);
+  $('ascend').disabled=progress.rank>=C.MAX_ASCENSION||progress.seals<progress.rank+1;
+  $('ascensionInfo').textContent=T(['Mỗi cấp Thăng Hoa cộng','Each Ascension rank adds'])+' +'+C.ASCENSION_DAMAGE+' '+T(['sát thương cơ bản','base damage']);
+  $('seasonTitle').textContent=T(['Mùa','Season'])+' '+season.id+' UTC · '+season.clears+' '+T(['lượt vượt','clears']);
+  $('seasonRewards').replaceChildren();
+  C.SEASON_GOALS.forEach(([goal,reward],index)=>{
+    const button=document.createElement('button');
+    const claimed=Boolean(season.claimed & (1<<index));
+    button.textContent=(claimed?T(['Đã nhận','Claimed']):T(['Nhận','Claim']))+' '+reward+' ◆ · '+goal+' '+T(['lượt vượt','clears']);
+    button.disabled=claimed||season.clears<goal;
+    button.onclick=()=>{claimSeason(index);renderEndgame()};
+    $('seasonRewards').append(button);
+  });
+}
+
+</script>
+<script>
+let last=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(t-last)/1000||0);
+  last=t;
+  if(document.hidden||g.isContextLost?.())return;
+  if(state==='play')update(dt);
+  renderTaskNotice();
+  g.save();
+  try{draw()}finally{g.restore()}
+}
+
+function show(s){state=s;battleExp.hidden=s!=='play';$('endgameScreen').hidden=s!=='endgame';$('forgeScreen').hidden=s!=='forge';$('skillScreen').hidden=s!=='skills';$('codexScreen').hidden=s!=='codex';$('labScreen').hidden=s!=='lab';$('heroScreen').hidden=s!=='hero';$('invScreen').hidden=s!=='inv';$('achScreen').hidden=s!=='ach';$('menu').hidden=s!=='menu';$('pause').hidden=s!=='pause';$('over').hidden=s!=='over';if(document.activeElement)document.activeElement.blur()}
+function start(){S=labActive?fresh(0,0):fresh();hero.st.games++;show('play');beep(440,.15,'triangle',.08,880)}
+function gameOver(){
+  hero.st.time=Math.max(hero.st.time,Math.floor(S.t));const record=S.score>best;if(record)best=S.score;save();
+  const result=S.dungeon?(S.dungeon.won?T(['Đã vượt hầm ngục!','Dungeon cleared!']):T(['Dừng ở tầng','Reached floor'])+' '+S.dungeon.floor)+' · ':'';
+  $('summary').textContent=result+tr().summary(S.total,S.lv+1,S.score,record,S.wave,clock(S.t))+' '+tr().got(S.gain,hero.lv)+' '+tr().gems(S.gems,hero.gems);
+  const b=S.battle;$('battleReport').textContent=T(['Chính xác','Accuracy'])+': '+(b.correct+b.wrong?Math.round(100*b.correct/(b.correct+b.wrong)):0)+'% · '+T(['Phản hồi TB','Mean response'])+': '+(b.correct? (b.elapsed/b.correct).toFixed(2):'0')+'s · Crit: '+b.crit+' · Damage: '+b.damage+' · Overkill: '+b.overkill+' · Heal: '+b.heal+' · '+Object.entries(b.ranks).map(([k,v])=>k+': '+v).join(' / ');
+  $('missed').textContent=S.missed.length?tr().review+': '+[...new Set(S.missed)].slice(-6).join('   •   '):'';
+  show('over');renderMenu();
+  if(S.dungeon?.won)$('resultTitle').textContent=T(['Đã vượt hầm ngục!','Dungeon cleared!']);
+}
+
+function choices(el,items,isOn,pick){
+  el.innerHTML='';
+  items.forEach((html,i)=>{const b=document.createElement('button');b.type='button';b.id=el.id+i;b.innerHTML=html;b.setAttribute('aria-pressed',isOn(i));b.onclick=()=>{pick(i);save();renderMenu();$(el.id+i).focus()};el.appendChild(b)});
+}
+function renderMenu(){
+  const L=tr();
+  document.documentElement.lang=cfg.lang;
+  for(const el of document.querySelectorAll('[data-t]'))el.textContent=L[el.dataset.t];
+  for(const k of ['del','fire']){const b=$('pad').querySelector('.'+k);if(b)b.textContent=L[k]}
+  cv.setAttribute('aria-label',L.field);
+  choices($('lang'),['Tiếng Việt (Miền Nam)','English'],i=>cfg.lang===['vi','en'][i],i=>cfg.lang=['vi','en'][i]);
+  choices($('ops'),OPS.map((o,i)=>o+'<small>'+L.ops[i]+'</small>'),i=>cfg.ops.includes(OPS[i]),i=>{const o=OPS[i];if(!cfg.ops.includes(o))cfg.ops.push(o);else if(cfg.ops.length>1)cfg.ops=cfg.ops.filter(x=>x!==o)});
+  choices($('lvs'),LIMITS.map((l,i)=>'Level '+(i+1)+'<small>'+L.upTo+' '+l+' · ◆'+pct(gemRate(i))+'%</small><small>EXP '+Math.round(expMult(i)*100)+'%'+(expMult(i)<1?' ▼':'')+'</small>'),i=>cfg.lv===i,i=>cfg.lv=i);
+  $('tierLabel').textContent=T(['Bậc thế giới','World tier']);
+  $('regionLabel').textContent=T(['Vùng đất','Region']);
+  choices($('tiers'),WORLD_TIERS.map(t=>t.name+'<small>HP ×'+t.hp+' · EXP ×'+t.xp+'</small>'),i=>cfg.worldTier===i,i=>cfg.worldTier=i);
+  choices($('regions'),REGIONS.map(r=>T(r.name)),i=>cfg.region===i,i=>cfg.region=i);
+  choices($('spd'),L.speeds,i=>cfg.speed===i,i=>cfg.speed=i);
+  $('mute').textContent=cfg.mute?L.soundOff:L.soundOn;
+  $('music').textContent=cfg.music?L.musicOn:L.musicOff;
+  syncAutoLoot();
+  $('best').textContent=best?'🏆 '+L.best(best):'';$('best').hidden=!best;$('qLv').textContent='🧙 '+L.heroLv+' '+hero.lv;$('qGem').textContent='💎 '+hero.gems;
+  $('expInfo').textContent=L.expInfo(cfg.lv);
+  $('endgameBtn').textContent=T(['Hầm ngục','Dungeon']);
+  $('endgameTitle').textContent=$('endgameBtn').textContent;
+  $('endgameBack').textContent=L.menu;
+  $('forgeBtn').textContent=T(['Lò rèn','Blacksmith']);
+  $('forgeTitle').textContent=$('forgeBtn').textContent;
+  $('forgeBack').textContent=L.menu;
+  $('skillsBtn').textContent=T(['Kỹ năng','Skills']);
+  $('skillsTitle').textContent=$('skillsBtn').textContent;
+  $('skillsBack').textContent=L.menu;
+  $('skillsReset').textContent=T(['Hoàn điểm','Reset skills']);
+  $('codexBtn').textContent=T(['Sổ tay','Codex']);
+  $('codexBack').textContent=L.menu;
+  renderHero();
+}
+function renderHero(){
+  const L=tr(),pts=freePoints(),full=hero.lv>=MAXLV;
+  $('heroBtn').textContent=$('heroBtn2').textContent=L.heroLv+' '+hero.lv+(pts?' · '+L.pts(pts):'');
+  $('heroTitle').textContent=T(['Cộng điểm','Attributes'])+' · Lv '+hero.lv;
+  $('heroCombatLabel').textContent=T(['Chỉ số chiến đấu','Combat stats']);
+  renderCombatSheet($('combatInfo'));
+  $('invBtn').textContent=$('invBtn2').textContent=L.inv;
+  renderTaskButtons();
+  $('expFill').style.width=(full?100:hero.exp/need(hero.lv)*100)+'%';
+  $('expText').textContent=full?'MAX':hero.exp+' / '+need(hero.lv)+' EXP';
+  $('points').textContent=L.avail+': '+pts;
+  $('gemInfo').textContent=L.gemInfo(hero.gems,cfg.lv+1,pct(gemRate(cfg.lv)));
+  const now={str:L.strNow(strEff()),int:L.intNow(intEff()),hp:L.hpNow(maxHp(),hero.hp%3)};
+  $('stats').innerHTML='';
+  Object.keys(CAP).forEach((k,i)=>{
+    const d=document.createElement('article'),actions=document.createElement('div');
+    d.className='workshop-card';
+    actions.className='workshop-actions';
+    d.innerHTML=`<h2>${L.stat[i]} · ${hero[k]}/${CAP[k]}${XB[k]()?' +'+XB[k]():''}</h2><p>${now[k]}</p>`;
+    for(const n of[1,5]){
+      const b=document.createElement('button'),add=Math.min(n,freePoints(),CAP[k]-hero[k]);
+      b.type='button';b.id=k+n;b.textContent='+'+(add||n);b.disabled=add<=0;b.setAttribute('aria-label',L.stat[i]+' '+b.textContent);
+      b.onclick=()=>{hero[k]+=add;save();renderMenu();if(!$(k+n).disabled)$(k+n).focus()};
+      actions.appendChild(b);
+    }
+    d.appendChild(actions);
+    $('stats').appendChild(d);
+  });
+  $('reset').disabled=!(hero.str+hero.int+hero.hp);
+  let sum=0,rows=`<tr><th>${L.heroLv}</th><th>${L.toNext}</th><th>${L.total}</th></tr>`;
+  for(let l=1;l<=MAXLV;l++){rows+=`<tr${l===hero.lv?' class="now"':''}><td>${l}</td><td>${l<MAXLV?need(l):'MAX'}</td><td>${sum}</td></tr>`;if(l<MAXLV)sum+=need(l)}
+  $('expTable').innerHTML=rows;
+}
+let from='menu';
+$('heroBtn').onclick=$('heroBtn2').onclick=()=>{from=state;show('hero')};
+$('heroDone').onclick=()=>show(from);
+$('reset').onclick=()=>{hero.str=hero.int=hero.hp=0;save();renderMenu()};
+let sel=null;
+const EQUIP_LAYOUT=[['hat','robe','gloves','pants','boots'],['amulet','ring1','ring2','staff','focus']];
+const EQUIP_NAMES={hat:['Mũ','Hat'],robe:['Áo','Robe'],gloves:['Găng','Gloves'],pants:['Quần','Pants'],boots:['Giày','Boots'],amulet:['Dây chuyền','Amulet'],ring1:['Nhẫn 1','Ring 1'],ring2:['Nhẫn 2','Ring 2'],staff:['Vũ khí','Weapon'],focus:['Pháp khí','Focus']};
+const STAT_LABELS={damage:['Sát thương','Damage'],critChance:['Tỷ lệ chí mạng','Crit chance'],critDamage:['Sát thương chí mạng','Crit damage'],bossDamage:['Sát thương Boss','Boss damage'],eliteDamage:['Sát thương Elite','Elite damage'],damageReduction:['Giảm sát thương','Damage reduction'],lifeSteal:['Hút máu','Life steal']};
+function renderCombatSheet(panel){
+  const stats=combatStats(),format=new Intl.NumberFormat(cfg.lang,{maximumFractionDigits:2});
+  const rows=[[T(['Máu tối đa','Max health']),format.format(maxHp())]];
+  for(const [id,value] of Object.entries(stats)){
+    const effective=id==='critChance'?statValue('critChance',value):value;
+    rows.push([T(STAT_LABELS[id]),format.format(effective)+(id==='damage'?'':'%')]);
+  }
+  rows.push([T(['Tỷ lệ rơi kim cương','Gem drop chance']),format.format(gemRate(cfg.lv))+'%']);
+  panel.replaceChildren(...rows.map(([label,value])=>{
+    const row=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');
+    term.textContent=label;
+    description.textContent=value;
+    row.append(term,description);
+    return row;
+  }));
+}
+function inventoryStatsToggle(){
+  const panel=$('inventoryStats'),button=document.createElement('button');
+  button.type='button';
+  button.className='doll-stats';
+  button.textContent='▥ '+T(['Chỉ số','Stats']);
+  button.setAttribute('aria-controls',panel.id);
+  button.setAttribute('aria-expanded',!panel.hidden);
+  button.onclick=()=>{
+    panel.hidden=!panel.hidden;
+    button.setAttribute('aria-expanded',!panel.hidden);
+    if(!panel.hidden)panel.scrollIntoView({block:'nearest'});
+  };
+  return button;
+}
+function paperDoll(){const d=document.createElement('div');d.id='paperDoll';const has=k=>!!hero.inv.eq[k],color=(k,fallback)=>has(k)?RCOL[parse(hero.inv.eq[k]).r]:fallback;
+ d.innerHTML=`<svg viewBox="0 0 220 320" role="img" aria-label="${T(['Nhân vật và trang bị','Character and equipment'])}"><circle cx="110" cy="161" r="88" fill="#202940"/><circle cx="110" cy="161" r="83" fill="none" stroke="#667395" stroke-dasharray="5 7" opacity=".5"/><ellipse cx="110" cy="295" rx="60" ry="12" fill="#263650"/><path d="M78 133 L45 277 H175 L142 133Z" fill="${color('robe','#17666c')}" opacity=".55" stroke="#527e91"/><path d="M80 145 L58 197 M140 145 L162 197" stroke="#199da1" stroke-width="19" stroke-linecap="round"/><rect x="80" y="133" width="60" height="79" rx="19" fill="${color('robe','#199da1')}"/><path d="M82 190 H138" stroke="#d0ae52" stroke-width="9"/><rect x="83" y="206" width="24" height="57" rx="8" fill="${color('pants','#414d77')}"/><rect x="113" y="206" width="24" height="57" rx="8" fill="${color('pants','#414d77')}"/><rect x="79" y="255" width="30" height="18" rx="6" fill="${color('boots','#354260')}"/><rect x="111" y="255" width="30" height="18" rx="6" fill="${color('boots','#354260')}"/><circle cx="110" cy="101" r="28" fill="#f6caa4"/><circle cx="99" cy="105" r="3.5" fill="#20243a"/><circle cx="121" cy="105" r="3.5" fill="#20243a"/><path d="M67 89 L110 12 L153 89Z" fill="${color('hat','#45477f')}" stroke="#9e9bcf" stroke-width="2"/><ellipse cx="110" cy="92" rx="48" ry="10" fill="${color('hat','#45477f')}" stroke="#9e9bcf" stroke-width="2"/><circle cx="58" cy="197" r="9" fill="${color('gloves','#f6caa4')}"/><circle cx="162" cy="197" r="9" fill="${color('gloves','#f6caa4')}"/><path d="M162 199 L183 121" stroke="${color('staff','#ac8bdc')}" stroke-width="6" stroke-linecap="round"/><circle cx="183" cy="119" r="8" fill="#ffc53d"/>${has('amulet')?'<path d="M95 136 L110 153 L125 136" fill="none" stroke="#e5b94c" stroke-width="3"/><circle cx="110" cy="153" r="5" fill="#72dfff"/>':''}${has('ring1')?'<circle cx="58" cy="197" r="4" fill="none" stroke="#ffc53d" stroke-width="2"/>':''}${has('ring2')?'<circle cx="162" cy="197" r="4" fill="none" stroke="#ffc53d" stroke-width="2"/>':''}${has('focus')?'<rect x="42" y="169" width="23" height="29" rx="3" fill="#a94b70" stroke="#f5c778" stroke-width="2"/><path d="M53 176 V190 M47 183 H59" stroke="#f5c778" stroke-width="2"/>':''}</svg><div class="doll-name">${T(['Pháp sư','Mage'])} · Lv ${hero.lv}</div><div class="gear-sub">${Object.values(hero.inv.eq).filter(Boolean).length}/10 ${T(['trang bị','equipped'])}</div>`;return d}
+function gearLine(d,t,cls='gear-line'){const x=document.createElement('div');x.className=cls;x.textContent=t;d.appendChild(x);return x}
+function renderLegendaryPower(container, slot){
+  const power = LEGENDARY_POWERS[slot];
+  const label = STAT_LABELS[power.stat];
+  gearLine(container, T(power.name), 'gear-title');
+  const bonus = label ? ' · +' + power.bonus + (power.stat === 'damage' ? '' : '%') + ' ' + T(label) : '';
+  gearLine(container, T(power.condition) + bonus);
+}
+function fillGearTip(d,it,selection,actions){d.replaceChildren();const L=tr(),I=hero.inv,{k,r,p,affixes,legacy}=parse(it),v=ITEMS[k].b[Math.min(2,r)];d.style.borderColor=RCOL[r];if(actions){const close=document.createElement('button');close.className='gear-close';close.textContent='×';close.setAttribute('aria-label',T(['Đóng','Close']));close.onclick=closeGearTips;d.appendChild(close)}const title=gearLine(d,T(ITEMS[k].n)+' · '+T(RN[r]),'gear-title');title.style.color=RCOL[r];title.prepend(itemIcon(k),' ');gearLine(d,T(EQUIP_NAMES[k])+' · '+(legacy?T(['Đồ cũ','Legacy']):'Power '+p+(parse(it).upgrade?' · +'+parse(it).upgrade:'')),'gear-sub');gearLine(d,T(ITEMS[k].e)+' +'+v+(ITEMS[k].u||''));const extra={staff:['STAFF_CRIT','critChance'],hat:['HAT_BOSS_DAMAGE','bossDamage'],boots:['BOOTS_ELITE_DAMAGE','eliteDamage'],robe:['ROBE_REDUCTION','damageReduction'],amulet:['AMULET_LIFESTEAL','lifeSteal']}[k];if(extra)gearLine(d,T(STAT_LABELS[extra[1]])+' +'+GAMEPLAY.COMBAT[extra[0]][Math.min(2,r)]+'%');for(const a of affixes)gearLine(d,T(STAT_LABELS[a.id]||[a.id,a.id])+' +'+forgedAffix(a.v,parse(it).upgrade)+(a.id==='damage'?'':'%'));if(r>=3)gearLine(d,'Legendary: +'+GAMEPLAY.GEAR.LEGENDARY_CRIT_BONUS+'% '+T(STAT_LABELS.critChance));if(r>=4)gearLine(d,'Unique: +'+GAMEPLAY.GEAR.UNIQUE_BOSS_BONUS+'% '+T(STAT_LABELS.bossDamage));if(r>=5)gearLine(d,'Mythic: +'+GAMEPLAY.GEAR.MYTHIC_REDUCTION+'% '+T(STAT_LABELS.damageReduction));d.appendChild(Object.assign(document.createElement('hr'),{className:'gear-rule'}));gearLine(d,masteryDescription(k,it),'gear-sub');if(r>=3)renderLegendaryPower(d,k);const old=I.eq[k];if(selection.z==='bag'&&old)gearLine(d,T(['Đang mặc: ','Equipped: '])+iname(old)+' · '+T(RN[parse(old).r])+' · '+gearDescription(old),'gear-compare');gearLine(d,T(['Giá bán: ','Sell price: '])+SELL[r]+' ◆','gear-sub');if(!actions)return;const buttons=document.createElement('div');buttons.className='gear-actions';d.appendChild(buttons);const add=(t,fn,dis)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!dis;b.onclick=()=>{fn();save();renderInv();renderMenu()};buttons.appendChild(b)};if(selection.z==='bag')add(L.equip,()=>{const o=I.eq[k];I.eq[k]=it;I.bag[selection.i]=o||null;sel={z:'eq',i:SLOTS.indexOf(k)}});else add(L.unequip,()=>{const j=I.bag.indexOf(null);I.bag[j]=it;I.eq[k]=null;sel={z:'bag',i:j}},!I.bag.includes(null));add(L.sell(SELL[r]),()=>{hero.gems+=SELL[r];if(selection.z==='bag')I.bag[selection.i]=null;else I.eq[k]=null;sel=null})}
+function placeGearTip(d,b){d.hidden=false;const r=b?.getBoundingClientRect(),w=d.offsetWidth,h=d.offsetHeight;let x=r?r.right+10:10,y=r?r.top:10;if(r&&x+w>innerWidth-10)x=r.left-w-10;if(x<10)x=Math.max(10,(innerWidth-w)/2);d.style.left=Math.max(10,Math.min(innerWidth-w-10,x))+'px';d.style.top=Math.max(10,Math.min(innerHeight-h-10,y))+'px'}
+function closeGearTips(){sel=null;$('detail').hidden=true;$('gearHover').hidden=true;document.querySelectorAll('#invScreen .slot[aria-pressed="true"]').forEach(b=>b.setAttribute('aria-pressed','false'))}
+function renderInv(){renderMastery();const I=hero.inv,eq=$('eq'),bag=$('bag'),d=$('detail'),hover=$('gearHover');eq.replaceChildren();bag.replaceChildren();d.hidden=true;hover.hidden=true;let selectedButton=null;
+ const mk=(it,z,i,ph)=>{const b=document.createElement('button');b.type='button';b.className='slot'+(!it?' empty':'');const on=!!sel&&sel.z===z&&sel.i===i;b.setAttribute('aria-pressed',on);if(on)selectedButton=b;if(it){const{k,r}=parse(it);b.append(itemIcon(k));b.style.borderColor=RCOL[r];b.setAttribute('aria-label',iname(it));b.onpointerenter=e=>{if(e.pointerType==='touch'||(sel&&sel.z===z&&sel.i===i))return;fillGearTip(hover,it,{z,i},false);placeGearTip(hover,b)};b.onpointerleave=()=>hover.hidden=true;b.onfocus=()=>{if(d.hidden){fillGearTip(hover,it,{z,i},false);placeGearTip(hover,b)}};b.onblur=()=>hover.hidden=true}else if(ph){b.append(itemIcon(ph));b.setAttribute('aria-label',T(['Ô trống','Empty slot'])+' '+T(EQUIP_NAMES[SLOTS[i]]))}else b.setAttribute('aria-label',T(['Ô trống','Empty slot']));b.onclick=()=>{if(!it){closeGearTips();return}sel={z,i};renderInv()};return b};
+ for(let c=0;c<2;c++)EQUIP_LAYOUT[c].forEach((k,j)=>{const cell=document.createElement('div');cell.className='eq-cell'+(I.eq[k]?' equipped':'');cell.style.gridColumn=c===0?'1':'3';cell.style.gridRow=j+1;cell.append(mk(I.eq[k],'eq',SLOTS.indexOf(k),k));gearLine(cell,T(EQUIP_NAMES[k]),'eq-label');eq.append(cell)});const doll=paperDoll();
+ doll.append(inventoryStatsToggle());
+ eq.append(doll);
+ I.bag.forEach((it,i)=>bag.append(mk(it,'bag',i)));
+ const used=I.bag.filter(Boolean).length;
+ $('bagLbl').textContent=tr().bag+' '+used+'/'+I.bag.length;
+ $('bagMeter').max=I.bag.length;
+ $('bagMeter').value=used;
+ $('inventoryStatsTitle').textContent=T(['Chỉ số chiến đấu','Combat stats']);
+ $('inventoryMasteryLabel').textContent=T(['Tinh thông trang bị','Equipment mastery']);
+ renderCombatSheet($('inventoryCombatInfo'));
+ const it=sel&&(sel.z==='eq'?I.eq[SLOTS[sel.i]]:I.bag[sel.i]);if(it){fillGearTip(d,it,sel,true);if(state==='inv')placeGearTip(d,selectedButton)}else d.replaceChildren();}
+$('invScreen').addEventListener('pointerdown',e=>{if(!e.target.closest('.slot,#detail'))closeGearTips()});$('bag').addEventListener('scroll',()=>{$('gearHover').hidden=true;if(!$('detail').hidden)closeGearTips()});$('invScreen').addEventListener('scroll',()=>{$('gearHover').hidden=true;if(!$('detail').hidden)closeGearTips()});addEventListener('resize',closeGearTips);addEventListener('keydown',e=>{if(state==='inv'&&e.key==='Escape')closeGearTips()});
+function renderTaskButtons(){
+  const ready=TASKS.some(task=>taskIsReady(task));
+  const label=tr().ach+' · '+taskDone();
+  for(const id of ['achBtn','achBtn2']){
+    const button=$(id);
+    button.textContent=label;
+    button.classList.toggle('has-task-reward',ready);
+    button.setAttribute('aria-label',ready?label+' · '+T(['Có thưởng chờ nhận','Reward ready to claim']):label);
+  }
+}
+function renderAch(){
+  if(checkAch())save();
+  renderTaskButtons();
+  const el=$('achList');el.innerHTML='';
+  for(const tk of TASKS){
+    const {MAX_LEVEL}=GAMEPLAY.TASK;
+    const level=hero.task[tk.id]||1,done=level>MAX_LEVEL,goal=done?1:tk.goal(level);
+    const ready=taskIsReady(tk,level);
+    const progress=done||ready?goal:Math.min(goal,taskProgress(tk));
+    const card=document.createElement('article');
+    card.className=ready?'card task-card task-ready':'card task-card';
+    card.innerHTML=`<div class="task-head"><h2 tabindex="-1">${T(tk.n)}</h2><span class="task-level">${done?'MAX':'Lv '+level+'/'+MAX_LEVEL}</span></div>
+      <p>${T(tk.d)}</p>
+      <progress max="${goal}" value="${progress}" aria-label="${T(['Tiến độ','Progress'])}"></progress>
+      <div class="task-meta"><span>${done?T(['Đã nhận hết thưởng','All rewards claimed']):
+        ready?T(['Chờ nhận thưởng','Ready to claim']):progress+' / '+goal}</span>
+      ${done?'':`<span>◆ +${taskReward(level)}</span>`}</div>`;
+    if(ready){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='task-claim';
+      button.textContent=T(['Nhận thưởng','Claim reward']);
+      button.setAttribute('aria-label',button.textContent+' · '+T(tk.n));
+      button.onclick=()=>{
+        if(!claimTask(tk,level))return;
+        renderAch();
+        el.children[TASKS.indexOf(tk)].querySelector('h2').focus({preventScroll:true});
+      };
+      card.append(button);
+    }
+    el.appendChild(card);
+  }
+  const total=TASKS.length*GAMEPLAY.TASK.MAX_LEVEL,done=taskDone();
+  $('achSum').textContent=done+' / '+total+' '+T(['mốc đã nhận thưởng','milestone rewards claimed']);
+  $('achProgress').max=total;
+  $('achProgress').value=done;
+}
+function renderTaskNotice(){
+  const reward=S.taskReward,notice=$('taskNotice');
+  const text=state==='play'&&reward&&reward.until>S.t
+    ? '✓ '+(reward.count===1?T(reward.task.n)+' · Lv '+reward.level
+      : reward.count+' '+T(['mốc nhiệm vụ','task milestones']))+' · '+T(['Chờ nhận thưởng','Ready to claim'])
+    : '';
+  if(notice.textContent!==text)notice.textContent=text;
+}
+function syncAutoLoot(){
+  for(const id of ['autoLoot','pauseAutoLoot']){
+    $(id).checked=cfg.autoLoot;
+    $(id+'Label').textContent=T(['Tự lụm đồ và kim cương','Auto-pick up gear and gems']);
+  }
+}
+for(const id of ['autoLoot','pauseAutoLoot']){
+  $(id).onchange=event=>{
+    cfg.autoLoot=event.currentTarget.checked;
+    syncAutoLoot();
+    save();
+  };
+}
+$('invBtn').onclick=$('invBtn2').onclick=()=>{from=state;sel=null;$('inventoryStats').hidden=true;show('inv');renderInv()};
+$('achBtn').onclick=$('achBtn2').onclick=()=>{from=state;renderAch();show('ach')};
+$('invDone').onclick=$('achDone').onclick=()=>{closeGearTips();renderMenu();show(from)};
+$('music').onclick=()=>{cfg.music=!cfg.music;save();unlock();renderMenu()};
+$('mute').onclick=()=>{cfg.mute=!cfg.mute;save();renderMenu()};
+$('start').onclick=start;
+$('again').onclick=()=>S.dungeon?startDungeon():start();
+$('resume').onclick=()=>show('play');
+$('quit').onclick=$('back').onclick=()=>{if(labActive){labExit();return}save();S=fresh();renderMenu();show('menu')};
+
+[['1'],['2'],['3'],['4'],['5'],['6'],['7'],['8'],['9'],['0','0','zero'],['del','Xóa','del'],['fire','Phóng','fire']].forEach(([k,l,c])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=l||k;if(c)b.className=c;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();press(k)});
+  b.addEventListener('click',e=>{if(e.detail===0)press(k)});
+  $('pad').appendChild(b);
+});
+$('endgameBtn').onclick=()=>{renderEndgame();show('endgame')};
+$('endgameBack').onclick=()=>show('menu');
+$('dungeonStart').onclick=startDungeon;
+$('ascend').onclick=()=>{ascend();renderEndgame()};
+$('forgeBtn').onclick=()=>{renderForge();show('forge')};
+$('forgeBack').onclick=()=>show('menu');
+$('skillsBtn').onclick=()=>{renderSkills();show('skills')};
+$('skillsBack').onclick=()=>show('menu');
+$('skillsReset').onclick=()=>{hero.skills={};save();renderSkills()};
+$('codexBtn').onclick=()=>{
+  renderCodex();
+  show('codex');
+  $('codexScreen').scrollTop=0;
+  $('codexTitle').focus();
+};
+$('codexBack').onclick=()=>{show('menu');$('codexBtn').focus()};
+$('codexScreen').addEventListener('keydown',event=>{
+  if(event.key==='Escape')$('codexBack').click();
+});
+renderMenu();
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if((e.key==='Escape'||e.key.toLowerCase()==='p')&&(state==='play'||state==='pause')){show(state==='play'?'pause':'play');return}
+  if(state!=='play')return;
+  if(/^[0-9]$/.test(e.key))press(e.key);
+  else if(e.key==='Backspace')press('del');
+  else if(e.key==='Enter'||e.key===' ')press('fire');
+  else return;
+  e.preventDefault();
+});
+$('stage').addEventListener('pointerdown',e=>{if(state==='play'){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H,f=[...S.floor].reverse().find(f=>Math.hypot(f.x-x,f.y-y)<Math.max(35,26/(r.width/W)));if(f){pickUp(f);return}}const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;if(state==='play'&&x>HUDHIT&&y<HUDBH)show('pause')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')show('pause')});
+
+function fit(){
+  const w=$('wrap'),st=$('stage'),narrow=innerWidth<=640;
+  const aw=w.clientWidth,ah=narrow?Infinity:w.clientHeight;
+  const width=Math.floor(Math.min(aw,ah*W/H));
+  st.style.width=width+'px';
+  if(width<=0)return;
+  const pixels=Math.min(2*W,Math.max(1,Math.round(width*(window.devicePixelRatio||1))));
+  if(cv.width!==pixels){
+    cv.width=pixels;
+    cv.height=Math.max(1,Math.round(pixels*H/W));
+  }
+}
+cv.addEventListener('contextrestored',()=>{arenaGradient=null;last=0;fit()});
+new ResizeObserver(fit).observe($('wrap'));addEventListener('resize',fit);
+fit();requestAnimationFrame(loop);
+
+$('exportSave').onclick=exportSave;
+$('importSave').onclick=()=>{if(!labActive)$('saveFile').click()};
+$('saveFile').onchange=async()=>{try{if(labActive)return;const f=$('saveFile').files[0];if(!f)return;if(f.size>2000000)throw Error('File too large');const data=JSON.parse(await f.text());if(!confirm(T(['Thay thế tiến trình hiện tại bằng file này?','Replace current progress?'])))return;applySave(data);S=fresh();save();renderMenu();$('saveStatus').textContent=T(['Nhập dữ liệu thành công!','Save imported!'])}catch(e){$('saveStatus').textContent=T(['File lưu không hợp lệ: ','Invalid save: '])+e.message}finally{$('saveFile').value=''}};
+
+</script>
+<script>initLab()</script></body></html>

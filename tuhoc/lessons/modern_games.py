@@ -1,13 +1,17 @@
 """Standalone eight educational games: same engines, independent subject content."""
 from tuhoc.paths import PROJECT_ROOT
 import json, random, tkinter as tk
+import os
 import subprocess
 import sys
+import webbrowser
 from pathlib import Path
 from tkinter import messagebox
 
 ROOT=PROJECT_ROOT
 PUZZLE_ROOT = ROOT / "Games" / "Puzzle"
+TOAN_THU_SOURCE = ROOT / "Games" / "Toán Thủ" / "main.html"
+TOAN_THU_ASSETS = ROOT / "assets" / "toan_thu"
 NAVY='#293951'; GREEN='#237e64'; PALE='#edf7f3'; MUTED='#69788c'; WHITE='#ffffff'; GOLD='#ffdb85'
 TYPES={'picture','listen','difference','spell','memory','treasure','maze','sort'}
 
@@ -56,9 +60,35 @@ class ModernGamesMixin:
             puzzle_button.puzzle_icon = icon.subsample(3)
             puzzle_button.configure(image=puzzle_button.puzzle_icon, compound="top")
         puzzle_button.pack(side="left", padx=8, pady=8)
+        toan_thu_button = self._btn(games, "Toán thủ", self._open_toan_thu, PALE)
+        try:
+            icon = tk.PhotoImage(master=toan_thu_button, file=str(TOAN_THU_ASSETS / "icon.png"))
+        except tk.TclError:
+            pass
+        else:
+            toan_thu_button.game_icon = icon.subsample(2)
+            toan_thu_button.configure(image=toan_thu_button.game_icon, compound="top")
+        toan_thu_button.pack(side="left", padx=8, pady=8)
         self._btn(games, "Trò chơi theo Level", self.lesson_games_page).pack(
             side="left", padx=8, pady=8
         )
+
+    def _open_toan_thu(self):
+        entry = TOAN_THU_SOURCE if TOAN_THU_SOURCE.is_file() else TOAN_THU_ASSETS / "main.html"
+        if not entry.is_file():
+            messagebox.showerror("Toán thủ", "Không tìm thấy tệp trò chơi.", parent=self)
+            return
+
+        try:
+            if sys.platform == "win32":
+                os.startfile(str(entry))
+                return
+            if webbrowser.open(entry.resolve().as_uri()):
+                return
+        except (OSError, webbrowser.Error) as error:
+            messagebox.showerror("Toán thủ", f"Không mở được trò chơi.\n{error}", parent=self)
+            return
+        messagebox.showerror("Toán thủ", "Không mở được trình duyệt.", parent=self)
 
     def _open_puzzle(self):
         if sys.platform != "win32":

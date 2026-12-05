@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 import unittest
+from unittest.mock import patch
 
 from tuhoc.studio.new_exercise_editors import build
 from tuhoc.studio.question_layout_editor import edit_layout
@@ -27,7 +28,7 @@ class StudioTests(unittest.TestCase):
             self.skipTest(str(exc))
         self.addCleanup(self.root.destroy)
 
-    def interact(self, question, layout, action, preview=None):
+    def interact(self, question, layout, action, preview=None, **options):
         errors = []
 
         def drive():
@@ -40,10 +41,36 @@ class StudioTests(unittest.TestCase):
                 window.destroy()
 
         self.root.after(60, drive)
-        outcome = edit_layout(self.root, question, layout, preview=preview)
+        outcome = edit_layout(self.root, question, layout, preview=preview, **options)
         if errors:
             raise errors[0]
         return outcome
+
+    def test_edit_prompt_then_save_without_mutating_input(self):
+        question = {'type': 'fill', 'prompt': 'Đề bài cũ', 'answer': 'mèo'}
+        updates = []
+
+        def drive(window):
+            canvas = next(item for item in widgets(window, tk.Canvas)
+                          if item.find_withtag('block:question_text'))
+            x1, y1, _, y2 = canvas.coords(canvas.find_withtag('block:question_text')[0])
+            x, y = round(x1+30-canvas.canvasx(0)), round((y1+y2)/2-canvas.canvasy(0))
+            canvas.event_generate('<ButtonPress-1>', x=x, y=y)
+            canvas.event_generate('<ButtonRelease-1>', x=x, y=y)
+            with patch.object(tk.Menu, 'tk_popup'):
+                canvas.event_generate('<Button-3>', x=x, y=y)
+            menu = window._studio_menu
+            menu.invoke('Sửa nội dung đề bài')
+            editor = widgets(canvas, tk.Text)[0]
+            editor.delete('1.0', 'end')
+            editor.insert('1.0', 'Đề bài mới\nDòng thứ hai')
+            self.assertEqual(updates, [])
+            next(b for b in widgets(window, ttk.Button) if b.cget('text') == 'Lưu bố cục').invoke()
+            next(b for b in widgets(window, ttk.Button) if b.cget('text') == 'Đóng').invoke()
+
+        self.interact(question, None, drive, on_prompt_saved=updates.append)
+        self.assertEqual(updates, ['Đề bài mới\nDòng thứ hai'])
+        self.assertEqual(question['prompt'], 'Đề bài cũ')
 
     def test_pixel_edits_mobile_undo_and_preview(self):
         question = {'id': 'q-drag', 'type': 'fill', 'prompt': 'Điền từ', 'answer': 'mèo'}
@@ -127,12 +154,14 @@ class StudioTests(unittest.TestCase):
             choices = widgets(win, tk.Listbox)[0]
             choices.selection_set(choices.get(0, 'end').index('question_text'))
             choices.event_generate('<<ListboxSelect>>')
-            next(b for b in widgets(win, ttk.Checkbutton) if b.cget('text') == 'B · Đậm').invoke()
-            button(win, 'Định dạng đoạn chữ…').invoke()
+            canvas = next(c for c in widgets(win, tk.Canvas) if c.find_withtag('block:question_text'))
+            canvas.focus_force()
+            canvas.event_generate('<F2>')
             dialog = next(child for child in win.winfo_children() if isinstance(child, tk.Toplevel))
             text = widgets(dialog, tk.Text)[0]
             text.tag_add('sel', '1.0', '1.3')
             text.event_generate('<<Selection>>')
+            next(b for b in widgets(dialog, ttk.Checkbutton) if b.cget('text') == 'B · Đậm').invoke()
             next(b for b in widgets(dialog, ttk.Checkbutton) if b.cget('text') == 'U · Gạch chân').invoke()
             combo = widgets(dialog, ttk.Combobox)[0]
             combo.set('DejaVu Serif')
@@ -145,17 +174,21 @@ class StudioTests(unittest.TestCase):
                         if canvas.itemcget(item, 'text') == 'Bốn')
             self.assertIn('DejaVu Serif', font)
             self.assertIn('underline', font)
+            self.assertIn('bold', font)
+            unselected = next(canvas.itemcget(item, 'font') for item in canvas.find_withtag('formatted_text')
+                              if canvas.itemcget(item, 'text') == 'cam')
+            self.assertNotIn('bold', unselected)
             button(win, 'Lưu bố cục').invoke()
             next(b for b in widgets(win, ttk.Button) if b.cget("text") == "Đóng").invoke()
 
         layout = self.interact(question, None, edit)
         self.assertEqual(layout['version'], 4)
-        self.assertTrue(layout['desktop']['question_text']['bold'])
+        self.assertFalse(layout['desktop']['question_text'].get('bold', False))
         run = layout['desktop']['question_text']['runs'][0]
         self.assertEqual((run['start'], run['end'], run['font_family']), (0, 3, 'DejaVu Serif'))
         self.assertTrue(run['underline'])
         self.assertTrue(run['italic'])
-        self.assertNotIn('bold', run)
+        self.assertTrue(run['bold'])
         self.assertEqual(question['prompt'], 'Bốn quả cam')
         self.assertEqual(question['answer'], '4')
 

@@ -450,7 +450,7 @@ def run(question, letter_mode=False):
     prompt_bottom = prompt.flow_bottom
 
     # ---- file nghe (không bắt buộc, chỉ dạng chọn chữ cái) ----
-    has_audio = bool(letter_mode and str(question.get('audio') or '').strip())
+    has_audio = bool(str(question.get('audio') or question.get('_resolved_audio') or '').strip())
     audio_path = str(question.get('_resolved_audio') or '').strip() if has_audio else ''
     audio_h = 92 if has_audio else 0
     audio_rect = pygame.Rect(rectangle(layout_element(question, 'audio_player'), (52, prompt_bottom + 8, 856, 88)))

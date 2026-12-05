@@ -81,8 +81,77 @@ class Page:
         self.limit = 0
         self.surface = None
         self.scrollbar = ScrollThumb()
+        self.audio_rect = None
+        self.audio_sound = None
+        self.audio_channel = None
+        self.audio_paused = False
+        self.audio_failed = False
+        self.complete_rect = pygame.Rect(0, 0, 0, 0)
+
+    def place_audio(self, question, prompt_bottom, font):
+        """Reserve space for optional narration until it is positioned in Studio."""
+        from tuhoc.studio.question_layout_runtime import element, rectangle
+
+        self.audio_path = question.get('_resolved_audio') or question.get('_pygame_audio')
+        if not (self.audio_path or question.get('audio')):
+            return prompt_bottom
+        self.audio_failed = not self.audio_path
+        self.audio_font = font
+        geometry = element(question, 'audio_player')
+        self.audio_rect = pygame.Rect(rectangle(geometry, (55, prompt_bottom + 8, 240, 44)))
+        # Keep the natural positions of neighboring elements during a drag.
+        return prompt_bottom + 60
+
+    def draw_audio(self):
+        rect = self.audio_rect
+        if rect is None:
+            return
+        playing = self.audio_channel and self.audio_channel.get_busy() and not self.audio_paused
+        label = 'Không tải được âm thanh' if self.audio_failed else 'Tạm dừng' if playing else 'Nghe câu hỏi'
+        clip = self.surface.get_clip()
+        self.surface.set_clip(clip.clip(rect))
+        pygame.draw.rect(self.surface, (223, 239, 252), rect, border_radius=8)
+        icon_x = rect.x + 15
+        icon_y = rect.centery
+        color = (29, 78, 123)
+        if playing:
+            pygame.draw.rect(self.surface, color, (icon_x, icon_y - 6, 3, 12))
+            pygame.draw.rect(self.surface, color, (icon_x + 6, icon_y - 6, 3, 12))
+        else:
+            pygame.draw.polygon(self.surface, color,
+                                [(icon_x, icon_y - 6), (icon_x, icon_y + 6), (icon_x + 10, icon_y)])
+        caption = self.audio_font.render(label, True, color)
+        self.surface.blit(caption, (rect.x + 35, rect.centery - caption.get_height() // 2))
+        self.surface.set_clip(clip)
+
+    def toggle_audio(self):
+        if self.audio_failed:
+            return
+        try:
+            if self.audio_sound is None:
+                if not pygame.mixer.get_init():
+                    pygame.mixer.init()
+                self.audio_sound = pygame.mixer.Sound(self.audio_path)
+            if self.audio_paused and self.audio_channel:
+                self.audio_channel.unpause()
+                self.audio_paused = False
+            elif self.audio_channel and self.audio_channel.get_busy():
+                self.audio_channel.pause()
+                self.audio_paused = True
+            else:
+                self.audio_channel = self.audio_sound.play()
+        except (pygame.error, OSError, ValueError):
+            self.audio_failed = True
+
+    def stop_audio(self):
+        if (self.audio_channel is not None and pygame.mixer.get_init()
+                and self.audio_channel.get_sound() is self.audio_sound):
+            self.audio_channel.stop()
+        self.audio_channel = None
 
     def begin(self, bottom, *, padding=20):
+        if self.audio_rect is not None:
+            bottom = max(bottom, self.audio_rect.bottom + 86)
         height = max(640, int(bottom + padding))
         self.limit = height - 640
         self.scroll = max(0, min(self.scroll, self.limit))
@@ -104,15 +173,18 @@ class Page:
         from tuhoc.exercises.exercise_gfx import present_frame
         if regions is not None:
             regions['_scrollbar'] = self.scrollbar.track
+            if self.audio_rect is not None:
+                regions['audio_player'] = self.audio_rect
         present_frame(question, regions, scroll=self.scroll, limit=self.limit, fixed=('_scrollbar',))
 
     def complete(self, question, rect, font, ready):
+        self.complete_rect = rect
         mouse = pygame.mouse.get_pos()
         draw_complete(self.display, rect, font, ready, rect.collidepoint(mouse),
                       pygame.mouse.get_pressed()[0])
         draw_question_progress(self.display, question)
 
-    def events(self, scroll_enabled=True):
+    def events(self, scroll_enabled=True, *, audio_enabled=True):
         # Match the frame that was actually displayed, even if a wheel event
         # and a click are delivered in the same batch.
         visible_scroll = self.scroll
@@ -138,5 +210,11 @@ class Page:
                 fields = event.dict.copy()
                 fields['viewport_pos'] = event.pos
                 fields['pos'] = (event.pos[0], event.pos[1]+visible_scroll)
+                if (audio_enabled and self.audio_rect is not None
+                        and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+                        and not self.complete_rect.collidepoint(event.pos)
+                        and self.audio_rect.collidepoint(fields['pos'])):
+                    self.toggle_audio()
+                    continue
                 event = pygame.event.Event(event.type, fields)
             yield event

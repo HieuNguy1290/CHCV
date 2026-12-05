@@ -11,6 +11,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, colorchooser
 from tuhoc.lessons.level_flow import THEMES, load_rows, library_file, LESSON_KEYS, QUESTION_KEYS, VOCAB_KEYS, BLOCK_KEYS, READING_KEYS
+from tuhoc.lessons.level_flow import question_row_id
 from tuhoc.ui.theme_config import tuples as theme_tuples, max_level as theme_max, normalize_code
 
 def kind_is_picture(q):return q.get('type') in ('picture_choice','listening_choice')  # image only if the author set one; never guess it from the answer
@@ -51,7 +52,8 @@ class Curriculum:
                             obj=dict(obj,answer=' | '.join(str(x) for x in obj['blank_answers']))
                         if kind=='questions' and (not obj.get('answer') or (obj.get('type') != 'picture_missing_letters' and not obj.get('prompt'))):raise ValueError('Thiếu prompt hoặc answer')
                         if kind=='vocab' and (not obj.get('word') or (self.language=='en' and not obj.get('meaning'))):raise ValueError('Thiếu word hoặc meaning')
-                        unique=obj.get('id') or f'{kind}:{theme}:{level}:{obj.get("word",obj.get("order",number))}'
+                        unique = (question_row_id(obj, number) if kind == 'questions'
+                                  else obj.get('id') or f'{kind}:{theme}:{level}:{obj.get("word",obj.get("order",number))}')
                         if unique in ids and kind=='blocks' and not obj.get('id'):
                             unique=f'{unique}:row{number}'
                         if unique in ids:raise ValueError(f'ID trùng: {unique}')

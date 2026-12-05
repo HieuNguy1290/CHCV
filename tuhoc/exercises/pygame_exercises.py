@@ -667,7 +667,7 @@ def _run_question(question):
                 y = int(saved.get('y', fallback.y))
                 w = int(saved.get('width', fallback.width))
                 h = int(saved.get('height', fallback.height))
-                return pygame.Rect(max(30, min(920, x)), max(90, y),
+                return pygame.Rect(x, y,
                                    max(240, min(w, 900)), max(65, min(h, 220)))
         except (ImportError, TypeError, ValueError, AttributeError):
             pass

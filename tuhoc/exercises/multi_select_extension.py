@@ -1,5 +1,3 @@
-from tuhoc.exercises.exercise_buttons import draw_complete
-from tuhoc.exercises.exercise_gfx import draw_question_progress
 from tuhoc.exercises.exercise_gfx import open_exercise_window
 """Isolated authoring, validation and Pygame display for three multi-answer exercises."""
 from pathlib import Path
@@ -134,6 +132,8 @@ def run(question):
                        font, 22, (54, 90, 850), 28)
     prompt_bottom = prompt.flow_bottom
     kind=question['type']
+    if kind != 'audio_multi_select':
+        prompt_bottom = page.place_audio(question, prompt_bottom, small)
     note=image_message(question,picture) if kind=='image_multi_select' else ''
     passage=flow_wrap(str(question.get('passage','')).strip(),small,835) if kind=='text_multi_select' and str(question.get('passage','')).strip() else []
     base_media_height=(picture.get_height()+22 if picture else 32 if note else 0) if kind=='image_multi_select' else 88 if kind=='audio_multi_select' else len(passage)*23+(18 if passage else 0)
@@ -144,9 +144,10 @@ def run(question):
     # Optional per-option geometry; legacy questions retain their existing layout.
     picture_layout = layout_element(question, 'question_image')
     picture_rect = None
+    image_frame = None
     if picture is not None and picture_layout:
         from tuhoc.studio.layout_images import pygame_image
-        picture, picture_rect, _ = pygame_image(question['_pygame_image'], picture_layout,
+        picture, picture_rect, image_frame = pygame_image(question['_pygame_image'], picture_layout,
                                                              (0, 0, *picture.get_size()))
     option_layouts = [layout_element(question, "option_%d" % i) for i in range(len(opts))]
     answer_area = layout_element(question, 'answer_area') or {}
@@ -181,6 +182,7 @@ def run(question):
             screen.fill((242,248,252))
             screen.blit(title.render('Tự Học - Bài tập',True,(34,51,78)),(52,33))
             prompt.draw(screen, (34, 51, 78))
+            page.draw_audio()
             y=answer_top
             rendered_image = None
             if picture is not None:
@@ -218,10 +220,7 @@ def run(question):
             screen.blit(small.render('Chọn nhiều ô, bấm lại để bỏ chọn.',True,(93,111,128)),(54,submit_y+14))
             page.present(question)
             # Fixed controls are drawn onto the viewport, not the scrolling page.
-            mouse=pygame.mouse.get_pos()
-            draw_complete(page.display, fixed_submit, font, bool(selected),
-                          fixed_submit.collidepoint(mouse), pygame.mouse.get_pressed()[0])
-            draw_question_progress(page.display, question)
+            page.complete(question, fixed_submit, font, bool(selected))
             regions = None
             if question.get('_studio_scene'):
                 from tuhoc.studio.studio_live_preview import enclosing, option_rects, text_rect
@@ -229,7 +228,7 @@ def run(question):
                            'answer_area': enclosing(rect for rect, _ in cells),
                            'audio_player': play_rect if kind == 'audio_multi_select' else None,
                            'answer_passage': text_rect(passage_box) if kind == 'text_multi_select' else None,
-                           'question_image': rendered_image}
+                           'question_image': image_frame or rendered_image}
                 regions.update(option_rects(cells))
             page.frame(question, regions)
             for event in page.events():
@@ -251,6 +250,7 @@ def run(question):
                     if question['type']=='audio_multi_select' and play_rect.collidepoint(event.pos) and audio_ready:
                         try:pygame.mixer.music.stop();pygame.mixer.music.play()
                         except pygame.error:pass
+                        continue
                     for rect, i in reversed(cells):
                         if rect.collidepoint(event.pos):
                             if i in selected:selected.remove(i)
@@ -258,6 +258,7 @@ def run(question):
                             break
             clock.tick(30)
     finally:
+        page.stop_audio()
         # Always release the SDL window on the same worker thread that opened it.
         # Without this, Tk's preview may remain waiting on a stale Pygame display.
         if question['type']=='audio_multi_select' and audio_ready:

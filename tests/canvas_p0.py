@@ -187,7 +187,7 @@ class Replay:
         if self.frames > 80:
             raise AssertionError(f"renderer never accepted {self.action}: {self.steps}")
         caller = sys._getframe(1)
-        if caller.f_code.co_name == "events":
+        while caller.f_code.co_name in {"exercise_events", "events", "filter_events"}:
             caller = caller.f_back
         drawn = caller.f_locals
         hits, submit, scroll, limit, fixed = controls(self.kind, drawn)

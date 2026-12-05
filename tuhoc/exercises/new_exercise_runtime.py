@@ -459,22 +459,25 @@ def run(question):
                         t=letter_text_font.render(letters[i],True,navy)
                         screen.blit(t,t.get_rect(midleft=(x,y+letter_cell[1]//2)))
             else:
-                # The gap passage is a dedicated scroll viewport.  Clip both
-                # text and media so they cannot paint over fixed controls.
+                # The automatic passage flow is clipped to its viewport.
+                # An authored illustration can be placed anywhere on the page.
                 gap_viewport = pygame.Rect(55, 210, 850, max(1, min(355, gap_area.get('height', 285))))
                 old_clip = screen.get_clip()
-                screen.set_clip(gap_viewport)
                 y=gap_top-scroll;slot_hits=[]
                 pending_gap_zoom = None
                 if sentence_picture is not None:
                     image_rect=(gap_picture_rect.move(0,-scroll) if gap_picture_rect
                                 else sentence_picture.get_rect(topleft=(gap_left,y)))
-                    if image_rect.bottom>210 and image_rect.top<495:
+                    if gap_picture_frame and old_clip.colliderect(image_rect):
                         screen.blit(sentence_picture,image_rect)
-                        # Draw icon after restoring clip, outside the picture.
-                        pending_gap_zoom = (gap_picture_frame.move(0,-scroll) if gap_picture_frame else image_rect, optional_picture_path)
+                        pending_gap_zoom = (gap_picture_frame.move(0,-scroll), optional_picture_path)
+                    elif not gap_picture_frame and gap_viewport.colliderect(image_rect):
+                        screen.set_clip(gap_viewport)
+                        screen.blit(sentence_picture,image_rect)
+                        pending_gap_zoom = (image_rect, optional_picture_path)
                     if not gap_image_area:
                         y+=sentence_picture.get_height()+18
+                screen.set_clip(gap_viewport)
                 content_bottom=y
                 for segments in flat:
                     x=gap_left
@@ -510,6 +513,7 @@ def run(question):
                 authored = [geometry for geometry in (*gap_slot_layouts, *word_layouts, bank) if geometry]
                 saved_bottom = max((g.get('y', 0) + g.get('height', 35) for g in authored), default=0)
                 max_scroll=max(0,content_bottom-465, extras_bottom-490, saved_bottom-545,
+                               narration_waveform_area.bottom-490 if audio_doc else 0,
                                prompt_block.bottom-490 if prompt_in_document else 0)
                 scroll=min(scroll,max_scroll)
                 screen.set_clip(old_clip)
@@ -556,14 +560,25 @@ def run(question):
                 draw_question_progress(screen, question)
                 draw_complete(screen, submit, font, can_submit, submit.collidepoint(_ptr),
                               pygame.mouse.get_pressed()[0])
-            if audio_doc and narration_waveform is not None:
+            narration_draw_area = narration_waveform_area
+            if audio_doc:
+                if gap_mode:
+                    narration_draw_area = narration_waveform_area.move(0, -displayed_scroll)
                 # Document element: drawn on the scrolling surface, so it moves
                 # with the answers. Hover uses content coordinates.
                 _m = pygame.mouse.get_pos()
                 _sc = letter_page.scroll if letter_page else choice_page_surface.scroll if choice_page_surface else 0
-                pygame.draw.rect(screen, (255, 255, 255), narration_waveform_area, border_radius=8)
-                narration_waveform_rects = narration_waveform.draw(
-                    screen, narration_waveform_area, small, (_m[0], _m[1] + _sc))
+                pygame.draw.rect(screen, (255, 255, 255), narration_draw_area, border_radius=8)
+                if narration_waveform is not None:
+                    narration_waveform_rects = narration_waveform.draw(
+                        screen, narration_draw_area, small, (_m[0], _m[1] + _sc))
+                else:
+                    draw_rich(screen, small, 'Không tải được âm thanh' if narration_error else 'Đang tải âm thanh…',
+                              navy, narration_draw_area.x + 12, narration_draw_area.y + 7)
+            if gap_mode and (audio_doc or gap_picture_frame):
+                draw_question_progress(screen, question)
+                draw_complete(screen, submit, font, can_submit, submit.collidepoint(_ptr),
+                              pygame.mouse.get_pressed()[0])
             if letter_page:
                 letter_page.present(question)
                 # The completion control and progress counter belong to the
@@ -578,7 +593,7 @@ def run(question):
                 if not authored_layout:
                     aa_rect(letter_page.display, 'white', (30, 29, 915, 62), border_radius=10)
                 draw_question_progress(letter_page.display, question)
-                if narration_button is not None and narration_waveform is None:
+                if not audio_doc and narration_button is not None and narration_waveform is None:
                     aa_rect(letter_page.display, (47, 120, 200), narration_button, border_radius=8)
                     draw_rich(letter_page.display, small,
                               'Dừng nghe' if narration_playing else 'Nghe câu hỏi',
@@ -589,7 +604,7 @@ def run(question):
                 if not authored_layout:
                     aa_rect(choice_page_surface.display, 'white', (30, 29, 915, 62), border_radius=10)
                 draw_question_progress(choice_page_surface.display, question)
-                if narration_button is not None and narration_waveform is None:
+                if not audio_doc and narration_button is not None and narration_waveform is None:
                     aa_rect(choice_page_surface.display, (47, 120, 200), narration_button, border_radius=8)
                     draw_rich(choice_page_surface.display, small,
                               'Dừng nghe' if narration_playing else 'Nghe câu hỏi',
@@ -706,6 +721,10 @@ def run(question):
                                 continue
                     else:
                         viewport_pos = event.pos
+                        if gap_mode and (audio_doc or gap_picture_frame) and submit.collidepoint(viewport_pos):
+                            if can_submit:
+                                return [choices[assigned[i]] for i in range(len(exp))]
+                            continue
                     if narration_mini_box is not None and narration_waveform is not None and narration_mini_box.collidepoint(viewport_pos):
                         if narration_mini_rects:
                             _mw, _mp = narration_mini_rects
@@ -715,9 +734,9 @@ def run(question):
                                 narration_waveform.seek(max(0.0, min(1.0, (viewport_pos[0]-_mw.x)/max(1, _mw.width)))*narration_waveform.duration)
                         continue
                     audio_click_pos = event.pos if audio_doc else viewport_pos
-                    if (narration_waveform is not None and
-                            narration_waveform_area is not None and
-                            narration_waveform_area.collidepoint(audio_click_pos)):
+                    if (narration_draw_area is not None and
+                            (audio_doc or narration_waveform is not None) and
+                            narration_draw_area.collidepoint(audio_click_pos)):
                         # This fixed overlay owns its entire rectangle, not
                         # only the small control hitboxes. Prevent clicks from
                         # selecting answers that scroll underneath the player.
@@ -783,7 +802,7 @@ def run(question):
                 from tuhoc.studio.studio_live_preview import enclosing, option_rects, text_rect
                 current_page = letter_page or choice_page_surface
                 gap_mode = kind in ('sentence_gaps', 'passage_gaps', 'conversation_gaps')
-                media = narration_waveform_area if narration_waveform is not None or narration_waveform_pending else narration_button
+                media = narration_waveform_area if audio_doc or narration_waveform is not None or narration_waveform_pending else narration_button
                 regions = {'question_text': text_rect(prompt_block), 'audio_player': media}
                 fixed = {'_scrollbar'}
                 if not audio_doc:

@@ -2,9 +2,11 @@
 from pathlib import Path
 import random
 import time
+import wave
 from PIL import Image
 
 from canvas_p0_cases import cases
+from tuhoc.studio.layout_registry import controls_for
 from tuhoc.studio.studio_live_preview import LivePreview
 
 
@@ -23,6 +25,87 @@ def next_message(preview, revision, message, *, ready=None):
 
 def next_frame(preview, revision):
     return next_message(preview, revision, 'frame')
+
+
+def test_prompt_draft_updates_live_pixels(monkeypatch):
+    monkeypatch.setenv('SDL_AUDIODRIVER', 'dummy')
+    preview = LivePreview({'type': 'fill', 'prompt': 'Đề bài cũ'})
+    try:
+        layout = {'version': 4, 'desktop': {
+            'question_text': {'x': 55, 'y': 90, 'width': 730, 'height': 84},
+            'input_area': {'x': 66, 'y': 270, 'width': 828, 'height': 66}}}
+        preview.send('layout', (1, layout, True, None))
+        _, _, before, boxes, _, _ = next_frame(preview, 1)
+        preview.send('layout', (2, layout, False, None, 'Đề bài mới\nDòng thứ hai'))
+        _, _, after, moved, _, _ = next_frame(preview, 2)
+        assert before != after
+        assert boxes == moved
+    finally:
+        preview.close()
+
+
+def test_question_media_can_move_for_every_lesson_type(tmp_path, monkeypatch):
+    monkeypatch.setenv('SDL_AUDIODRIVER', 'dummy')
+    for case in cases(tmp_path):
+        question = {**case.question, 'image': 'red.png',
+                    '_pygame_image': str(tmp_path / 'red.png'), 'audio': 'silence.wav',
+                    '_resolved_audio': str(tmp_path / 'silence.wav')}
+        elements = ('question_image', 'audio_player')
+        assert set(elements) <= set(controls_for(case.kind).editable), case.kind
+        preview = LivePreview(question)
+        try:
+            preview.send('layout', (1, {}, True, None))
+            _, _, _, original, _, _ = next_frame(preview, 1)
+            assert set(elements) <= original.keys(), (case.kind, original.keys())
+            requested = {'question_image': (70, 52, 160, 100), 'audio_player': (265, 52, 320, 92)}
+            layout = {'version': 4, 'desktop': {key: dict(zip(('x', 'y', 'width', 'height'), rect))
+                                                for key, rect in requested.items()}}
+            preview.send('layout', (2, layout, True, None))
+            _, size, pixels, regions, _, _ = next_frame(preview, 2)
+            for key, rect in requested.items():
+                assert regions[key] == (rect, rect), (case.kind, key, regions[key])
+            assert Image.frombytes('RGB', size, pixels).getpixel((85, 75)) == (255, 0, 0), case.kind
+            layout['desktop']['audio_player']['y'] = 780
+            preview.send('layout', (3, layout, True, None))
+            _, _, _, regions, _, limit = next_frame(preview, 3)
+            assert regions['audio_player'][0] == (265, 780, 320, 92) and limit > 232, case.kind
+            preview.send('input', ('motion', (480, 320)))
+            preview.send('input', ('wheel', -14))
+            _, _, _, regions, scroll, _ = next_message(preview, 3, 'frame', ready=lambda frame: frame[4] > 0)
+            assert scroll > 232, (case.kind, scroll)
+            assert regions['audio_player'][1] == (265, 780-scroll, 320, 92), case.kind
+        finally:
+            preview.close()
+
+
+def test_optional_audio_click_after_scroll(tmp_path, monkeypatch):
+    monkeypatch.setenv('SDL_AUDIODRIVER', 'dummy')
+    path = tmp_path / 'question.wav'
+    with wave.open(str(path), 'wb') as wav:
+        wav.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+        wav.writeframes(bytes(8000 * 2 * 5))
+    question = {'type': 'dropdown_fill_blank', 'prompt': 'Nghe rồi chọn.',
+                'options': ['Có', 'Không'], 'audio': path.name, '_resolved_audio': str(path)}
+    preview = LivePreview(question)
+    try:
+        preview.send('layout', (1, {'version': 4, 'desktop': {
+            'audio_player': {'x': 90, 'y': 750, 'width': 260, 'height': 44}}}, True, None))
+        next_frame(preview, 1)
+        preview.send('input', ('wheel', -10))
+        _, size, pixels, regions, _, _ = next_message(preview, 1, 'frame', ready=lambda frame: frame[4] > 0)
+        x, y, width, height = regions['audio_player'][1]
+        bounds = (x, y, x+width, y+height)
+        before = Image.frombytes('RGB', size, pixels).crop(bounds).tobytes()
+
+        def player_pixels(frame):
+            return Image.frombytes('RGB', size, frame[2]).crop(bounds).tobytes()
+
+        preview.send('input', ('click', (x+20, y+height//2)))
+        next_message(preview, 1, 'frame', ready=lambda frame: player_pixels(frame) != before)
+        preview.send('input', ('click', (x+20, y+height//2)))
+        next_message(preview, 1, 'frame', ready=lambda frame: player_pixels(frame) == before)
+    finally:
+        preview.close()
 
 
 def test_each_lesson_renderer_exposes_a_real_frame(tmp_path, monkeypatch):

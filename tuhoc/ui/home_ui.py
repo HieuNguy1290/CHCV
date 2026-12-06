@@ -575,17 +575,9 @@ class HomeDashboard:
                 self.schedule(1,restore)
         self._title_show(None)
         for hook in W['hooks'].values():hook()
-        container = app._nav_container
-        def enable_hover():
-            for card, slot in W['hover_slots']:
-                card._ready = True
-                self._hover_zoom(card, slot)
-                card.event_generate('<Enter>')
-            hovered = container.winfo_containing(*container.winfo_pointerxy())
-            if isinstance(hovered, tk.Button) and str(hovered).startswith(str(container) + '.'):
-                hovered.event_generate('<Enter>')
-
-        enable_hover()
+        self._hover_slots = W['hover_slots']
+        if getattr(app, '_handoff_layer', None) is None:
+            self.enable_hover()
         if themed_glass:
             panels = (*W['cards'], W['hero'], W['quest'], W['streak'])
             for panel in panels:
@@ -608,6 +600,18 @@ class HomeDashboard:
                                     W['hero'], self._blend_widget_background,
                                     appearance=appearance, heading=heading,
                                     reduced=app.reduce_motion)
+
+    def enable_hover(self):
+        if not self.alive:
+            return
+        for card, slot in self._hover_slots:
+            card._ready = True
+            self._hover_zoom(card, slot)
+            card.event_generate('<Enter>')
+        container = self.app._nav_container
+        hovered = container.winfo_containing(*container.winfo_pointerxy())
+        if isinstance(hovered, tk.Button) and str(hovered).startswith(str(container) + '.'):
+            hovered.event_generate('<Enter>')
 
     # ---------- entrance choreography ----------
     def _blend(self,a,b,f):

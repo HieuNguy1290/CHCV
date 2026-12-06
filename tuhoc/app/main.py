@@ -1614,9 +1614,11 @@ class App(ModernGamesMixin, LibraryMixin, DictationMixin, GameAppMixin, LevelFlo
         self.clear()
         if self._shell is None:
             self._shell=AppShell(self)
-        self._shell.pack(fill="both",expand=True)
         cover = getattr(self, '_handoff_layer', None)
-        if cover is not None:
+        if cover is None:
+            self._shell.pack(fill="both",expand=True)
+        else:
+            self._shell.frame.place(x=0, y=0, relx=1, relwidth=1, relheight=1)
             cover.lift()
         self._shell.active(str(title))
         background=TOKEN_COLORS['background']

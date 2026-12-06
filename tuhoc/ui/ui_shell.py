@@ -88,7 +88,7 @@ class AppShell:
         self.right.pack(side='left', fill='both', expand=True)
 
     def pack(self, **options):
-        self.frame.place(x=0, y=0, relwidth=1, relheight=1)
+        self.frame.place(x=0, y=0, relx=0, relwidth=1, relheight=1)
 
     def pack_forget(self):
         self.frame.place_forget()

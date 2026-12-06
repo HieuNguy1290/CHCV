@@ -127,7 +127,7 @@ class PageSlide:
         """Slide Home in front of the completed subject loading screen."""
         self.finish()
         self.widget, self.backdrop, self.on_complete = widget, backdrop, on_complete
-        widget.place(x=0, y=0, relwidth=1, relheight=1)
+        widget.place(x=0, y=0, relx=1, relwidth=1, relheight=1)
         widget.lower(backdrop)
         if getattr(self.root, 'reduce_motion', False) or getattr(self.root, 'reduced_motion', False):
             widget.lift()
@@ -141,16 +141,19 @@ class PageSlide:
             if not widget.winfo_exists() or not backdrop.winfo_exists():
                 self.finish()
                 return
-            now = time.monotonic()
             if started is None:
-                widget.place_configure(x=self.root.winfo_width())
+                # Tk defers place geometry until idle. Keep Home under the cover
+                # until it has actually moved offscreen.
+                widget.update_idletasks()
                 widget.lift()
-                started = now
-            progress = min(1., (now - started) / .36)
+                started = time.monotonic()
+                self.jobs.schedule(tick)
+                return
+            progress = min(1., (time.monotonic() - started) / .36)
             if progress >= 1:
                 self.finish()
                 return
-            widget.place_configure(x=round(self.root.winfo_width() * (1 - smoothstep(progress))))
+            widget.place_configure(relx=1 - smoothstep(progress))
             self.jobs.schedule(tick)
 
         # Let the shell lay out before moving it, without native compositing.
@@ -211,7 +214,7 @@ class PageSlide:
         restore_paint, self.restore_paint = self.restore_paint, None
         self.widget = self.backdrop = self.on_complete = None
         if widget is not None and widget.winfo_exists():
-            widget.place_configure(x=0)
+            widget.place_configure(x=0, relx=0)
         if backdrop is not None and backdrop.winfo_exists():
             backdrop.destroy()
         if restore_paint is not None:

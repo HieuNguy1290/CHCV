@@ -445,6 +445,7 @@ class GameAppMixin:
 
                 def finish():
                     self._subject_loading = False
+                    self.after_idle(self._home_dashboard.enable_hover)
 
                 self._page_slide.cover_home(self._shell.frame, screen, finish)
             except Exception as exc:

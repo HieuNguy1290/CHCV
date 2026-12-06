@@ -71,7 +71,8 @@ class FixedExamStore(ExamBank):
                 question.pop('reading_group', None)
                 if offset == 0:
                     question['fixed_section'] = str(section.get('title', ''))
-                    question['fixed_passage'] = str(section.get('passage', ''))
+                    passage = section.get('passage')
+                    question['fixed_passage'] = '' if passage is None else str(passage)
                 questions.append(question)
         return {'id': uuid.uuid4().hex, 'fixed_exam_id': source.get('id'),
                 'title': source['title'], 'subject': source['subject'], 'grade': '1',

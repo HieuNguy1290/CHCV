@@ -38,6 +38,24 @@ def test_initial_exam_has_no_answers(exam):
     assert_navigation(exam, [])
 
 
+def test_reading_palette_jump_changes_keyboard_target_without_moving_passage(exam):
+    exam.exam['questions'] = [
+        dict(id=f'r{i}', type='choice', reading_group='story', options=['a', 'b'], answer='a')
+        for i in range(3)
+    ]
+    exam.passage_scroll['story'] = 96
+    exam._reading_active_child = 'r0'
+
+    exam._jump(1, focus_child=True)
+    exam._reading_key(SimpleNamespace(key=pygame.K_a))
+    assert exam.index == 0
+    assert exam.answers == {'r1': 'a'}
+    assert exam.passage_scroll['story'] == 96
+
+    exam._move_reading_question(1)
+    assert exam._reading_active_child == 'r2'
+
+
 def test_gap_with_one_value_counts_as_started(exam):
     gap = exam.exam["questions"][1]
     exam._gap_text(gap, "x")

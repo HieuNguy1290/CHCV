@@ -40,17 +40,24 @@ def wrap(font,text,width):
                 line=trial;continue
             if line:result.append(line);line=''
             while word and font.size(word)[0]>width:
-                cut=max(1,len(word)//2)
-                while cut<len(word) and font.size(word[:cut+1])[0]<=width:cut+=1
+                low, high = 1, len(word)
+                while low < high:
+                    middle = (low + high + 1) // 2
+                    if font.size(word[:middle])[0] <= width:
+                        low = middle
+                    else:
+                        high = middle - 1
+                cut = low
                 result.append(word[:cut]);word=word[cut:]
             line=word
         if line:result.append(line)
     return result or ['']
 
 
-def _decorations_bottom(question):
-    return max((box['rect']['y'] + box['rect']['height']
-                for box in pixel_extras(question.get('layout'))), default=0)
+def _decorations_bottom(question, screen=None, *, mobile=None):
+    layout = question.get('layout')
+    extras = pixel_extras(layout) if screen is None else pixel_extras(layout, screen, mobile=mobile)
+    return max((box['rect']['y'] + box['rect']['height'] for box in extras), default=0)
 
 
 def _position(geometry, default):
@@ -78,6 +85,9 @@ class ExamUI:
         self.resolution=(1280,720);self.window=None;self.error=None
         self.flagged=set();self.nav_page=0;self.nav_filter='all';self.nav_page_size=40;self.nav_area=pygame.Rect(791,202,254,404);self.read_scroll={};self.scroll_limit=0;self.read_area=pygame.Rect(0,0,0,0)
         self.group_scroll={};self.passage_scroll={};self._focus_child_id=None;self._reading_active_child=None;self.group_passage_area=pygame.Rect(0,0,0,0);self.group_answer_area=pygame.Rect(0,0,0,0)
+        self.reading_split = 0.5
+        self.reading_divider = None
+        self._dragging_reading_divider = False
         self.font=None;self.bold=None;self.big=None;self.small=None
         self.match_pending=None;self.order_inputs={};self.gap_focus=0;self.review_scroll=0;self.review_detail=None;self._image_cache={};self._audio_path=None;self._audio_error=''
         self.fixed_exam = fixed_exam
@@ -108,9 +118,10 @@ class ExamUI:
                     if ev.type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP, pygame.MOUSEMOTION):
                         scale, (ox, oy) = self._transform()
                         pos = ((ev.pos[0]-ox)/scale, (ev.pos[1]-oy)/scale)
-                        if self.scroll_gesture(ev, pos):
+                        if self._reading_divider_gesture(ev, pos) or self.scroll_gesture(ev, pos):
                             continue
                     elif ev.type == pygame.WINDOWFOCUSLOST:
+                        self._dragging_reading_divider = False
                         for bar in self.scrollbars.values():
                             bar.grab = None
                     if ev.type==pygame.QUIT:self.running=False
@@ -124,7 +135,8 @@ class ExamUI:
                         elif ev.key==pygame.K_RETURN and self.mode=='confirm':self._submit()
                         elif self.mode=='exam' and self._current_reading_group() and ev.key in (pygame.K_TAB,pygame.K_a,pygame.K_b,pygame.K_c,pygame.K_d):
                             self._reading_key(ev)
-                        elif self.mode=='exam' and ev.key in (pygame.K_LEFT,pygame.K_RIGHT):self._move(-1 if ev.key==pygame.K_LEFT else 1)
+                        elif self.mode == 'exam' and ev.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                            self._move_reading_question(-1 if ev.key == pygame.K_LEFT else 1)
                         elif self.mode=='exam' and ev.key in (pygame.K_PAGEUP,pygame.K_PAGEDOWN,pygame.K_HOME,pygame.K_END):
                             self._scroll_active_pane(ev.key)
                         elif self.mode=='result' and ev.key==pygame.K_ESCAPE:self.review_detail=None;self._image_cache={};self._audio_path=None;self._audio_error=''
@@ -151,8 +163,11 @@ class ExamUI:
                         if self.dropdown:self.dropdown['scroll']=max(0,min(self.dropdown['maxscroll'],self.dropdown['scroll']-ev.y))
                         elif self.mode=='exam' and self.nav_area.collidepoint(self.mouse):
                             self._set_nav_page(self.nav_page-(1 if ev.y>0 else -1))
-                        elif self.mode=='exam' and self.document and self.read_area.collidepoint(self.mouse):
-                            self.document.scroll(self,self.document.offset-ev.y*44)
+                        elif self.mode == 'exam' and self.document and self.read_area.collidepoint(self.mouse):
+                            if not self.document.is_reading(self) or self.group_answer_area.collidepoint(self.mouse):
+                                self.document.scroll(self, self.document.offset - ev.y * 44)
+                            elif self.group_passage_area.collidepoint(self.mouse):
+                                self.document.scroll_passage(self, -ev.y * 44)
                         elif self.mode=='exam' and self._current_reading_group() and (self.group_passage_area.collidepoint(self.mouse) or self.group_answer_area.collidepoint(self.mouse)):
                             self._scroll_reading_pane('passage' if self.group_passage_area.collidepoint(self.mouse) else 'questions',-ev.y*44)
                         elif self.mode=='exam' and self.read_area.collidepoint(self.mouse):
@@ -351,9 +366,10 @@ class ExamUI:
         index = self.document.focus if self.document else self.index
         return self.exam['questions'][index] if index is not None else None
 
-    def _render_document_question(self, question, index):
+    def _render_document_question(self, question, index, *, area=None, include_passage=True):
         saved = self.read_area, self.buttons, self.scroll, self.scroll_limit, self.gap_focus
-        self.read_area = pygame.Rect(0, 0, saved[0].width-16, 1)
+        width = (area if area is not None else self.read_area).width - 16
+        self.read_area = pygame.Rect(0, 0, width, 1)
         self.buttons = []
         self.scroll = 0
         self._document_capture = True
@@ -370,11 +386,11 @@ class ExamUI:
             width = self.read_area.width
             margin = 16
             text_width = width-2*margin
-            passage = question.get('fixed_passage','')
+            passage = question.get('fixed_passage', '') if include_passage else ''
             paragraphs = [wrap(self.font, paragraph, text_width)
                           for paragraph in passage.splitlines()] if passage else []
             step = self.font.get_linesize()+7
-            section = question.get('fixed_section','')
+            section = question.get('fixed_section', '') if include_passage else ''
             section_lines = wrap(self.bold,section,text_width) if section else []
             section_step = self.bold.get_linesize()+5
             heading = 18 + len(section_lines)*section_step + sum(len(p)*step+5 for p in paragraphs)
@@ -480,7 +496,23 @@ class ExamUI:
         start,end=self._group_span(index)
         self._focus_child_id=self.exam['questions'][index]['id'] if focus_child and end>start else None
         self.index=max(0,min(len(self.exam['questions'])-1,start))
+        if self._focus_child_id is not None:
+            self._reading_active_child = self._focus_child_id
         self.scroll=self.read_scroll.get(self.index,0);self.gap_focus=0;self._sync_nav_page(index)
+
+    def _move_reading_question(self, step):
+        group = self._current_reading_group() if self.document is None else None
+        if not group:
+            self._move(step)
+            return
+        start, _ = self._group_span(self.index)
+        children = [question['id'] for question in group[1]]
+        active = self._reading_active_child
+        if self._focus_child_id in children:
+            active = self._focus_child_id
+        index = start + (children.index(active) if active in children else 0)
+        last = len(self.exam['questions']) - 1
+        self._jump(max(0, min(last, index + step)), focus_child=True)
 
     def _unanswered_indices(self):
         if not self.exam:return []
@@ -515,35 +547,63 @@ class ExamUI:
 
     def _draw_exam(self,s):
         questions=self.exam['questions'];q=questions[self.index];n=len(questions)
-        remaining=max(0,int(self.deadline-time.time()));timer=f'{remaining//60:02d}:{remaining%60:02d}'
-        pygame.draw.rect(s,(25,58,99),(28,23,1044,137),border_top_left_radius=16,border_top_right_radius=16)
-        self._text(s,'XEM TRƯỚC BỘ ĐỀ' if self.preview else 'BỘ ĐỀ' if self.document else 'BÀI KIỂM TRA',56,41,self.bold,WHITE)
-        summary=self.exam['title'] if self.document else f'{SUBJECTS[self.subject]}  |  Lớp {self.grade}  |  {self.lesson}  |  Level {self.level}'
-        self._text(s,summary,56,83,self.small,(209,226,245),width=770)
-        pygame.draw.rect(s,(52,85,123),(879,39,157,75),border_radius=9)
-        self._text(s,timer,903,45,self.big,(255,194,170) if remaining<300 else WHITE)
-        self._text(s,'Còn lại',925,91,self.small,(218,230,245))
-        answered=sum(bool(self.answers.get(item['id'])) for item in questions)
-        self._text(s,f'Đã trả lời {answered}/{n} câu',56,127,self.small,WHITE)
-        pygame.draw.rect(s,(214,225,240),(55,176,990,7),border_radius=4)
-        if answered:pygame.draw.rect(s,GREEN,(55,176,max(2,int(990*answered/n)),7),border_radius=4)
-        # Two independent columns: scroll content is clipped, controls remain fixed.
-        left=pygame.Rect(55,202,721,404);right=pygame.Rect(791,202,254,404)
-        pygame.draw.rect(s,(247,249,253),left,border_radius=11)
-        pygame.draw.rect(s,WHITE,right,border_radius=11);pygame.draw.rect(s,BORDER,right,2,border_radius=11)
-        start,end=self._group_span(self.index)
-        position=f'Bài đọc: câu {start+1}-{end+1}/{n}' if end>start else f'Câu {self.index+1}/{n}'
-        self._text(s,position,72,216,self.small,MUTED)
-        if self.document and self.document.passage_index(self) is not None:
-            self._button(s,'Về đoạn văn',(430,211,172,39),
-                         lambda:self.document.go_to_passage(self),small=True)
-        self._button(s,'Bỏ cờ' if self._flagged_for(self.index) else 'Đánh dấu',(614,211,145,39),self._toggle_flag,small=True)
-        self.read_area=pygame.Rect((68,260), READ_VIEWPORT)
-        self.group_passage_area=pygame.Rect(0,0,0,0);self.group_answer_area=pygame.Rect(0,0,0,0)
-        if self.document:self.document.draw(self,s)
-        elif self._current_reading_group():self._draw_reading_group(s)
-        elif q.get('type') in INTERACTIVE_TYPES:self._draw_interactive(s,q)
-        else:self._draw_reading(s,q)
+        fixed_reading = self.document is not None and self.document.is_reading(self)
+        group = self._current_reading_group() if self.document is None else None
+        reading = fixed_reading or group is not None
+        remaining = max(0, int(self.deadline - time.time()))
+        timer = f'{remaining//60:02d}:{remaining%60:02d}'
+        pygame.draw.rect(s, (25,58,99), (28,23,1044,94 if reading else 137),
+                         border_top_left_radius=16, border_top_right_radius=16)
+        self._text(s, 'XEM TRƯỚC BỘ ĐỀ' if self.preview else 'BỘ ĐỀ' if self.document else 'BÀI KIỂM TRA',
+                   56, 33 if reading else 41, self.bold, WHITE)
+        summary = (self.exam['title'] if self.document else
+                   f'{SUBJECTS[self.subject]}  |  Lớp {self.grade}  |  {self.lesson}  |  Level {self.level}')
+        if reading and self.small.size(summary)[0] > 770:
+            summary = wrap(self.small, summary, 745)[0] + '…'
+        self._text(s, summary, 56, 65 if reading else 83, self.small, (209,226,245), width=770)
+        pygame.draw.rect(s, (52,85,123), (879,33 if reading else 39,157,75), border_radius=9)
+        self._text(s, timer, 903, 39 if reading else 45, self.big, (255,194,170) if remaining<300 else WHITE)
+        self._text(s, 'Còn lại', 925, 85 if reading else 91, self.small, (218,230,245))
+        answered = sum(bool(self.answers.get(item['id'])) for item in questions)
+        self._text(s, f'Đã trả lời {answered}/{n} câu', 56, 91 if reading else 127, self.small, WHITE)
+        progress_y = 126 if reading else 176
+        pygame.draw.rect(s, (214,225,240), (55,progress_y,990,7), border_radius=4)
+        if answered:
+            pygame.draw.rect(s, GREEN, (55,progress_y,max(2,int(990*answered/n)),7), border_radius=4)
+        left = pygame.Rect(55, 144, 990, 393) if reading else pygame.Rect(55, 202, 721, 404)
+        pygame.draw.rect(s, (247,249,253), left, border_radius=11)
+        self.nav_area = pygame.Rect(55, 544, 990, 104) if reading else pygame.Rect(791,202,254,404)
+        pygame.draw.rect(s, WHITE, self.nav_area, border_radius=11)
+        pygame.draw.rect(s, BORDER, self.nav_area, 2, border_radius=11)
+        start, end = self._group_span(self.index)
+        position = f'Bài đọc: câu {start+1}-{end+1}/{n}' if end > start else f'Câu {self.index+1}/{n}'
+        self._text(s, position, 72, 158 if reading else 216, self.small, MUTED)
+        if fixed_reading:
+            self._button(s, 'Về đoạn văn', (700, 151, 172, 35),
+                         lambda: self.document.go_to_passage(self), small=True)
+        flag_x = 885 if reading else 614
+        self._button(s, 'Bỏ cờ' if self._flagged_for(self.index) else 'Đánh dấu',
+                     (flag_x, 151 if reading else 209, 145, 35), self._toggle_flag, small=True)
+        self.read_area = (pygame.Rect(68, 194, 964, 334) if reading
+                          else pygame.Rect((68, 260), READ_VIEWPORT))
+        self.group_passage_area = pygame.Rect(0, 0, 0, 0)
+        self.group_answer_area = pygame.Rect(0, 0, 0, 0)
+        self.reading_divider = None
+        if reading:
+            self._place_reading_panes()
+        if self.document:
+            self.document.draw(self, s)
+        elif group:
+            self._draw_reading_group(s)
+        elif q.get('type') in INTERACTIVE_TYPES:
+            self._draw_interactive(s, q)
+        else:
+            self._draw_reading(s, q)
+        if reading:
+            if self.reading_divider:
+                self._draw_reading_divider(s)
+            self._draw_reading_navigation(s)
+            return
         self._text(s,'DANH SÁCH CÂU',806,218,self.small,INK)
         # Filter buttons preserve original question numbers and reading-group anchors.
         filter_names=(('all','Tất cả'),('answered','Đã làm'),('unanswered','Chưa làm'),('flagged','Đánh dấu'))
@@ -586,6 +646,87 @@ class ExamUI:
         self._button(s,'Câu sau' if self.document else 'Nhóm tiếp',(270,625,195,53),lambda:self._move(1),small=True)
         self._button(s,'Nộp bài',(807,625,238,53),lambda:setattr(self,'mode','confirm'),True,small=True)
 
+    def _place_reading_panes(self):
+        area = self.read_area
+        gap = 20
+        width = round((area.width - gap) * self.reading_split)
+        self.group_passage_area = pygame.Rect(area.x, area.y, width, area.height)
+        self.reading_divider = pygame.Rect(area.x + width, area.y, gap, area.height)
+        self.group_answer_area = pygame.Rect(self.reading_divider.right, area.y,
+                                             area.width - width - gap, area.height)
+
+    def _draw_reading_divider(self, surface):
+        divider = self.reading_divider
+        grip = pygame.Rect(0, 0, divider.width - 4, 34)
+        grip.center = divider.center
+        active = self._dragging_reading_divider or divider.collidepoint(self.mouse)
+        color = BLUE if active else BORDER
+        pygame.draw.line(surface, color, divider.midtop, divider.midbottom, 2)
+        pygame.draw.rect(surface, WHITE, grip, border_radius=4)
+        pygame.draw.rect(surface, color, grip, 2, border_radius=4)
+        x, y = grip.center
+        pygame.draw.lines(surface, INK, False, [(x-1, y-4), (x-5, y), (x-1, y+4)], 2)
+        pygame.draw.lines(surface, INK, False, [(x+1, y-4), (x+5, y), (x+1, y+4)], 2)
+
+    def _reading_divider_gesture(self, event, pos):
+        if self.mode != 'exam' or self.dropdown or self.reading_divider is None:
+            self._dragging_reading_divider = False
+            return False
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._dragging_reading_divider = self.reading_divider.collidepoint(pos)
+            return self._dragging_reading_divider
+        if not self._dragging_reading_divider:
+            return False
+        if event.type == pygame.MOUSEMOTION:
+            gap = self.reading_divider.width
+            ratio = (pos[0] - self.read_area.x - gap / 2) / (self.read_area.width - gap)
+            split = max(0.32, min(0.68, ratio))
+            if round((self.read_area.width - gap) * split) != self.group_passage_area.width:
+                self.reading_split = split
+                self._image_cache.clear()
+            return True
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self._dragging_reading_divider = False
+            return True
+        return False
+
+    def _draw_reading_navigation(self, surface):
+        filters = (('all', 'Tất cả'), ('answered', 'Đã làm'),
+                   ('unanswered', 'Chưa làm'), ('flagged', 'Đánh dấu'))
+        for col, (key, label) in enumerate(filters):
+            self._button(surface, label, (67 + col*105, 549, 98, 27),
+                         lambda value=key: self._set_nav_filter(value), self.nav_filter == key,
+                         small=True)
+        indices = self._nav_indices()
+        self._set_nav_page(self.nav_page)
+        first = self.nav_page * self.nav_page_size
+        for local, index in enumerate(indices[first:first+self.nav_page_size]):
+            row, col = divmod(local, 20)
+            rect = pygame.Rect(67+col*48, 580+row*30, 43, 27)
+            question_id = self.exam['questions'][index]['id']
+            active = (index == self.index if self.document else
+                      question_id == self._reading_active_child)
+            answered = bool(self.answers.get(question_id))
+            pygame.draw.rect(surface, GREEN if answered else (239,243,248), rect, border_radius=5)
+            pygame.draw.rect(surface, BLUE if active else BORDER, rect, 2 if active else 1, border_radius=5)
+            label = self.small.render(str(index+1), True, WHITE if answered else INK)
+            surface.blit(label, label.get_rect(center=rect.center))
+            if self._flagged_for(index):
+                pygame.draw.circle(surface, (230,139,42), (rect.right-4, rect.top+4), 4)
+            self.buttons.append((rect, lambda target=index: self._jump(target, focus_child=True)))
+        if not indices:
+            self._text(surface, 'Không có câu phù hợp', 68, 592, self.small, MUTED)
+        self._text(surface, f'Trang {self.nav_page+1}/{self._nav_page_count()}', 793, 553,
+                   self.small, MUTED)
+        self._button(surface, '<', (930, 549, 40, 27), lambda: self._set_nav_page(self.nav_page-1), small=True)
+        self._button(surface, '>', (976, 549, 40, 27), lambda: self._set_nav_page(self.nav_page+1), small=True)
+        self._button(surface, 'Câu trước', (55, 655, 195, 43),
+                     lambda: self._move_reading_question(-1), small=True)
+        self._button(surface, 'Câu sau', (270, 655, 195, 43),
+                     lambda: self._move_reading_question(1), small=True)
+        self._button(surface, 'Nộp bài', (807, 655, 238, 43),
+                     lambda: setattr(self, 'mode', 'confirm'), True, small=True)
+
     def _play_audio(self,path):
         try:
             if not pygame.mixer.get_init():pygame.mixer.init()
@@ -609,7 +750,9 @@ class ExamUI:
             screen_rect=pygame.Rect(self.read_area.x+rect.x,self.read_area.y+rect.y-self.scroll,rect.w,rect.h)
             clipped=screen_rect.clip(self.read_area)
             if clipped.width and clipped.height:self.buttons.append((clipped,lambda p=path:self._play_audio(p)))
-        if self._audio_error:self._text(s,self._audio_error,x,y+53,self.small,(176,57,57),width=620)
+        if self._audio_error:
+            width = max(1, min(620, self.read_area.width - x - 12))
+            self._text(s,self._audio_error,x,y+53,self.small,(176,57,57),width=width)
 
     def draw_scrollbar(self, surface, key, track, height, offset, limit, minimum=24):
         if self.scrollbar_mode != self.mode:
@@ -630,8 +773,12 @@ class ExamUI:
             self.scrollbar_mode = self.mode
             return False
         group = self._current_reading_group()
-        keys = ('passage', 'questions') if group else ('body',) if self.mode == 'exam' else (
-            ('review',) if self.mode == 'result' else ())
+        if self.mode == 'exam' and self.document and self.document.is_reading(self):
+            keys = ('fixed_passage', 'body')
+        elif self.mode == 'exam':
+            keys = ('passage', 'questions') if group else ('body',)
+        else:
+            keys = ('review',) if self.mode == 'result' else ()
         for key in keys:
             bar = self.scrollbars.get(key)
             if bar is None:
@@ -641,6 +788,8 @@ class ExamUI:
                 if offset is not None:
                     if key == 'review':
                         self.review_scroll = offset
+                    elif key == 'fixed_passage':
+                        self.document.scroll_passage(self, offset, absolute=True)
                     elif key == 'body':
                         if self.document:
                             self.document.scroll(self,offset)
@@ -668,10 +817,12 @@ class ExamUI:
         # This keeps all fields accessible regardless of question length.
         original_buttons=self.buttons
         self.buttons=[]
-        layout=pixel_elements(q.get('layout'),(self.read_area.width,640))
+        layout_size = (self.read_area.width, 640)
+        mobile = False if self._document_capture else None
+        layout = pixel_elements(q.get('layout'), layout_size, mobile=mobile)
         pg=layout.get('question_text',{})
         px,py=pg.get('x',x),pg.get('y',y)
-        pw=max(1,pg.get('width',645))
+        pw=max(1,pg.get('width',min(645, self.read_area.width - px - 16)))
         font=resolve_font(pg, self.bold, 24)
         area=layout.get('answer_area',{})
         area_font = resolve_font(area, self.small, 18)
@@ -681,9 +832,13 @@ class ExamUI:
         words=len(q.get('sequence',[]))
         prompt_height=len(wrap(font,str(display_prompt(q)),pw))*(font.get_linesize()+5)+50+(py-y)
         body_height=max(count*(max(1,area.get('height',50))+12)+80,pairs*46+115,
-                        ((words+3)//4)*60+230,380 if kind=='picture_missing_letters' else 180)
+                        ((words+1)//2)*60+270,380 if kind=='picture_missing_letters' else 180)
+        if kind == 'error':
+            wrong_width = max(1, self.read_area.width - area.get('x', x) - 16)
+            body_height += len(wrap(self.font, 'Từ / cụm từ sai: ' + str(q.get('wrong', '')),
+                                    wrong_width)) * (self.font.get_linesize() + 5)
         media_height = (180 if q.get('image') else 0) + (84 if q.get('audio') else 0)
-        estimated=max(self.read_area.height,prompt_height+media_height+body_height,_decorations_bottom(q),_layout_bottom(layout))
+        estimated=max(self.read_area.height,prompt_height+media_height+body_height,_decorations_bottom(q, layout_size, mobile=mobile),_layout_bottom(layout))
         if 'y' in area:
             estimated=max(estimated,area['y']+body_height)
         image=layout.get('question_image',{})
@@ -699,71 +854,80 @@ class ExamUI:
         image_geometry=layout.get('question_image')
         if q.get('image') and (image_geometry or kind in ('picture_missing_letters', 'listening_fill')):
             try:
-                picture,destination,frame=pygame_image(q['image'],image_geometry or {},(x,y,400,160))
+                picture,destination,frame=pygame_image(q['image'],image_geometry or {},(x,y,min(400, self.read_area.width - 2*x),160))
                 s.blit(picture,destination)
                 self._studio_region('question_image', frame)
                 y=max(y,frame.bottom+12)
             except (OSError,ValueError,pygame.error):
                 self._text(s,'Không thể tải hình minh họa',x,y,self.small,MUTED)
         x=area.get('x',x)
+        available = max(1, self.read_area.width - x - 16)
         if kind=='listening_fill' or q.get('audio'):
-            rect=_position(layout.get('audio_player',{}),(x,y,255,49))
+            rect=_position(layout.get('audio_player',{}),(x,y,min(255, available),49))
             self._audio_button(s,q,x,y,local=True,rect=rect)
             self._studio_region('audio_player', rect)
             y=max(y+75,rect.bottom+26)
         if kind in ('sentence_gaps','conversation_gaps','passage_gaps'):
             count=len(q.get('gap_answers',[]));values=self.answers.get(qid,[])
             if not isinstance(values,list) or len(values)!=count:values=['']*count
-            self._text(s,'Nhấn vào ô để nhập; Tab chuyển ô tiếp theo.',x,y,self.small,MUTED)
-            y=area.get('y',y+36)
+            hint_end = self._text(s, 'Nhấn vào ô để nhập; Tab chuyển ô tiếp theo.',
+                                  x, y, self.small, MUTED, width=available)
+            y=area.get('y',hint_end+10)
             row_height=max(1,area.get('height',50))
             for i in range(count):
                 geometry = layout.get(f'slot_{i}', layout.get(f'option_{i}', {}))
-                rect=_position(geometry, (area.get('x',x),y+i*(row_height+12),area.get('width',615),row_height))
+                rect=_position(geometry, (area.get('x',x),y+i*(row_height+12),area.get('width',min(615, available)),row_height))
                 pygame.draw.rect(s,WHITE,rect,border_radius=8)
                 pygame.draw.rect(s,BLUE if i==self.gap_focus else BORDER,rect,3 if i==self.gap_focus else 1,border_radius=8)
                 label=f'{i+1}.  '+values[i]+(' |' if i==self.gap_focus else '')
                 self._text(s,label[:80],rect.x+12,rect.y+11,resolve_font(geometry, area_font, 18),INK)
                 self.buttons.append((rect,lambda ix=i:setattr(self,'gap_focus',ix)))
                 self._studio_region(f'slot_{i}', rect)
-            draw_extras(s,q,(self.read_area.width,640))
+            draw_extras(s,q, layout_size, mobile=mobile)
             self._finish_interactive(s,original_buttons,estimated);return
         if kind in ('fill','error','picture_missing_letters','listening_fill'):
             if kind=='error':
-                y=self._text(s,'Từ / cụm từ sai: '+str(q.get('wrong','')),x,y,self.font,MUTED)+16
-            self._text(s,'Nhập đáp án bằng bàn phím (Backspace để xóa):',x,y,self.small,MUTED)
+                y=self._text(s,'Từ / cụm từ sai: '+str(q.get('wrong','')),
+                             x,y,self.font,MUTED,width=available)+16
+            hint_end = self._text(s, 'Nhập đáp án bằng bàn phím (Backspace để xóa):',
+                                  x, y, self.small, MUTED, width=available)
             value=str(self.answers.get(qid,''))
-            rect=_position(input_geometry,(x,y+40,635,62))
+            rect=_position(input_geometry,(x,hint_end+12,min(635, available),62))
             self._studio_region('input_area', rect)
             focused = not self._document_capture or self.gap_focus >= 0
             pygame.draw.rect(s,WHITE,rect,border_radius=9);pygame.draw.rect(s,BLUE if focused else BORDER,rect,2,border_radius=9)
             self._text(s,value+(' |' if focused else ''),rect.x+15,rect.y+13,resolve_font(input_geometry, self.font, 22),INK,width=max(1,rect.w-35))
             if self._document_capture:
                 self.buttons.append((rect,lambda:None))
-            draw_extras(s,q,(self.read_area.width,640))
+            draw_extras(s,q, layout_size, mobile=mobile)
             self._finish_interactive(s,original_buttons,estimated);return
         if kind=='order':
             sequence=list(q.get('sequence',[]))
             rng=random.Random(str(qid));rng.shuffle(sequence)
             picked=self.order_inputs.setdefault(qid,[])
-            self._text(s,'Chọn lần lượt các từ theo đúng thứ tự:',x,y,self.small,MUTED);y+=39
+            y = self._text(s, 'Chọn lần lượt các từ theo đúng thứ tự:', x, y,
+                           self.small, MUTED, width=available) + 11
             preview = TextBlock(' '.join(picked) or '(Chưa chọn)', layout.get('answer_preview'),
-                                self.font, 22, (x, y, 635), self.font.get_linesize()+5)
+                                self.font, 22, (x, y, min(635, available)), self.font.get_linesize()+5)
             preview.draw(s, BLUE)
             self._studio_region('answer_preview', (preview.x, preview.y, preview.width, preview.height))
             y = max(y+73, preview.bottom+12)
-            column_width = max(1, (area.get('width', 640)-40)//4)
-            row_height = max(1, (area['height']-12)//max(1, (len(sequence)+3)//4)) if 'height' in area else 50
+            columns = 4 if available >= 400 else 2
+            column_width = max(1, (area.get('width', min(640, available)) - (columns-1)*10)//columns)
+            rows = max(1, (len(sequence) + columns - 1) // columns)
+            row_height = max(1, (area['height']-12)//rows) if 'height' in area else 50
+            reset_y = max(y + 155, area.get('y', y) + rows * (row_height + 10))
             for i,word in enumerate(sequence):
                 if word in picked:continue
-                col=i%4;row=i//4
+                row,col=divmod(i,columns)
                 left=area.get('x',x)
                 top=area.get('y',y)
                 rect=_position(layout.get(f'option_{i}',{}),(left+col*(column_width+10),top+row*(row_height+10),column_width,row_height))
                 self._studio_region(f'option_{i}', rect)
+                reset_y = max(reset_y, rect.bottom + 10)
                 self._button(s,str(word),rect,lambda w=word:self._pick_order(q,w),small=True,geometry={**area, **layout.get(f'option_{i}', {})})
-            self._button(s,'Làm lại',(x,y+155,160,43),lambda:self._reset_order(qid),small=True)
-            draw_extras(s,q,(self.read_area.width,640))
+            self._button(s,'Làm lại',(x,reset_y,160,43),lambda:self._reset_order(qid),small=True)
+            draw_extras(s,q, layout_size, mobile=mobile)
             self._finish_interactive(s,original_buttons,estimated);return
         if kind=='matching':
             pairs=q.get('pairs',[])
@@ -771,10 +935,11 @@ class ExamUI:
             random.Random(str(qid)).shuffle(right)
             matched=self.answers.get(qid,{})
             if not isinstance(matched,dict):matched={}
-            self._text(s,'Chọn một mục bên trái, sau đó chọn mục tương ứng bên phải.',x,y,self.small,MUTED)
-            y=area.get('y',y+40)
-            x=area.get('x',x)
-            width=max(1, (area.get('width', 612)-42)//2)
+            hint_end = self._text(s, 'Chọn một mục bên trái, sau đó chọn mục tương ứng bên phải.',
+                                  x, y, self.small, MUTED, width=available)
+            y=area.get('y',hint_end+12)
+            column_gap = min(42, available // 9)
+            width=max(1, (area.get('width', min(612, available))-column_gap)//2)
             row_height=max(1,(area['height']-6*max(0,len(left)-1))//max(1,len(left))) if 'height' in area else 40
             step=row_height+6
             for i,word in enumerate(left):
@@ -786,11 +951,11 @@ class ExamUI:
             for i,word in enumerate(right):
                 linked=next((a for a,b in matched.items() if b==word),None)
                 label=('✓ ' if linked else '')+word
-                rect = _position(layout.get(f'option_{len(left)+i}',{}),(x+width+42,y+i*step,width,row_height))
+                rect = _position(layout.get(f'option_{len(left)+i}',{}),(x+width+column_gap,y+i*step,width,row_height))
                 self._studio_region(f'option_{len(left)+i}', rect)
                 self._button(s,label,rect,lambda w=word:self._select_match_right(qid,w),small=True,geometry={**area, **layout.get(f'option_{len(left)+i}', {})})
             self._button(s,'Xóa các cặp',(x,y+len(pairs)*step+9,190,37),lambda:self._clear_match(qid),small=True)
-        draw_extras(s,q,(self.read_area.width,640))
+        draw_extras(s,q, layout_size, mobile=mobile)
         self._finish_interactive(s,original_buttons,estimated)
 
     def _finish_interactive(self,canvas,original_buttons,height):
@@ -933,10 +1098,20 @@ class ExamUI:
     def _scroll_active_pane(self,key):
         """PageUp/PageDown/Home/End target the pane beneath the mouse."""
         if self.document:
-            step=max(40,self.read_area.height-40)
-            offset={pygame.K_HOME:0,pygame.K_END:self.document.limit,
-                    pygame.K_PAGEUP:self.document.offset-step,pygame.K_PAGEDOWN:self.document.offset+step}
-            self.document.scroll(self,offset[key])
+            reading = self.document.is_reading(self)
+            if reading and self.group_passage_area.collidepoint(self.mouse):
+                step = max(40, self.group_passage_area.height - 40)
+                offset = {pygame.K_HOME: 0, pygame.K_END: self.document.passage_limit,
+                          pygame.K_PAGEUP: self.document.passage_offset - step,
+                          pygame.K_PAGEDOWN: self.document.passage_offset + step}
+                self.document.scroll_passage(self, offset[key], absolute=True)
+                return
+            area = self.group_answer_area if reading else self.read_area
+            step = max(40, area.height - 40)
+            offset = {pygame.K_HOME: 0, pygame.K_END: self.document.limit,
+                      pygame.K_PAGEUP: self.document.offset - step,
+                      pygame.K_PAGEDOWN: self.document.offset + step}
+            self.document.scroll(self, offset[key])
             return
         group=self._current_reading_group()
         if not group:
@@ -976,8 +1151,11 @@ class ExamUI:
         passage_box = _position(passage_geometry, (0, 0, left_w, outer.height))
         answer_box = _position(group_layout.get('answer_panel', {}),
                                (right_x-outer.x, 0, right_w, outer.height))
-        self.group_passage_area = passage_box.move(outer.topleft).clip(outer)
-        self.group_answer_area = answer_box.move(outer.topleft).clip(outer)
+        if self.reading_divider is None or passage_geometry or group_layout.get('answer_panel'):
+            # Keep explicitly placed Studio panes, including in the standalone preview.
+            self.reading_divider = None
+            self.group_passage_area = passage_box.move(outer.topleft).clip(outer)
+            self.group_answer_area = answer_box.move(outer.topleft).clip(outer)
         if self.studio_child_id is None:
             self._studio_region('answer_passage', passage_box)
             self._studio_region('answer_panel', answer_box)
@@ -990,7 +1168,9 @@ class ExamUI:
         pygame.draw.rect(s,BORDER,self.group_passage_area,1,border_radius=7)
         pygame.draw.rect(s,BORDER,self.group_answer_area,1,border_radius=7)
         # Compact progress above the pane, always visible while either pane scrolls.
-        self._text(s,f'Bài đọc: {completed}/{len(ids)} câu đã làm',self.group_answer_area.x+7,242,self.small,GREEN if completed==len(ids) else MUTED)
+        progress_y = outer.y - self.small.get_linesize() - 5
+        self._text(s, f'Đã làm {completed}/{len(ids)} câu', self.group_answer_area.x + 7,
+                   progress_y, self.small, GREEN if completed == len(ids) else MUTED)
         def text_lines(surface,txt,font,x,y,width,color=INK):
             for line in wrap(font,txt,width):
                 if line:surface.blit(font.render(line,True,color),(x,y))
@@ -1125,7 +1305,9 @@ class ExamUI:
     def _draw_reading(self,s,q):
         """Render all text to an offscreen surface; clip and scroll without overlap."""
         w=self.read_area.width-28
-        layout=pixel_elements(q.get('layout'),(self.read_area.width,640))
+        layout_size = (self.read_area.width, 640)
+        mobile = False if self._document_capture else None
+        layout = pixel_elements(q.get('layout'), layout_size, mobile=mobile)
         question_geo=layout.get('question_text',{})
         image_geo=layout.get('question_image',{})
         answer_geo=layout.get('answer_area',{})
@@ -1196,7 +1378,7 @@ class ExamUI:
             x=answer_geo.get('x',8)
             if q.get('type')=='image_multi_choice':
                 rect=_position(geo,(x,cursor,width,default_card_height or 141))
-                items.append(('image_option',(i,str(opt),rect,bool(geo or answer_geo)),cursor,resolve_font(geo, self.small, 17)))
+                items.append(('image_option',(i,str(opt),rect),cursor,resolve_font(geo, self.small, 17)))
             else:
                 label=f'{chr(65+i)}. {opt}'
                 face=resolve_font({**answer_geo, **geo}, self.font, 22)
@@ -1209,7 +1391,7 @@ class ExamUI:
             cursor=max(cursor,rect.bottom+(11 if q.get('type')=='image_multi_choice' else 9))
             height=max(height,cursor)
         self._studio_group('answer_area', ('option_',))
-        height=max(height+16,_decorations_bottom(q),_layout_bottom(layout))
+        height=max(height+16,_decorations_bottom(q, layout_size, mobile=mobile),_layout_bottom(layout))
         self.scroll_limit=max(0,height-self.read_area.height)
         self.scroll=max(0,min(self.scroll,self.scroll_limit))
         surface=pygame.Surface((self.read_area.width,max(self.read_area.height,height)),pygame.SRCALPHA)
@@ -1232,13 +1414,13 @@ class ExamUI:
                 clipped=rect if self._document_capture else screen_rect.clip(self.read_area)
                 if clipped.width and clipped.height:self.buttons.append((clipped,lambda val=opt,qid=q['id']:self.answers.__setitem__(qid,val)))
             elif kind=='image_option':
-                i,opt,rect,custom=value
+                i,opt,rect=value
                 selected=self.answers.get(q['id'])==opt
                 pygame.draw.rect(surface,(220,235,255) if selected else WHITE,rect,border_radius=8)
                 pygame.draw.rect(surface,BLUE if selected else BORDER,rect,3 if selected else 1,border_radius=8)
                 surface.blit(font.render(chr(65+i)+'.',True,INK),(rect.x+13,rect.y+12))
                 try:
-                    cache_key=(opt,rect.size) if custom else opt
+                    cache_key=('answer_image', opt, rect.size)
                     if cache_key not in self._image_cache:
                         img=pygame.image.load(opt).convert_alpha()
                         scale=min(max(1,rect.w-75)/max(1,img.get_width()),
@@ -1259,7 +1441,7 @@ class ExamUI:
             elif kind=='picture':
                 try:
                     if image_geo:
-                        key=(value,tuple(image_geo.items()),y)
+                        key=('question_image', value, tuple(image_geo.items()), y, w)
                         if key not in self._image_cache:
                             img,rect,_frame=pygame_image(value,image_geo,(12,y,max(1,w-24),180))
                             self._image_cache[key]=(img,rect,_frame)
@@ -1267,11 +1449,12 @@ class ExamUI:
                         surface.blit(img,rect)
                         self._studio_region('question_image', frame)
                     else:
-                        if value not in self._image_cache:
+                        key = ('question_image', value, w)
+                        if key not in self._image_cache:
                             img=pygame.image.load(value).convert_alpha()
                             scale=min((w-24)/max(1,img.get_width()),180/max(1,img.get_height()))
-                            self._image_cache[value]=pygame.transform.smoothscale(img,(max(1,int(img.get_width()*scale)),max(1,int(img.get_height()*scale))))
-                        img=self._image_cache[value]
+                            self._image_cache[key]=pygame.transform.smoothscale(img,(max(1,int(img.get_width()*scale)),max(1,int(img.get_height()*scale))))
+                        img=self._image_cache[key]
                         destination = img.get_rect(topleft=(max(10,(w-img.get_width())//2),y+5))
                         surface.blit(img,destination)
                         self._studio_region('question_image', destination)
@@ -1285,7 +1468,7 @@ class ExamUI:
                     if line:surface.blit(font.render(line,True,color),(x,yy))
                     yy+=font.get_linesize()+5
         visible=pygame.Rect(0,int(self.scroll),self.read_area.width,self.read_area.height)
-        draw_extras(surface,q,(self.read_area.width,640))
+        draw_extras(surface,q, layout_size, mobile=mobile)
         if self._document_capture:
             self._document_surface=surface
             return
